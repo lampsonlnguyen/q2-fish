@@ -66,6 +66,19 @@ int main(void) {
     assert(g.state == ST_TITLE && species_count >= 45 && species_count <= MAX_SPECIES);
     assert(g.lures[0] == 5 && g.rod_dur == rod_durability[0]);
     for (int i = 0; i < species_count; i++) assert(species_table[i].bait);
+    /* Appended catch records must not shift existing save indices. */
+    assert(species_count == 64);
+    assert(species_table[54].habitat == HABITAT_SEA && species_table[54].rarity == 2);
+    assert(species_table[55].habitat == HABITAT_LAKE && species_table[55].rarity == 4);
+    assert(species_table[55].weight == 1);
+    for (int i = 54; i < species_count; i++) {
+        assert(species_table[i].sprite->w && species_table[i].sprite->h);
+        assert(species_table[i].weight > 0);
+    }
+    for (int i = 61; i < 64; i++) {
+        assert(species_table[i].habitat == i - 61);
+        assert(species_table[i].value == 1 && species_table[i].weight <= 3);
+    }
     for (int h = 0; h < HABITAT_COUNT; h++) {   /* every spot has fish that take a plain hook, and one mythic */
         int plain = 0, myth = 0;
         for (int i = 0; i < species_count; i++) if (species_table[i].habitat == h) { plain += species_table[i].bait & 1; myth += species_table[i].rarity == 5; }

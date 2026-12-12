@@ -64,11 +64,11 @@ In play:
 
 ![Locations in play](docs/locations.png)
 
-## Fish (54 species)
+## Catch catalogue (64 entries)
 
 Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifish, a fin means a shark or an Ocean Sunfish. Rarer fish favour deeper water (cast farther out). **Every fish only bites on certain baits** (last column): with no lure only common fish bite, and the Golden Lure works on everything. Caught fish show their baits in the Fishpedia.
 
-**Sunset Lake** (13)
+**Sunset Lake** (16)
 
 | Fish | Shadow | Size | Rarity | Value | Bites on |
 | --- | --- | --- | --- | --- | --- |
@@ -85,8 +85,11 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Crucian Carp | Small | 15–35 cm | Common | 16 | no lure, dough, worm |
 | Killifish | Tiny | 2–5 cm | Uncommon | 30 | no lure, worm |
 | Giant Snakehead | Very large | 50–100 cm | Rare | 550 | spinner |
+| Balloon Fish | Large | 35–65 cm | Legendary | 1800 | dough |
+| Pond Turtle | Medium | 15–35 cm | Uncommon | 130 | worm, dough |
+| Old Boot | Small | 15–30 cm | Common | 1 | no lure, worm, dough |
 
-**Pine River** (18)
+**Pine River** (19)
 
 | Fish | Shadow | Size | Rarity | Value | Bites on |
 | --- | --- | --- | --- | --- | --- |
@@ -108,8 +111,9 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Sturgeon | Huge | 100–250 cm | Rare | 1000 | dough, big game |
 | Gar | Huge | 100–200 cm | Rare | 600 | spinner, big game |
 | Dorado | Very large | 50–100 cm | Legendary | 1500 | spinner |
+| Rusty Can | Tiny | 8–15 cm | Common | 1 | no lure, worm, dough |
 
-**Coral Bay** (19)
+**Coral Bay** (25)
 
 | Fish | Shadow | Size | Rarity | Value | Bites on |
 | --- | --- | --- | --- | --- | --- |
@@ -132,6 +136,14 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Hammerhead Shark | Fin | 200–400 cm | Rare | 800 | big game |
 | Great White Shark | Fin | 300–600 cm | Legendary | 1500 | big game |
 | Oarfish | Huge | 300–800 cm | Legendary | 900 | big game |
+| Blue Tang | Small | 12–30 cm | Uncommon | 110 | shrimp |
+| Red Crab | Small | 8–22 cm | Uncommon | 125 | shrimp, jig |
+| Moon Jellyfish | Medium | 12–40 cm | Uncommon | 90 | no lure, shrimp |
+| Starfish | Small | 8–24 cm | Common | 35 | no lure, shrimp |
+| Kelp | Medium | 20–80 cm | Common | 4 | no lure, jig |
+| Empty Bottle | Small | 12–25 cm | Common | 1 | no lure, shrimp, jig |
+
+Kelp and occasional litter can also be hooked. Trash has a low spawn weight and minimal coin value, and is recorded in the Fishpedia like other catches.
 
 ### Mythic fish
 
@@ -147,7 +159,7 @@ Once in a while a mythic fish shows up: a glinting shadow (Moby Dick even spouts
 ![Mythic fish](docs/mythic-fish.png)
 ![Mythic shadow and catch](docs/mythic.png)
 
-All 54 sprites:
+Original 54-entry sprite sheet (regenerate with `make sprites`):
 
 ![Fish sprites](docs/fish-sheet.png)
 
@@ -204,7 +216,7 @@ A catch pays its fish's value, 0.6× for a small one up to 1.5× for a trophy. P
 
 - [x] Core fishing: shadows, nibbles, strike, wheel-reel catch meter, pull-up reveal
 - [x] Gear progression: fish values, tackle shop
-- [x] Catalogue: 50 fish, three locations with unlocks, Fishpedia
+- [x] Catalogue: 64 catches, three locations with unlocks, Fishpedia
 - [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick)
 - [ ] Sound effects. Plan: switch `q2app` to `audio=2` with an in-game **Sound** option. With it off, the game leaves the sound and the music keys to the player (as now); with it on, the game asks for the sound via `/tmp/q2-fish.audio`, the same way q2-arcade's Music in Games works.
 - [ ] Time of day and seasons (fish that only appear at night), Fishpedia completion rewards
