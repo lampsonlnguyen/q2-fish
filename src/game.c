@@ -57,8 +57,70 @@ int fish_buy(struct fish *g, int line) {
     if (g->coins < price) return 2;
     g->coins -= price;
     g->gear[line]++;
+    if (line == GEAR_ROD) g->rod_dur = fish_rod_max(g);   /* a brand-new rod */
     g->dirty = 1;
     return 1;
+}
+
+static int buy_item(struct fish *g, unsigned char *count, unsigned price) {
+    if (*count >= ITEM_MAX) return 6;
+    if (g->coins < price) return 2;
+    g->coins -= price; (*count)++; g->dirty = 1;
+    return 1;
+}
+
+int fish_shop_activate(struct fish *g, int row) {
+    if (row < GEAR_LINES) return fish_buy(g, row);
+    if (row == SHOP_REPAIR) {
+        int k = g->gear[GEAR_ROD] < 5 ? g->gear[GEAR_ROD] : 0;
+        if (g->rod_dur >= fish_rod_max(g)) return 5;
+        if (g->coins < (unsigned)rod_repair[k]) return 2;
+        g->coins -= (unsigned)rod_repair[k]; g->rod_dur = fish_rod_max(g); g->dirty = 1;
+        return 4;
+    }
+    if (row >= SHOP_LURE0 && row < SHOP_LURE0 + LURE_KINDS) return buy_item(g, &g->lures[row - SHOP_LURE0], lure_table[row - SHOP_LURE0].price);
+    if (row >= SHOP_BALL0 && row < SHOP_BALL0 + BALL_KINDS) return buy_item(g, &g->balls[row - SHOP_BALL0], ball_table[row - SHOP_BALL0].price);
+    return 0;
+}
+
+const struct lure_info lure_table[LURE_KINDS] = {
+    { "WORM",          "SMALL LAKE + RIVER FISH",   4, BAIT_WORM,     0,  1, 0xe88aa0 },
+    { "DOUGH BALL",    "CARP, CATFISH, GOLDFISH",   6, BAIT_DOUGH,    0,  1, 0xe8d8a8 },
+    { "SHRIMP",        "SMALL SEA FISH",           10, BAIT_SHRIMP,  10,  1, 0xf08a6a },
+    { "SPINNER",       "BASS, TROUT, PIKE...",     25, BAIT_SPINNER, 25,  1, 0xc8d0d8 },
+    { "SQUID JIG",     "SEA PREDATORS",            40, BAIT_JIG,     30,  1, 0xf0f0e8 },
+    { "BIG GAME PLUG", "TUNA, MARLIN, SHARKS",    120, BAIT_BIGGAME, 40,  2, 0x3a7ae8 },
+    { "GOLDEN LURE",   "EVERY FISH, RARE ONES++", 300, -1,          150,  3, 0xffc83a },
+};
+const struct ball_info ball_table[BALL_KINDS] = {
+    { "BREAD BALL",  "MORE FISH, FASTER BITES",  15,   0, 1, 90, 0xe8d0a0 },
+    { "CHUM BALL",   "+ MORE RARE FISH",         40,  50, 1, 90, 0xc86a5a },
+    { "GOLDEN BALL", "+ RARE AND MYTHIC FISH",  250, 150, 3, 90, 0xffc83a },
+};
+const int rod_durability[5] = { 25, 50, 90, 140, 250 };
+const int rod_repair[5] = { 5, 40, 120, 350, 900 };
+
+int fish_rod_max(const struct fish *g) { return rod_durability[g->gear[GEAR_ROD] < 5 ? g->gear[GEAR_ROD] : 0]; }
+
+int fish_accepts(const struct fish *g, int species) {
+    const struct species_info *sp = &species_table[species];
+    if (g->lure_eq == LURE_GOLDEN + 1) return 1;
+    int bait = g->lure_eq ? lure_table[g->lure_eq - 1].bait : BAIT_PLAIN;
+    return (sp->bait >> bait) & 1;
+}
+
+static int rare_boost(const struct fish *g) {
+    int b = gear(g, GEAR_BOBBER)->bonus;
+    if (g->lure_eq) b += lure_table[g->lure_eq - 1].rare;
+    if (g->ball_on) b += ball_table[g->ball_on - 1].rare;
+    return b;
+}
+
+static int mythic_mul(const struct fish *g) {
+    int m = 1;
+    if (g->lure_eq) m *= lure_table[g->lure_eq - 1].mythic;
+    if (g->ball_on) m *= ball_table[g->ball_on - 1].mythic;
+    return m;
 }
 
 void fish_aim_point(int aim, float *x, float *y) {
@@ -100,8 +162,8 @@ int fish_dex_order(int i) {
 }
 
 float fish_shadow_half(int size) {
-    static const float half[9] = { 6, 4, 5.5f, 7.5f, 9.5f, 12, 15, 15, 15 };
-    return half[size >= 0 && size <= 8 ? size : 0];
+    static const float half[10] = { 6, 4, 5.5f, 7.5f, 9.5f, 12, 15, 15, 15, 30 };
+    return half[size >= 0 && size <= 9 ? size : 0];
 }
 
 static void ripple(struct fish *g, float x, float y, int big) {
@@ -113,19 +175,34 @@ static void ripple(struct fish *g, float x, float y, int big) {
     g->rip[oldest] = (struct ripple){ x, y, 1, big };
 }
 
-static int pick_species(struct fish *g, float y) {
-    int total = 0, w[MAX_SPECIES];
+/* Fish that won't take the equipped lure still swim by (fewer of them) but
+ * never bite. Better lures and bait balls tilt the odds toward rare fish. */
+static int pick_species(struct fish *g, float y, int must_accept) {
+    int total = 0, w[MAX_SPECIES], boost = rare_boost(g);
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++) {
         const struct species_info *s = &species_table[i];
-        w[i] = s->habitat == g->scene ? s->weight : 0;
+        w[i] = s->habitat == g->scene ? s->weight * 4 : 0;
         if (s->rarity >= 3 && y < 205) w[i] *= 2;          /* rarer fish out deep */
-        if (s->rarity >= 2) w[i] += w[i] * gear(g, GEAR_BOBBER)->bonus / 100;
+        if (s->rarity >= 2) w[i] += w[i] * boost / 100;
         if (s->rarity == 1 && y > 240) w[i] += w[i] / 2;   /* small fry near shore */
+        if (!fish_accepts(g, i)) w[i] = must_accept ? 0 : w[i] / 4;
         total += w[i];
     }
-    int r = (int)(rnd(g) % (unsigned)(total ? total : 1));
+    if (!total) return pick_species(g, y, 0);
+    int r = (int)(rnd(g) % (unsigned)total);
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++) { if (r < w[i]) return i; r -= w[i]; }
     return 0;
+}
+
+/* Once in a while a mythic fish of this location shows up instead. */
+static int pick_mythic(struct fish *g) {
+    for (int i = 0; i < MAX_SHADOWS; i++)
+        if (g->sh[i].mode != SH_EMPTY && species_table[g->sh[i].species].rarity == 5) return -1;   /* one at a time */
+    if (range(g, 0, 999) >= 4 * mythic_mul(g)) return -1;
+    int n = 0, pick[8];
+    for (int i = 0; i < species_count && i < MAX_SPECIES && n < 8; i++)
+        if (species_table[i].rarity == 5 && species_table[i].habitat == g->scene) pick[n++] = i;
+    return n ? pick[range(g, 0, n - 1)] : -1;
 }
 
 static void new_wander_target(struct fish *g, struct shadow *s) {
@@ -134,18 +211,21 @@ static void new_wander_target(struct fish *g, struct shadow *s) {
     s->timer = range(g, 60, 200);
 }
 
-static void spawn_shadow(struct fish *g, struct shadow *s) {
+static void spawn_shadow_ex(struct fish *g, struct shadow *s, int must_accept) {
     *s = (struct shadow){0};
     s->mode = SH_WANDER;
     s->x = (float)range(g, WATER_X0 + 10, WATER_X1 - 10);
     s->y = (float)range(g, WATER_Y0 + 6, WATER_Y1 - 6);
-    s->species = pick_species(g, s->y);
+    int m = pick_mythic(g);
+    s->species = m >= 0 ? m : pick_species(g, s->y, must_accept);
     s->size = species_table[s->species].shadow;
     s->speed = 0.25f + (float)range(g, 0, 20) / 100.0f;
     s->facing = rnd(g) & 1 ? 1 : -1;
     s->alpha = 0;
+    s->life = range(g, 900, 2100);          /* 30-70 s, then it swims off */
     new_wander_target(g, s);
 }
+static void spawn_shadow(struct fish *g, struct shadow *s) { spawn_shadow_ex(g, s, 0); }
 
 static void spawn_all(struct fish *g) {
     for (int i = 0; i < MAX_SHADOWS; i++) g->sh[i].mode = SH_EMPTY;
@@ -162,6 +242,8 @@ void fish_init(struct fish *g, unsigned seed) {
     g->aim = 500;
     g->hooked = -1;
     g->bar_size = 300;
+    g->rod_dur = rod_durability[0];
+    g->lures[0] = 5;   /* a starter tin of worms */
     fish_aim_point(g->aim, &g->bob_x, &g->bob_y);
     spawn_all(g);
 }
@@ -180,7 +262,18 @@ static void flee(struct fish *g, int i) {
     s->facing = dx < 0 ? -1 : 1;
 }
 
+/* Every fight wears the rod: big fish and failed runs more, a snapped line most. */
+static void wear_rod(struct fish *g, int snapped) {
+    if (g->rod_dur <= 0 || g->hooked < 0) return;
+    int d = species_table[g->sh[g->hooked].species].difficulty;
+    int wear = 1 + (d >= 60) + (d >= 90) + g->fight_runs_failed + (snapped ? 3 : 0);
+    g->rod_dur -= wear;
+    if (g->rod_dur <= 0) { g->rod_dur = 0; g->rod_broke = 1; }
+    g->dirty = 1;
+}
+
 static void escape(struct fish *g, int why) {
+    if (g->state == ST_FIGHT) wear_rod(g, why == ESC_SNAP);
     flee(g, g->hooked);
     g->hooked = -1;
     g->escape = why;
@@ -190,6 +283,7 @@ static void escape(struct fish *g, int why) {
 }
 
 static void to_aim(struct fish *g) {
+    g->rod_broke = 0; g->lure_ran_out = 0;
     if (g->hooked >= 0 && g->sh[g->hooked].mode != SH_EMPTY) g->sh[g->hooked].mode = SH_WANDER;
     g->hooked = -1;
     g->dip = 0;
@@ -229,7 +323,10 @@ static void start_fight(struct fish *g) {
     const struct species_info *sp = &species_table[g->sh[g->hooked].species];
     g->sh[g->hooked].mode = SH_HOOKED;
     g->hook_x = g->sh[g->hooked].x; g->hook_y = g->sh[g->hooked].y;
-    g->bar_size = gear(g, GEAR_ROD)->stat;
+    g->bar_size = g->rod_dur > 0 ? gear(g, GEAR_ROD)->stat : BROKEN_BAR;
+    g->fight_runs_failed = 0;
+    g->slack_t = 0;
+    g->rod_broke = 0;
     g->bar_pos = 0; g->bar_vel = 0;
     g->fish_pos = 180; g->fish_vel = 0;
     g->fish_target = (float)range(g, 150, 600);
@@ -243,6 +340,7 @@ static void start_fight(struct fish *g) {
 }
 
 static void land_catch(struct fish *g) {
+    wear_rod(g, 0);
     int si = g->sh[g->hooked].species;
     const struct species_info *sp = &species_table[si];
     int r = range(g, 0, 1000);
@@ -292,6 +390,10 @@ static void update_shadows(struct fish *g) {
         }
         if (s->mode == SH_WANDER) {
             if (d < 2 || --s->timer <= 0) new_wander_target(g, s);
+            if (--s->life <= 0 && (int)(s - g->sh) != g->hooked) {   /* bored: drifts away */
+                s->mode = SH_FLEE; s->speed = 0.6f;
+                s->tx = s->x + s->facing * 80; s->ty = s->y;
+            }
         } else if (s->mode == SH_APPROACH) {
             if (d < 1.2f) { s->mode = SH_NIBBLE; s->x = s->tx; s->y = s->ty; }
         } else if (s->mode == SH_FLEE) {
@@ -299,10 +401,11 @@ static void update_shadows(struct fish *g) {
             if (s->alpha <= 0 || d < 2) { s->mode = SH_EMPTY; s->alpha = 0; alive--; }
         }
     }
-    if (alive < 3 && --g->spawn_t <= 0) {
+    int want = g->ball_on ? 5 : 3;
+    if (alive < want && --g->spawn_t <= 0) {
         for (int i = 0; i < MAX_SHADOWS; i++)
             if (g->sh[i].mode == SH_EMPTY) { spawn_shadow(g, &g->sh[i]); break; }
-        g->spawn_t = range(g, 70, 160);
+        g->spawn_t = g->ball_on ? range(g, 25, 60) : range(g, 70, 160);
     }
 }
 
@@ -312,14 +415,19 @@ static void update_wait(struct fish *g) {
         int best = -1; float bd = 1e9f;
         for (int i = 0; i < MAX_SHADOWS; i++) {
             struct shadow *s = &g->sh[i];
-            if (s->mode != SH_WANDER || s->alpha < 200) continue;
+            if (s->mode != SH_WANDER || s->alpha < 200 || !fish_accepts(g, s->species)) continue;
             float d = dist2(s->x, s->y, g->bob_x, g->bob_y);
             if (d < bd) { bd = d; best = i; }
             int r = gear(g, GEAR_BOBBER)->stat;
-            if (d < (float)(r * r) && g->wait_t > 12 && range(g, 0, 99) < 4 + g->gear[GEAR_BOBBER]) { approach(g, i); return; }
+            if (d < (float)(r * r) && g->wait_t > 12 && range(g, 0, 99) < 4 + g->gear[GEAR_BOBBER] + (g->ball_on ? 4 : 0)) { approach(g, i); return; }
         }
         if (g->wait_t > 150 && best >= 0) approach(g, best);
-        else if (g->wait_t > 150 && best < 0) g->spawn_t = 0;
+        else if (g->wait_t > 150 && (g->wait_t % 60) == 0) {   /* nobody here wants this bait: one that does swims in */
+            int slot = -1;
+            for (int i = 0; i < MAX_SHADOWS; i++) if (g->sh[i].mode == SH_EMPTY) { slot = i; break; }
+            if (slot < 0) for (int i = 0; i < MAX_SHADOWS; i++) if (g->sh[i].mode == SH_WANDER) { slot = i; break; }
+            if (slot >= 0) spawn_shadow_ex(g, &g->sh[slot], 1);
+        }
         return;
     }
     struct shadow *s = &g->sh[g->hooked];
@@ -335,6 +443,12 @@ static void update_wait(struct fish *g) {
         g->dip = 999;
         ripple(g, g->bob_x, g->bob_y, 1);
         g->bite_window = 26 - sp->difficulty / 9 + gear(g, GEAR_HOOK)->stat;
+        if (g->lure_eq) {                       /* the fish takes the lure */
+            int k = g->lure_eq - 1;
+            if (g->lures[k]) g->lures[k]--;
+            if (!g->lures[k]) { g->lure_eq = 0; g->lure_ran_out = 1; }
+            g->dirty = 1;
+        }
         set_state(g, ST_BITE);
     }
 }
@@ -373,6 +487,7 @@ static void finish_qte(struct fish *g, int result, int d) {
     static const int bonus[QTE_KINDS] = { 0, 130, 90, 150, 120 };
     static const int penalty[QTE_KINDS] = { 0, 220, 280, 200, 220 };
     int k = g->qte;
+    if (result == QTE_FAIL && k == QTE_RUN) g->fight_runs_failed++;
     if (result == QTE_FAIL && k == QTE_RUN && d >= 60) {   /* big fish: the line snaps */
         g->qte = QTE_NONE;
         escape(g, ESC_SNAP);
@@ -454,7 +569,10 @@ static void update_fight(struct fish *g) {
     case BEHAVE_DART: change = 4 + (int)d / 15; k *= 1.6f; break;
     default: break;
     }
-    if (range(g, 0, 199) < change) {
+    /* slack line: stop reeling for a while and the fish bolts upward */
+    g->slack_t = g->wheel_tick ? 0 : g->slack_t + 1;
+    if (g->slack_t > 75) { g->slack_t = 0; g->fish_target = (float)range(g, 650, 950); g->fish_vel += 6; }
+    else if (range(g, 0, 199) < change) {
         int r = range(g, 0, 1000);
         float t = (float)r;
         if (sp->behavior == BEHAVE_SINKER) t = (float)(r * r / 1000) * 0.8f;
@@ -488,6 +606,7 @@ void fish_tick(struct fish *g) {
     int playing = g->state >= ST_AIM && g->state <= ST_ESCAPED;
     if (playing) g->state_t++;
     else if (g->state == ST_TITLE) g->state_t++;
+    if (playing && g->ball_on && --g->ball_left <= 0) { g->ball_on = 0; g->ball_left = 0; }
     if (playing) {
         for (int i = 0; i < MAX_RIPPLES; i++)
             if (g->rip[i].age && ++g->rip[i].age > (g->rip[i].big ? 40 : 26)) g->rip[i].age = 0;
@@ -514,6 +633,7 @@ void fish_tick(struct fish *g) {
     }
     if (g->state == ST_SHOP) g->shop_msg_t++;
     if (g->state == ST_TRAVEL) g->travel_msg_t++;
+    if (g->state == ST_BOX) g->box_msg_t++;
     g->wheel_tick = 0;
 }
 
@@ -522,6 +642,34 @@ void fish_open_shop(struct fish *g) {
     g->shop_back = g->state == ST_PAUSE ? g->back_state : g->state;
     g->shop_sel = 0; g->shop_msg = 0; g->shop_msg_t = 0;
     g->state = ST_SHOP; g->menu_acc = 0;
+}
+
+static void open_box(struct fish *g) {
+    g->box_back = g->back_state;
+    g->box_sel = g->lure_eq;
+    g->box_msg = 0; g->box_msg_t = 99;
+    g->state = ST_BOX; g->menu_acc = 0;
+}
+
+static void box_activate(struct fish *g) {
+    int r = g->box_sel;
+    g->box_msg_t = 0;
+    if (r >= BOX_BACK) { g->state = ST_PAUSE; g->menu_acc = 0; return; }
+    if (r == BOX_NONE) { g->lure_eq = 0; g->box_msg = 1; g->dirty = 1; return; }
+    if (r < BOX_BALL0) {
+        int k = r - BOX_LURE0;
+        if (!g->lures[k]) { g->box_msg = 3; return; }
+        g->lure_eq = k + 1; g->box_msg = 1; g->dirty = 1;
+        return;
+    }
+    int k = r - BOX_BALL0;
+    if (!g->balls[k]) { g->box_msg = 3; return; }
+    if (g->box_back == ST_FIGHT || g->box_back == ST_BITE || g->box_back == ST_LANDING) { g->box_msg = 4; return; }
+    g->balls[k]--;
+    g->ball_on = k + 1;
+    g->ball_left = ball_table[k].seconds * TICK_HZ;
+    g->spawn_t = 0;
+    g->box_msg = 2; g->dirty = 1;
 }
 
 static void open_travel(struct fish *g, int back) {
@@ -553,6 +701,10 @@ static void options_activate(struct fish *g) {
         if (!g->reset_armed) { g->reset_armed = 1; break; }
         for (int i = 0; i < MAX_SPECIES; i++) g->rec[i] = (struct record){0, 0};
         for (int i = 0; i < GEAR_LINES; i++) g->gear[i] = 0;
+        for (int i = 0; i < LURE_KINDS; i++) g->lures[i] = 0;
+        for (int i = 0; i < BALL_KINDS; i++) g->balls[i] = 0;
+        g->lures[0] = 5; g->lure_eq = 0; g->ball_on = 0; g->ball_left = 0;
+        g->rod_dur = rod_durability[0];
         g->coins = 0; g->total = 0; g->scene = 0; g->reset_armed = 0; g->dirty = 1;
         break;
     default: set_state(g, g->opt_back); break;
@@ -583,13 +735,14 @@ void fish_press(struct fish *g) {
         if (g->state_t > 8) to_aim(g);
         break;
     case ST_SHOP:
-        if (g->shop_sel >= GEAR_LINES) { fish_back(g); break; }
-        g->shop_msg = fish_buy(g, g->shop_sel);
+        if (g->shop_sel >= SHOP_BACK) { fish_back(g); break; }
+        g->shop_msg = fish_shop_activate(g, g->shop_sel);
         g->shop_msg_t = 0;
         break;
     case ST_PAUSE:
         switch (g->pause_sel) {
         case PAUSE_RESUME: g->state = g->back_state; break;
+        case PAUSE_BOX: open_box(g); break;
         case PAUSE_DEX: open_dex(g, ST_PAUSE); break;
         case PAUSE_SHOP: fish_open_shop(g); break;
         case PAUSE_TRAVEL: open_travel(g, ST_PAUSE); break;
@@ -598,6 +751,7 @@ void fish_press(struct fish *g) {
         }
         break;
     case ST_TRAVEL: travel_to(g, g->travel_sel); break;
+    case ST_BOX: box_activate(g); break;
     case ST_DEX: g->state = g->dex_back; g->menu_acc = 0; break;
     default: break;
     }
@@ -611,6 +765,7 @@ void fish_back(struct fish *g) {
     case ST_SHOP: g->state = g->shop_back; g->menu_acc = 0; break;
     case ST_TRAVEL: if (g->travel_back == ST_TITLE) set_state(g, ST_TITLE); else { g->state = ST_PAUSE; g->menu_acc = 0; } break;
     case ST_DEX: g->state = g->dex_back; g->menu_acc = 0; break;
+    case ST_BOX: g->state = ST_PAUSE; g->menu_acc = 0; break;
     case ST_EXIT: break;
     default:
         g->back_state = g->state;
@@ -641,6 +796,9 @@ void fish_wheel(struct fish *g, int cw) {
     case ST_PAUSE:
         if ((steps = menu_step(g, cw))) g->pause_sel = clampi(g->pause_sel + steps, 0, PAUSE_ITEMS - 1);
         break;
+    case ST_BOX:
+        if ((steps = menu_step(g, cw))) { g->box_sel = clampi(g->box_sel + steps, 0, BOX_BACK); g->box_msg = 0; }
+        break;
     case ST_TRAVEL:
         if ((steps = menu_step(g, cw))) { g->travel_sel = clampi(g->travel_sel + steps, 0, SCENE_COUNT - 1); g->travel_msg_t = 99; }
         break;
@@ -652,7 +810,7 @@ void fish_wheel(struct fish *g, int cw) {
         break;
     }
     case ST_SHOP:
-        if ((steps = menu_step(g, cw))) { g->shop_sel = clampi(g->shop_sel + steps, 0, GEAR_LINES); g->shop_msg = 0; }
+        if ((steps = menu_step(g, cw))) { g->shop_sel = clampi(g->shop_sel + steps, 0, SHOP_BACK); g->shop_msg = 0; }
         break;
     case ST_AIM:
         g->aim = clampi(g->aim + cw * 3 * wheel_pct[g->wheel_speed] / 100, 0, 1000);

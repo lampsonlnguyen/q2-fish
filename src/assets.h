@@ -25,6 +25,7 @@ struct species_info {
     const char *id, *name, *quip;
     unsigned char habitat, rarity, weight, shadow, behavior, difficulty;
     unsigned short min_mm, max_mm, value;
+    unsigned char bait;          /* bit mask of enum bait the fish bites on */
     const struct sprite_asset *sprite;
 };
 

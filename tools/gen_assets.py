@@ -12,7 +12,7 @@ from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "data"))
-from species import SPECIES, BEHAVIORS  # noqa: E402
+from species import SPECIES, BEHAVIORS, BAITS  # noqa: E402
 
 HABITATS = ["lake", "river", "sea"]  # order must match enum habitat in src/assets.h
 SCENES = ["lake", "river", "sea"]    # order must match enum scene in src/assets.h
@@ -94,13 +94,17 @@ def main():
     rows = []
     for s in SPECIES:
         lo, hi = s["size_cm"]
-        assert 1 <= s["rarity"] <= 4 and 0 <= s["difficulty"] <= 100 and 1 <= s["shadow"] <= 8
+        assert 1 <= s["rarity"] <= 5 and 0 <= s["difficulty"] <= 100 and 1 <= s["shadow"] <= 9
         assert len(s["quip"]) <= 34, s["quip"]
-        assert 1 <= s["value"] <= 60000
-        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s}" % (
+        assert 1 <= s["value"] <= 60000 and (s["weight"] > 0) == (s["rarity"] < 5)
+        mask = 0
+        for b in s["bait"].split():
+            mask |= 1 << BAITS.index(b)
+        assert mask, s["id"]
+        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s}" % (
             cstr(s["id"]), cstr(s["name"]), cstr(s["quip"]), HABITATS.index(s["habitat"]),
             s["rarity"], s["weight"], s["shadow"], BEHAVIORS.index(s["behavior"]),
-            s["difficulty"], lo * 10, hi * 10, s["value"], s["id"]))
+            s["difficulty"], lo * 10, hi * 10, s["value"], mask, s["id"]))
     out.append("const struct species_info species_table[]={\n%s\n};" % ",\n".join(rows))
     out.append(f"const int species_count={len(SPECIES)};")
     assert len(SPECIES) <= 64

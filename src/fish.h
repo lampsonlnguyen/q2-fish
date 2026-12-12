@@ -1,7 +1,7 @@
 #pragma once
 #include "assets.h"
 
-enum { WIDTH = 375, HEIGHT = 320, TICK_HZ = 30, MAX_SPECIES = 64, MAX_SHADOWS = 4, MAX_RIPPLES = 10 };
+enum { WIDTH = 375, HEIGHT = 320, TICK_HZ = 30, MAX_SPECIES = 64, MAX_SHADOWS = 6, MAX_RIPPLES = 10 };
 enum { KEY_CENTRE = 218, KEY_RETURN = 170 };
 
 /* Water area that fish shadows swim in and the bobber can land in. */
@@ -11,27 +11,48 @@ enum { ROD_BASE_X = -6, ROD_BASE_Y = 330, ROD_TIP_X = 118, ROD_TIP_Y = 92 };
 /* Catch meter (screen px). */
 enum { METER_X = 324, METER_Y = 34, METER_H = 228 };
 /* Tackle shop rows (screen px), shared by renderer and touch. */
-enum { SHOP_TOP = 58, SHOP_ROW = 48 };
+enum { SHOP_TOP = 56, SHOP_ROW = 40, SHOP_VISIBLE = 5 };
 /* Pull-up reveal: the fish leaps from the water to here, then the card shows. */
 enum { LAND_X = 188, LAND_Y = 112, LAND_FLY = 20, LAND_TICKS = 40 };
 
 enum state {
     ST_TITLE, ST_OPTIONS, ST_AIM, ST_CAST, ST_WAIT, ST_BITE, ST_FIGHT,
-    ST_LANDING, ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_SHOP, ST_TRAVEL, ST_DEX, ST_EXIT
+    ST_LANDING, ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_SHOP, ST_TRAVEL, ST_DEX, ST_BOX, ST_EXIT
 };
 /* Quick-time events during the fight. */
 enum qte { QTE_NONE, QTE_JUMP, QTE_RUN, QTE_SPRINT, QTE_MASH, QTE_KINDS };
 enum { QTE_OK = 1, QTE_FAIL, QTE_PERFECT };
 /* JUMP: press Centre while the shrinking ring (1000 -> 0) is inside this window. */
 enum { JUMP_LO = 220, JUMP_HI = 380, JUMP_PERFECT_LO = 265, JUMP_PERFECT_HI = 335 };
+/* Baits a fish bites on (bits of species_info.bait); see data/species.py. */
+enum bait { BAIT_PLAIN, BAIT_WORM, BAIT_DOUGH, BAIT_SHRIMP, BAIT_SPINNER, BAIT_JIG, BAIT_BIGGAME, BAIT_KINDS };
+/* One-time-use items. A lure is used up when a fish bites; a bait ball when thrown. */
+enum { LURE_KINDS = 7, LURE_GOLDEN = 6, BALL_KINDS = 3, ITEM_MAX = 99 };
+struct lure_info {
+    const char *name, *effect;
+    unsigned price;
+    int bait;        /* enum bait it stands for; -1 for the Golden Lure (every fish) */
+    int rare;        /* % boost to rare-fish odds */
+    int mythic;      /* multiplier on mythic spawns */
+    u32 color;
+};
+struct ball_info { const char *name, *effect; unsigned price; int rare, mythic, seconds; u32 color; };
+extern const struct lure_info lure_table[LURE_KINDS];
+extern const struct ball_info ball_table[BALL_KINDS];
+/* Rods wear out: fights per rod tier, and what a repair costs. */
+extern const int rod_durability[5], rod_repair[5];
+enum { BROKEN_BAR = 240 };
+/* Shop rows: gear, repair, lures, balls, back. Tackle box rows: no lure, lures, balls, back. */
+enum { SHOP_REPAIR = 4, SHOP_LURE0 = 5, SHOP_BALL0 = SHOP_LURE0 + LURE_KINDS, SHOP_BACK = SHOP_BALL0 + BALL_KINDS, SHOP_ROWS };
+enum { BOX_NONE = 0, BOX_LURE0 = 1, BOX_BALL0 = BOX_LURE0 + LURE_KINDS, BOX_BACK = BOX_BALL0 + BALL_KINDS, BOX_ROWS };
 enum escape_reason { ESC_NONE, ESC_EARLY, ESC_SLOW, ESC_LOST, ESC_RECALL, ESC_SNAP };
 /* Shadow classes, as in Animal Crossing. */
-enum { SHADOW_TINY = 1, SHADOW_SMALL, SHADOW_MEDIUM, SHADOW_LARGE, SHADOW_XLARGE, SHADOW_HUGE, SHADOW_NARROW, SHADOW_FIN };
-enum { PAUSE_RESUME, PAUSE_DEX, PAUSE_SHOP, PAUSE_TRAVEL, PAUSE_OPTIONS, PAUSE_TITLE, PAUSE_ITEMS };
+enum { SHADOW_TINY = 1, SHADOW_SMALL, SHADOW_MEDIUM, SHADOW_LARGE, SHADOW_XLARGE, SHADOW_HUGE, SHADOW_NARROW, SHADOW_FIN, SHADOW_MASSIVE };
+enum { PAUSE_RESUME, PAUSE_BOX, PAUSE_DEX, PAUSE_SHOP, PAUSE_TRAVEL, PAUSE_OPTIONS, PAUSE_TITLE, PAUSE_ITEMS };
 enum shadow_mode { SH_EMPTY, SH_WANDER, SH_APPROACH, SH_NIBBLE, SH_HOOKED, SH_FLEE };
 
 struct shadow {
-    int mode, species, size, timer, alpha;
+    int mode, species, size, timer, alpha, life;
     float x, y, tx, ty, speed;
     int facing; /* -1 left, +1 right */
 };
@@ -58,7 +79,8 @@ struct fish {
     unsigned rng, frame;
     /* menus */
     int title_sel, opt_sel, pause_sel, reset_armed, menu_acc;
-    int shop_sel, shop_back, shop_msg, shop_msg_t; /* msg: 1 bought, 2 too poor, 3 maxed */
+    int shop_sel, shop_back, shop_msg, shop_msg_t; /* msg: 1 bought, 2 too poor, 3 maxed, 4 repaired, 5 not needed, 6 bag full */
+    int box_sel, box_back, box_msg, box_msg_t;    /* msg: 1 equipped, 2 thrown, 3 none left, 4 not while fishing */
     int scene;             /* current location = habitat */
     int travel_sel, travel_back, travel_msg_t;
     int dex_sel, dex_back;
@@ -83,6 +105,7 @@ struct fish {
     int in_bar, grace;
     int wheel_tick;        /* clockwise wheel units received this tick */
     int qte, qte_t, qte_len, qte_val, qte_need, next_qte;
+    int slack_t;           /* ticks without reeling: slack line lets the fish run */
     int qte_result, qte_flash, qte_last;   /* last finished event, for its banner */
     int reel_angle;        /* 0..1023, spins with the wheel */
     float hook_x, hook_y;  /* where the fish was hooked */
@@ -92,6 +115,11 @@ struct fish {
     /* progress */
     unsigned coins, total;
     unsigned char gear[GEAR_LINES];
+    int rod_dur;                       /* fights left; 0 = broken */
+    unsigned char lures[LURE_KINDS], balls[BALL_KINDS];
+    int lure_eq;                       /* 0 none, else lure index + 1 */
+    int ball_on, ball_left;            /* active bait ball (index + 1) and ticks left */
+    int fight_runs_failed, rod_broke, lure_ran_out;
     struct record rec[MAX_SPECIES];
     int dirty, save_failed;
 };
@@ -104,6 +132,9 @@ void fish_back(struct fish *);
 void fish_wheel(struct fish *, int clockwise_units);
 int fish_species_found(const struct fish *);
 int fish_buy(struct fish *, int line);   /* 1 bought, 2 too poor, 3 maxed */
+int fish_shop_activate(struct fish *, int row);
+int fish_accepts(const struct fish *, int species);   /* bites on the equipped lure? */
+int fish_rod_max(const struct fish *);
 void fish_open_shop(struct fish *);
 int fish_scene_needs(int scene);              /* species needed to unlock */
 int fish_scene_unlocked(const struct fish *, int scene);

@@ -64,3 +64,20 @@ sheet([shot(n) for n in ("03-aim", "15-river", "16-sea")],
 sheet([shot(n) for n in ("06a-jump", "06b-run", "06c-sprint", "06d-tug", "06e-perfect", "06-reel")],
       ["JUMP! Press Centre as the rings meet", "RUNNING! Stop reeling, give line", "REEL! Spin as fast as you can",
        "TUG OF WAR! Press Centre again and again", "Result banner", "Between events: the catch bar"], 3, OUT / "challenges.png")
+# lures, bait balls, tackle box
+sheet([shot(n) for n in ("13b-shop-lures", "13c-shop-balls", "19-tackle-box", "19b-tackle-box-ball", "20-bait-ball", "13-shop")],
+      ["Shop: lures", "Shop: bait balls and rod repair", "Tackle box: equip a lure", "Tackle box: throw a bait ball",
+       "Bait ball in the water (timer in the top bar)", "Shop: gear"], 3, OUT / "items.png")
+# mythic fish
+myth = [s for s in SPECIES if s["rarity"] == 5]
+sheet([shot("21-mythic-shadow"), shot("22-mythic-caught")], ["A mythic shadow glints (and spouts)", "Mythic catch"], 2, OUT / "mythic.png")
+ims = [Image.open(ROOT / f"art/fish/{s['id']}.png").convert("RGBA") for s in myth]
+cell_w = max(i.width for i in ims) * 3 + 24
+canvas = Image.new("RGB", (cell_w * len(ims), max(i.height for i in ims) * 3 + 60), BG)
+d = ImageDraw.Draw(canvas)
+for k, (im, sp) in enumerate(zip(ims, myth)):
+    big = im.resize((im.width * 3, im.height * 3), Image.NEAREST)
+    x = k * cell_w + (cell_w - big.width) // 2
+    canvas.paste(big, (x, 12), big)
+    d.text((k * cell_w + 12, canvas.height - 40), f"{sp['name']} ({dict(zip(HABITATS, HABITAT_NAMES))[sp['habitat']]})", fill=GOLD, font=font(16))
+canvas.save(OUT / "mythic-fish.png")

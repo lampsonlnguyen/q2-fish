@@ -64,6 +64,13 @@ int main(void) {
     render_init();
     fish_init(&g, 123);
     assert(g.state == ST_TITLE && species_count >= 45 && species_count <= MAX_SPECIES);
+    assert(g.lures[0] == 5 && g.rod_dur == rod_durability[0]);
+    for (int i = 0; i < species_count; i++) assert(species_table[i].bait);
+    for (int h = 0; h < HABITAT_COUNT; h++) {   /* every spot has fish that take a plain hook, and one mythic */
+        int plain = 0, myth = 0;
+        for (int i = 0; i < species_count; i++) if (species_table[i].habitat == h) { plain += species_table[i].bait & 1; myth += species_table[i].rarity == 5; }
+        assert(plain >= 3 && myth >= 1);
+    }
     /* catalogue sanity: every location has fish of several shadow sizes */
     for (int h = 0; h < HABITAT_COUNT; h++) {
         int total, sizes = 0, seen[9] = {0};
@@ -110,7 +117,7 @@ int main(void) {
     assert(fish_scene_unlocked(&g, SCENE_RIVER) && g.total == (unsigned)caught);
     /* travel from the pause menu */
     fish_input(&g, "k u 170"); assert(g.state == ST_PAUSE);
-    fish_input(&g, "w -102"); assert(g.pause_sel == PAUSE_TRAVEL);
+    fish_input(&g, "w -136"); assert(g.pause_sel == PAUSE_TRAVEL);
     fish_input(&g, "k d 218"); assert(g.state == ST_TRAVEL);
     fish_input(&g, "w -34"); fish_input(&g, "k d 218"); assert(g.state == ST_AIM && g.scene == SCENE_RIVER && g.dirty);
     render(&g);
@@ -136,7 +143,7 @@ int main(void) {
     render(&g);
     fish_input(&g, "k d 218"); assert(g.state == ST_FIGHT);
     /* Fishpedia: browse with the wheel, Centre or Return closes */
-    fish_input(&g, "k u 170"); fish_input(&g, "w -34"); assert(g.pause_sel == PAUSE_DEX);
+    fish_input(&g, "k u 170"); fish_input(&g, "w -68"); assert(g.pause_sel == PAUSE_DEX);
     fish_input(&g, "k d 218"); assert(g.state == ST_DEX);
     render(&g);
     fish_input(&g, "w -60"); assert(g.dex_sel == 3);
@@ -155,22 +162,78 @@ int main(void) {
     g.coins = 999999;
     for (int i = 0; i < 6; i++) fish_input(&g, "k d 218");
     assert(g.gear[GEAR_REEL] == GEAR_TIERS - 1 && g.shop_msg == 3);
-    fish_input(&g, "w -300"); assert(g.shop_sel == GEAR_LINES);
+    fish_input(&g, "w -900"); assert(g.shop_sel == SHOP_BACK);
     fish_input(&g, "k d 218"); assert(g.state == ST_FIGHT);
     for (int n = 0; n < 3000 && g.state == ST_FIGHT; n++) fish_tick(&g);
     ticks(&g, 120); if (g.state != ST_AIM) { ticks(&g, LAND_TICKS + 20); fish_input(&g, "k d 218"); }
     assert(g.state == ST_AIM);
     /* gear changes the game: rod bar size, hook bite window */
     assert(fish_buy(&g, GEAR_ROD) == 1 && fish_buy(&g, GEAR_HOOK) == 1);
+    assert(g.rod_dur == rod_durability[1]);
     fish_input(&g, "k d 218"); ticks(&g, 16); wait_bite(&g);
     assert(g.bite_window == 26 - species_table[g.sh[g.hooked].species].difficulty / 9 + gear_table[GEAR_HOOK][1].stat);
     fish_input(&g, "k d 218"); assert(g.state == ST_FIGHT && g.bar_size == gear_table[GEAR_ROD][1].stat);
+    /* rods wear out; a broken rod fishes like a stick until repaired */
+    { int before = g.rod_dur;
+      for (int n = 0; n < 3000 && g.state == ST_FIGHT; n++) fish_tick(&g);
+      assert(g.rod_dur < before);
+      ticks(&g, 120); if (g.state != ST_AIM) { ticks(&g, LAND_TICKS + 20); fish_input(&g, "k d 218"); }
+      g.rod_dur = 1;
+      fish_input(&g, "k d 218"); ticks(&g, 16); wait_bite(&g); fish_input(&g, "k d 218");
+      for (int n = 0; n < 3000 && g.state == ST_FIGHT; n++) fish_tick(&g);
+      assert(g.rod_dur == 0 && g.rod_broke);
+      render(&g);
+      ticks(&g, 120); if (g.state != ST_AIM) { ticks(&g, LAND_TICKS + 20); fish_input(&g, "k d 218"); }
+      assert(g.state == ST_AIM && !g.rod_broke);
+      fish_input(&g, "k d 218"); ticks(&g, 16); wait_bite(&g); fish_input(&g, "k d 218");
+      assert(g.bar_size == BROKEN_BAR);
+      render(&g);
+      for (int n = 0; n < 3000 && g.state == ST_FIGHT; n++) fish_tick(&g);
+      ticks(&g, 120); if (g.state != ST_AIM) { ticks(&g, LAND_TICKS + 20); fish_input(&g, "k d 218"); }
+      g.coins = 1000;
+      assert(fish_shop_activate(&g, SHOP_REPAIR) == 4 && g.rod_dur == fish_rod_max(&g) && g.coins == 1000u - (unsigned)rod_repair[1]);
+      assert(fish_shop_activate(&g, SHOP_REPAIR) == 5); }
     for (int l = 0; l < GEAR_LINES; l++) for (int t = 1; t < GEAR_TIERS; t++) assert(gear_table[l][t].price > gear_table[l][t - 1].price);
+    /* lures: buy, equip in the tackle box, only some fish bite, used up on the bite */
+    g.coins = 5000;
+    assert(fish_shop_activate(&g, SHOP_LURE0 + 3) == 1 && g.lures[3] == 1);         /* spinner */
+    assert(fish_shop_activate(&g, SHOP_LURE0 + 3) == 1 && g.lures[3] == 2);
+    fish_input(&g, "k u 170"); fish_input(&g, "w -34"); assert(g.pause_sel == PAUSE_BOX);
+    fish_input(&g, "k d 218"); assert(g.state == ST_BOX);
+    render(&g);
+    g.box_sel = BOX_LURE0 + 3; fish_input(&g, "k d 218"); assert(g.lure_eq == 4 && g.box_msg == 1);
+    g.box_sel = BOX_LURE0 + 5; fish_input(&g, "k d 218"); assert(g.lure_eq == 4 && g.box_msg == 3);    /* none owned */
+    fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "k d 218"); assert(g.state == ST_AIM);
+    for (int i = 0; i < species_count; i++) if (fish_accepts(&g, i)) assert((species_table[i].bait >> BAIT_SPINNER) & 1);
+    fish_input(&g, "k d 218"); ticks(&g, 16); wait_bite(&g);
+    assert((species_table[g.sh[g.hooked].species].bait >> BAIT_SPINNER) & 1);
+    assert(g.lures[3] == 1 && g.lure_eq == 4);
+    fish_input(&g, "k d 218"); autoplay(&g, 30 * 90);
+    ticks(&g, LAND_TICKS + 120); if (g.state != ST_AIM) fish_input(&g, "k d 218");
+    assert(g.state == ST_AIM);
+    fish_input(&g, "k d 218"); ticks(&g, 16); wait_bite(&g);
+    assert(g.lures[3] == 0 && g.lure_eq == 0 && g.lure_ran_out);                        /* last one gone */
+    fish_input(&g, "k d 218"); autoplay(&g, 30 * 90);
+    ticks(&g, LAND_TICKS + 120); if (g.state != ST_AIM) fish_input(&g, "k d 218");
+    /* bait ball: thrown from the box, more fish for 90 s */
+    assert(fish_shop_activate(&g, SHOP_BALL0 + 1) == 1 && g.balls[1] == 1);
+    fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "w -34"); fish_input(&g, "k d 218");
+    g.box_sel = BOX_BALL0 + 1; fish_input(&g, "k d 218"); assert(g.ball_on == 2 && g.balls[1] == 0 && g.box_msg == 2);
+    fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "k d 218"); assert(g.state == ST_AIM);
+    render(&g);
+    ticks(&g, 400);
+    { int alive = 0; for (int i = 0; i < MAX_SHADOWS; i++) alive += g.sh[i].mode != SH_EMPTY; assert(alive >= 4); }
+    ticks(&g, 90 * TICK_HZ); assert(!g.ball_on);
+    /* mythic fish: a golden lure plus golden ball eventually brings one */
+    g.lures[LURE_GOLDEN] = 1; g.lure_eq = LURE_GOLDEN + 1; g.balls[2] = 1; g.ball_on = 3; g.ball_left = 999999;
+    { int seen = 0; for (int n = 0; n < 60000 && !seen; n++) { fish_tick(&g); for (int i = 0; i < MAX_SHADOWS; i++) seen |= g.sh[i].mode != SH_EMPTY && species_table[g.sh[i].species].rarity == 5; }
+      assert(seen); render(&g); }
+    g.ball_on = 0; g.lure_eq = 0;
     /* the sea opens later and has its own fish */
     g.coins = 0;
     for (int i = 0; i < species_count && !fish_scene_unlocked(&g, SCENE_SEA); i++) if (species_table[i].habitat != HABITAT_SEA) g.rec[i].count = 1;
     assert(fish_scene_unlocked(&g, SCENE_SEA));
-    fish_input(&g, "k u 170"); for (int i = 0; i < PAUSE_TRAVEL; i++) fish_input(&g, "w -34");
+    fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); for (int i = 0; i < PAUSE_TRAVEL; i++) fish_input(&g, "w -34");
     fish_input(&g, "k d 218"); fish_input(&g, "w -200"); assert(g.travel_sel == SCENE_SEA);
     render(&g);
     fish_input(&g, "k d 218"); assert(g.scene == SCENE_SEA && g.state == ST_AIM);
@@ -179,11 +242,11 @@ int main(void) {
     /* bad input is ignored */
     fish_input(&g, "w"); fish_input(&g, "w x"); fish_input(&g, "k"); fish_input(&g, ""); fish_input(&g, "k d"); fish_input(&g, "q d 218");
     /* reset progress needs two presses, and sends you back to the lake */
-    fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "w -136"); assert(g.pause_sel == PAUSE_OPTIONS);
+    fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "w -170"); assert(g.pause_sel == PAUSE_OPTIONS);
     fish_input(&g, "k d 218"); assert(g.state == ST_OPTIONS);
     fish_input(&g, "w -68"); assert(g.opt_sel == 2);
     fish_input(&g, "k d 218"); assert(g.total > 0 && g.reset_armed);
-    fish_input(&g, "k d 218"); assert(g.total == 0 && fish_species_found(&g) == 0 && g.gear[GEAR_ROD] == 0 && g.scene == 0);
+    fish_input(&g, "k d 218"); assert(g.total == 0 && fish_species_found(&g) == 0 && g.gear[GEAR_ROD] == 0 && g.scene == 0 && g.lures[0] == 5);
     fish_input(&g, "k u 170"); assert(g.state == ST_PAUSE);
     fish_input(&g, "w -300"); assert(g.pause_sel == PAUSE_TITLE);
     fish_input(&g, "k d 218"); assert(g.state == ST_TITLE);

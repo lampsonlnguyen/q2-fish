@@ -16,7 +16,7 @@ Only the clickwheel and the two centre buttons play the game. Play/Pause and the
 | --- | --- |
 | Clickwheel | Menus; aim the cast; **reel** on the catch meter (clockwise lifts the bar) |
 | Centre | Start, cast, strike, select, buy |
-| Return | Pause menu (Resume, Fishpedia, Tackle Shop, Travel, Options, Title screen); back out of a screen; quit from the title |
+| Return | Pause menu (Resume, Tackle Box, Fishpedia, Tackle Shop, Travel, Options, Title screen); back out of a screen; quit from the title |
 | Play/Pause, Previous, Next | Your music (the game never takes them) |
 
 Touch is not used.
@@ -31,7 +31,7 @@ Touch is not used.
 4. **Strike.** On the real bite the bobber plunges and a **!** appears. Press **Centre** quickly.
 5. **Reel.** Keep the fish icon inside the green bar by turning the wheel clockwise (stop and the bar sinks). Every few seconds the fish fights back with a challenge (below). The species stays hidden until you land it.
 6. **Catch.** The fish leaps out on your line, then the card shows its name, size, rarity and coins. **NEW!** catches pay double.
-7. **Upgrade** in the **Tackle Shop** and track your collection in the **Fishpedia**.
+7. **Stock up and upgrade** in the **Tackle Shop**: lures, bait balls, repairs and better gear. Equip in the **Tackle Box** and track your collection in the **Fishpedia**.
 
 ## Fighting the fish
 
@@ -58,76 +58,90 @@ In play:
 
 ![Locations in play](docs/locations.png)
 
-## Fish (50 species)
+## Fish (54 species)
 
-Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifish, a fin means a shark or an Ocean Sunfish. Rarer fish favour deeper water (cast farther out), and a better bobber makes them more common.
+Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifish, a fin means a shark or an Ocean Sunfish. Rarer fish favour deeper water (cast farther out). **Every fish only bites on certain baits** (last column): with no lure only common fish bite, and the Golden Lure works on everything. Caught fish show their baits in the Fishpedia.
 
 **Sunset Lake** (13)
 
-| Fish | Shadow | Size | Rarity | Value |
-| --- | --- | --- | --- | --- |
-| Bluegill | Small | 10–24 cm | Common | 8 |
-| Yellow Perch | Small | 12–30 cm | Common | 10 |
-| Crappie | Medium | 15–32 cm | Common | 14 |
-| Common Carp | Large | 35–80 cm | Common | 24 |
-| Largemouth Bass | Large | 25–60 cm | Uncommon | 40 |
-| Golden Koi | Large | 40–90 cm | Legendary | 500 |
-| Bitterling | Tiny | 4–9 cm | Common | 9 |
-| Goldfish | Tiny | 5–15 cm | Uncommon | 13 |
-| Pop-eyed Goldfish | Tiny | 8–16 cm | Rare | 130 |
-| Ranchu Goldfish | Small | 10–20 cm | Rare | 450 |
-| Crucian Carp | Small | 15–35 cm | Common | 16 |
-| Killifish | Tiny | 2–5 cm | Uncommon | 30 |
-| Giant Snakehead | Very large | 50–100 cm | Rare | 550 |
+| Fish | Shadow | Size | Rarity | Value | Bites on |
+| --- | --- | --- | --- | --- | --- |
+| Bluegill | Small | 10–24 cm | Common | 8 | no lure, worm |
+| Yellow Perch | Small | 12–30 cm | Common | 10 | no lure, worm, spinner |
+| Crappie | Medium | 15–32 cm | Common | 14 | worm, spinner |
+| Common Carp | Large | 35–80 cm | Common | 24 | no lure, dough |
+| Largemouth Bass | Large | 25–60 cm | Uncommon | 40 | worm, spinner |
+| Golden Koi | Large | 40–90 cm | Legendary | 500 | dough |
+| Bitterling | Tiny | 4–9 cm | Common | 9 | no lure, worm |
+| Goldfish | Tiny | 5–15 cm | Uncommon | 13 | no lure, dough |
+| Pop-eyed Goldfish | Tiny | 8–16 cm | Rare | 130 | dough, worm |
+| Ranchu Goldfish | Small | 10–20 cm | Rare | 450 | dough |
+| Crucian Carp | Small | 15–35 cm | Common | 16 | no lure, dough, worm |
+| Killifish | Tiny | 2–5 cm | Uncommon | 30 | no lure, worm |
+| Giant Snakehead | Very large | 50–100 cm | Rare | 550 | spinner |
 
 **Pine River** (18)
 
-| Fish | Shadow | Size | Rarity | Value |
-| --- | --- | --- | --- | --- |
-| Rainbow Trout | Medium | 25–65 cm | Uncommon | 55 |
-| Channel Catfish | Large | 40–95 cm | Uncommon | 60 |
-| Northern Pike | Very large | 50–120 cm | Rare | 160 |
-| Pale Chub | Tiny | 8–15 cm | Common | 20 |
-| Dace | Medium | 12–25 cm | Common | 24 |
-| Loach | Small | 10–25 cm | Common | 40 |
-| Freshwater Goby | Small | 5–12 cm | Common | 40 |
-| Cherry Salmon | Medium | 25–50 cm | Uncommon | 100 |
-| Char | Medium | 30–60 cm | Rare | 380 |
-| Golden Trout | Medium | 30–60 cm | Legendary | 1500 |
-| Salmon | Large | 60–100 cm | Uncommon | 70 |
-| King Salmon | Huge | 80–150 cm | Rare | 180 |
-| Piranha | Small | 15–30 cm | Rare | 250 |
-| Angelfish | Small | 8–15 cm | Uncommon | 300 |
-| Arowana | Large | 50–100 cm | Legendary | 1000 |
-| Sturgeon | Huge | 100–250 cm | Rare | 1000 |
-| Gar | Huge | 100–200 cm | Rare | 600 |
-| Dorado | Very large | 50–100 cm | Legendary | 1500 |
+| Fish | Shadow | Size | Rarity | Value | Bites on |
+| --- | --- | --- | --- | --- | --- |
+| Rainbow Trout | Medium | 25–65 cm | Uncommon | 55 | worm, spinner |
+| Channel Catfish | Large | 40–95 cm | Uncommon | 60 | dough, worm |
+| Northern Pike | Very large | 50–120 cm | Rare | 160 | spinner |
+| Pale Chub | Tiny | 8–15 cm | Common | 20 | no lure, worm |
+| Dace | Medium | 12–25 cm | Common | 24 | no lure, worm |
+| Loach | Small | 10–25 cm | Common | 40 | worm, dough |
+| Freshwater Goby | Small | 5–12 cm | Common | 40 | no lure, worm |
+| Cherry Salmon | Medium | 25–50 cm | Uncommon | 100 | worm, spinner |
+| Char | Medium | 30–60 cm | Rare | 380 | spinner |
+| Golden Trout | Medium | 30–60 cm | Legendary | 1500 | spinner |
+| Salmon | Large | 60–100 cm | Uncommon | 70 | spinner, shrimp |
+| King Salmon | Huge | 80–150 cm | Rare | 180 | spinner, big game |
+| Piranha | Small | 15–30 cm | Rare | 250 | spinner |
+| Angelfish | Small | 8–15 cm | Uncommon | 300 | worm |
+| Arowana | Large | 50–100 cm | Legendary | 1000 | spinner |
+| Sturgeon | Huge | 100–250 cm | Rare | 1000 | dough, big game |
+| Gar | Huge | 100–200 cm | Rare | 600 | spinner, big game |
+| Dorado | Very large | 50–100 cm | Legendary | 1500 | spinner |
 
 **Coral Bay** (19)
 
-| Fish | Shadow | Size | Rarity | Value |
-| --- | --- | --- | --- | --- |
-| Anchovy | Small | 8–20 cm | Common | 20 |
-| Horse Mackerel | Small | 15–35 cm | Common | 15 |
-| Clownfish | Tiny | 6–11 cm | Uncommon | 65 |
-| Seahorse | Tiny | 5–15 cm | Uncommon | 110 |
-| Butterfly Fish | Small | 10–20 cm | Uncommon | 100 |
-| Surgeonfish | Small | 15–30 cm | Uncommon | 100 |
-| Puffer Fish | Medium | 15–40 cm | Uncommon | 250 |
-| Sea Bass | Very large | 40–100 cm | Common | 40 |
-| Red Snapper | Large | 30–80 cm | Uncommon | 300 |
-| Olive Flounder | Very large | 30–80 cm | Common | 80 |
-| Squid | Medium | 20–50 cm | Common | 50 |
-| Moray Eel | Narrow | 60–150 cm | Rare | 200 |
-| Ribbon Eel | Narrow | 70–130 cm | Uncommon | 60 |
-| Tuna | Huge | 100–250 cm | Rare | 700 |
-| Blue Marlin | Huge | 150–400 cm | Legendary | 1000 |
-| Ocean Sunfish | Fin | 100–300 cm | Rare | 400 |
-| Hammerhead Shark | Fin | 200–400 cm | Rare | 800 |
-| Great White Shark | Fin | 300–600 cm | Legendary | 1500 |
-| Oarfish | Huge | 300–800 cm | Legendary | 900 |
+| Fish | Shadow | Size | Rarity | Value | Bites on |
+| --- | --- | --- | --- | --- | --- |
+| Anchovy | Small | 8–20 cm | Common | 20 | no lure, shrimp |
+| Horse Mackerel | Small | 15–35 cm | Common | 15 | no lure, shrimp, jig |
+| Clownfish | Tiny | 6–11 cm | Uncommon | 65 | shrimp |
+| Seahorse | Tiny | 5–15 cm | Uncommon | 110 | shrimp |
+| Butterfly Fish | Small | 10–20 cm | Uncommon | 100 | shrimp |
+| Surgeonfish | Small | 15–30 cm | Uncommon | 100 | shrimp |
+| Puffer Fish | Medium | 15–40 cm | Uncommon | 250 | shrimp, jig |
+| Sea Bass | Very large | 40–100 cm | Common | 40 | no lure, shrimp, jig |
+| Red Snapper | Large | 30–80 cm | Uncommon | 300 | shrimp, jig |
+| Olive Flounder | Very large | 30–80 cm | Common | 80 | shrimp, jig |
+| Squid | Medium | 20–50 cm | Common | 50 | jig |
+| Moray Eel | Narrow | 60–150 cm | Rare | 200 | jig |
+| Ribbon Eel | Narrow | 70–130 cm | Uncommon | 60 | shrimp |
+| Tuna | Huge | 100–250 cm | Rare | 700 | jig, big game |
+| Blue Marlin | Huge | 150–400 cm | Legendary | 1000 | big game |
+| Ocean Sunfish | Fin | 100–300 cm | Rare | 400 | jig, big game |
+| Hammerhead Shark | Fin | 200–400 cm | Rare | 800 | big game |
+| Great White Shark | Fin | 300–600 cm | Legendary | 1500 | big game |
+| Oarfish | Huge | 300–800 cm | Legendary | 900 | big game |
 
-All 50 sprites:
+### Mythic fish
+
+Once in a while a mythic fish shows up: a glinting shadow (Moby Dick even spouts). They're the hardest fights in the game. A Golden Lure and a Golden Ball each make them about three times more likely.
+
+| Mythic | Where | Size | Value | Bites on |
+| --- | --- | --- | --- | --- |
+| Ghost Koi | Sunset Lake | 80–120 cm | 3000 | dough, golden |
+| Old Whiskers | Pine River | 250–400 cm | 4000 | dough, big game, golden |
+| Kraken | Coral Bay | 800–1500 cm | 6000 | jig, big game, golden |
+| Moby Dick | Coral Bay | 18–26 m | 10000 | big game, golden |
+
+![Mythic fish](docs/mythic-fish.png)
+![Mythic shadow and catch](docs/mythic.png)
+
+All 54 sprites:
 
 ![Fish sprites](docs/fish-sheet.png)
 
@@ -152,6 +166,32 @@ All fish in a grid, grouped by location. Fish you've caught show in colour with 
 
 Each rod looks like its material: Bamboo is split cane with nodes and red silk wraps; Fiberglass is chunky translucent amber glass with white wraps; Graphite is slim matte charcoal with gold-trimmed wraps; Carbon shows the woven carbon-fibre pattern with red wraps and a black foam split grip; Legend is polished metallic blue with gold wraps, gold guides and a glowing tip.
 
+**Rods wear out.** Every fight costs a rod durability: one point, more for big fish, failed runs and a snapped line. Better rods last longer: Bamboo 25, Fiberglass 50, Graphite 90, Carbon 140, Legend 250. A broken rod still fishes, but like a stick (small catch bar), until you **repair** it in the shop (5 / 40 / 120 / 350 / 900 coins). The bar in the top-right corner shows what's left.
+
+### Lures and bait balls (one-time use)
+
+| Lure | Price | Works on | Rare-fish boost |
+| --- | --- | --- | --- |
+| Worm | 4 | small lake and river fish | – |
+| Dough Ball | 6 | carp, catfish, goldfish, sturgeon | – |
+| Shrimp | 10 | small sea fish | +10% |
+| Spinner | 25 | bass, trout, pike, salmon, piranha... | +25% |
+| Squid Jig | 40 | sea predators | +30% |
+| Big Game Plug | 120 | tuna, marlin, sharks, oarfish | +40%, mythic ×2 |
+| Golden Lure | 300 | every fish | +150%, mythic ×3 |
+
+A lure is **used up when a fish bites**, caught or not. Run out and you're back to a plain hook (common fish only). You start with 5 worms.
+
+| Bait ball | Price | Effect for 90 seconds |
+| --- | --- | --- |
+| Bread Ball | 15 | more fish in the water, faster bites |
+| Chum Ball | 40 | the same, plus +50% rare fish |
+| Golden Ball | 250 | the same, plus +150% rare fish, mythic ×3 |
+
+Bait balls are **used up when thrown**. Equip lures and throw bait balls from the **Tackle Box** (pause menu). The top bar shows your lure, how many are left, and the bait ball timer.
+
+![Lures, bait balls and the tackle box](docs/items.png)
+
 A catch pays its fish's value, 0.6× for a small one up to 1.5× for a trophy. Prices and stats are in `gear_table` in `src/game.c`.
 
 ## Roadmap
@@ -159,12 +199,13 @@ A catch pays its fish's value, 0.6× for a small one up to 1.5× for a trophy. P
 - [x] Core fishing: shadows, nibbles, strike, wheel-reel catch meter, pull-up reveal
 - [x] Gear progression: fish values, tackle shop
 - [x] Catalogue: 50 fish, three locations with unlocks, Fishpedia
+- [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick)
 - [ ] Sound effects. Plan: switch `q2app` to `audio=2` with an in-game **Sound** option. With it off, the game leaves the sound and the music keys to the player (as now); with it on, the game asks for the sound via `/tmp/q2-fish.audio`, the same way q2-arcade's Music in Games works.
 - [ ] Time of day and seasons (fish that only appear at night), Fishpedia completion rewards
 
 ## Adding a fish
 
-Every species lives in [`data/species.py`](data/species.py): name, location, rarity, spawn weight, size range, shadow class, meter behaviour, difficulty, value, catch line and sprite look (body shape, colours, fins, pattern). Append new fish at the end: saves store records by position.
+Every species lives in [`data/species.py`](data/species.py): name, location, rarity, spawn weight, size range, shadow class, meter behaviour, difficulty, value, the baits it bites on, catch line and sprite look (body shape, colours, fins, pattern). Mythic fish have rarity 5 and weight 0 (they only arrive as special spawns). Append new fish at the end: saves store records by position.
 
 ```sh
 make sprites         # paint art/fish/<id>.png for new entries (keeps hand-edited PNGs)
@@ -180,7 +221,7 @@ make check && make   # regenerate C assets, test and build
 3. Extract `q2-fish.zip` to the root of the microSD card. This creates the hidden `.fish/` folder.
 4. Open **Library → Games → Fishing**.
 
-Progress (coins, gear, catches, last location) is saved to `.fish/state` (version 3, checksummed, written via temp file + rename). Older saves carry over.
+Progress (coins, gear, rod wear, lures and bait balls, catches, last location) is saved to `.fish/state` (version 4, checksummed, written via temp file + rename). Older saves carry over.
 
 ## Build from source
 
@@ -189,7 +230,7 @@ sudo apt-get install -y git clang lld gcc make python3 python3-pil zip unzip fil
 make check         # host gameplay tests
 make               # dist/q2-fish.zip
 make screenshots   # docs/screenshots/*.png from the host renderer
-make docs          # README sheets: docs/gameplay.png, challenges.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
+make docs          # README sheets: docs/gameplay.png, challenges.png, items.png, mythic*.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
 ```
 
 ## Technical notes

@@ -81,6 +81,30 @@ P..PP...........BBBBBBF....
 """
 
 
+KRAKEN = """
+..................................TTTTT.....
+...............................TTTMMMMMTT...
+.............................TTMMMMMMMMMMTT.
+...........................TTMMMMPMMMMMMMMMT
+..........................TMMMMMMMMMMMPMMMMT
+...F.F.......FF..........TMMMPMMMMMMMMMMMMMT
+..F.F.F....FF..F.......TTMMMMMMMMMPMMMMMMMMT
+.F...F.F..F.....F...TTMMEEWMMMMMMMMMMMMMMMT.
+F.....F.FF..FF...FFMMMMEEEMMMMMMMMMPMMMMMT..
+.F...F...F.F..F.FMMMMMMMMMMMMMMMMMMMMMMMT...
+..FF....F...F..FMMMMMBBBBBBBBBBBBBBBBBMT....
+.....FFF...F..FMMMMBBBBBBBBBBBBBBBBBBT......
+....F...FFF..FMMMMBBPBBPBBPBBBBBBBT.........
+...F......F.FMMFFMMBBBBBBBBBBBT.............
+..F..FF...FMMF..FFMMMBBBBBT.................
+.F..F..F.FMF......FFMMMM....................
+F..F....FMF.........FFF.....................
+..F....FF..F..........F.F...................
+.F....F.....F..........F....................
+F....F.......F..............................
+"""
+
+
 def from_grid(grid, look):
     cols = {"T": rgb(look["top"]), "M": rgb(look["mid"]), "B": rgb(look["belly"]),
             "F": rgb(look["fin"]), "P": rgb(look["pattern_color"]), "E": (18, 20, 26), "W": (250, 250, 245)}
@@ -102,6 +126,10 @@ def paint(look, seed):
         return finish(from_grid(SEAHORSE, look), outline)
     if body == "squid":
         return finish(from_grid(SQUID, look), outline)
+    if body == "kraken":
+        return finish(from_grid(KRAKEN, look), outline)
+    if body == "whale":
+        return whale(look, rnd, top, mid, belly, fin, pat, outline)
 
     L, H = look["length"], look["height"]
     bill = look.get("bill", 0)
@@ -323,7 +351,7 @@ def paint(look, seed):
             if n > 0.9:
                 c = mix(pat, (255, 240, 220), 0.3)
             elif n < -1.2 and v < 0:
-                c = (232, 96, 40)
+                c = pat if look.get("ghost") else (232, 96, 40)
         elif p == "blotches" and t > 0.1:
             n = math.sin(x * 0.9 + y * 0.4) + math.sin(x * 0.37 - y * 1.1) + math.sin(y * 0.8 + 2)
             if n > 1.1:
@@ -456,6 +484,55 @@ def paint(look, seed):
     if look.get("shiny"):
         for (dx, dy) in ((round(body_len * 0.35), -round(hmax * 0.5)), (round(body_len * 0.55), -round(hmax * 0.2))):
             px[(x0 + dx, cy + dy)] = (255, 255, 255)
+    return finish(px, outline)
+
+
+def whale(look, rnd, top, mid, belly, fin, pat, outline):
+    """A sperm whale: boxy head, low jaw, wrinkled body, horizontal flukes."""
+    L, H = 64, 20
+    cy, x0 = 14, 2
+    px = {}
+
+    def half_up(t):
+        if t < 0.04:
+            return H / 2 * (0.6 + 0.4 * t / 0.04)
+        if t < 0.42:
+            return H / 2
+        return H / 2 * max(0.16, 1 - (t - 0.42) / 0.53 * 0.9)
+
+    def half_dn(t):
+        if t < 0.38:
+            return H / 2 * (0.75 + 0.25 * min(1, t / 0.12))
+        return half_up(t) * 0.95
+
+    body_len = 54
+    for x in range(x0, x0 + body_len):
+        t = (x - x0 + 0.5) / body_len
+        up, dn = half_up(t), half_dn(t)
+        for y in range(round(cy - up), round(cy + dn) + 1):
+            v = (y - cy) / (up if y < cy else dn)
+            c = top if v < -0.5 else mid if v < 0.45 else belly
+            if t > 0.4 and (x * 3 + y * 5) % 11 == 0:
+                c = mix(c, pat, 0.7)               # wrinkles
+            px[(x, y)] = c
+    # scars
+    for (sx, sy, n) in ((18, -4, 6), (30, -2, 5), (24, 2, 4)):
+        for i in range(n):
+            px[(x0 + sx + i, cy + sy + i // 2)] = pat
+    # jaw line, eye, flipper
+    for x in range(x0 + 2, x0 + 20):
+        px[(x, cy + 6)] = mix(outline, mid, 0.3)
+    for (dx, dy) in ((0, 0), (1, 0)):
+        px[(x0 + 22 + dx, cy + 3 + dy)] = (24, 28, 36)
+    for i in range(7):
+        for j in range(3 - i // 3):
+            px[(x0 + 26 + i, cy + 7 + j + i // 2)] = fin
+    # flukes: wide horizontal tail seen from the side
+    tx = x0 + body_len
+    for dx in range(10):
+        spread = 1 + dx * 0.7
+        for y in range(round(cy + 5 - spread), round(cy + 5 + spread * 0.4) + 1):
+            px[(tx + dx, y - 4)] = fin
     return finish(px, outline)
 
 
