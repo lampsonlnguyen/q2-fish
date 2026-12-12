@@ -56,7 +56,7 @@ Winning a challenge moves the catch gauge on (PERFECT moves it further); failing
 
 ## Locations
 
-Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 160 unique catches (156 creatures, kelp and three litter items), with capacity for 256. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. New sprites and scenes are generated automatically at build time. Save v7 reads older saves; any retired Yellowfin Tuna records merge into Tuna, leaving Nessy undiscovered.
+Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 160 unique catches (156 creatures, kelp and three litter items), with capacity for 256. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. Creature sprites are committed editable PNGs; scene art can still be generated at build time. Save v7 reads older saves; any retired Yellowfin Tuna records merge into Tuna, leaving Nessy undiscovered.
 
 Each location has its own painted scene and its own fish.
 
@@ -253,7 +253,7 @@ Once in a while a mythic fish shows up: a glinting shadow (Moby Dick even spouts
 ![Mythic fish](docs/mythic-fish.png)
 ![Mythic shadow and catch](docs/mythic.png)
 
-Original 54-entry sprite sheet (regenerate with `make sprites`):
+Complete 160-entry sprite sheet (refresh with `make sprites`):
 
 ![Fish sprites](docs/fish-sheet.png)
 
@@ -317,11 +317,10 @@ A catch pays its fish's value, 0.6× for a small one up to 1.5× for a trophy. P
 
 ## Adding a fish
 
-Every species lives in [`data/species.py`](data/species.py): name, location, rarity, spawn weight, size range, shadow class, meter behaviour, difficulty, value, the baits it bites on, catch line and sprite look (body shape, colours, fins, pattern). Mythic fish have rarity 5 and weight 0 (they only arrive as special spawns). Nessy is a special exception: rarity 4 and weight 0, with its own rarer spawn roll. Append new fish at the end: saves store records by position.
+Every species lives in [`data/species.py`](data/species.py): name, location, rarity, spawn weight, size range, shadow class, meter behaviour, difficulty, value, the baits it bites on, catch line and historical sprite design metadata (not used to render sprites). Mythic fish have rarity 5 and weight 0 (they only arrive as special spawns). Nessy is a special exception: rarity 4 and weight 0, with its own rarer spawn roll. Append new fish at the end: saves store records by position.
 
 ```sh
-make sprites         # paint art/fish/<id>.png for new entries (keeps hand-edited PNGs)
-make sprites-force   # repaint every sprite from its parameters
+make sprites         # refresh docs/fish-sheet.png from the editable PNGs
 make scenes          # repaint the location backgrounds
 make check && make   # regenerate C assets, test and build
 ```
@@ -358,7 +357,7 @@ make docs          # README sheets: docs/gameplay.png, challenges.png, items.png
 ```text
 data/species.py     species table (single source of truth)
 art/                title, scenes, fish sprites (PNG)
-tools/              sprite painter, scene painter, asset converter, icons
+tools/              sprite sheet, scene painter, asset converter, icons
 src/game.c          rules: menus, shadows, bites, catch meter, shop, travel, records
 src/render.c        renderer, pixel font, UI
 src/platform_q2.c   startup, framebuffer, input socket, saves
@@ -370,3 +369,7 @@ tests/              host gameplay tests and screenshot renderer
 ## Credits and license
 
 Q2 MIPS startup and syscall trampoline adapted from Diamond Bond's MIT-licensed Buddy platform; see [LICENSE.txt](LICENSE.txt). Title art supplied by the author.
+
+### Editing creature sprites
+
+Every catalogue entry has an individual transparent PNG in `art/fish/<id>.png`. Open these in Aseprite, Piskel, GIMP or any PNG editor. Preserve the filename and transparent background, use pixel art and at most 255 visible colors (palette index 0 is reserved for transparency). The build reads these exact files and fails if one is missing; it never generates or overwrites creature artwork. Run `make sprites` to refresh the labeled catalogue image. The sheet is for reference, not the source artwork. Existing procedural designs were exported once during the migration, not redrawn.

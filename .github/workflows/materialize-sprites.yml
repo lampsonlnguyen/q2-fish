@@ -1,0 +1,56 @@
+name: Materialize editable sprites (one-time migration)
+on:
+  push:
+    branches: [static-png-sprites]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/static-png-sprites'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update && sudo apt-get install -y clang lld gcc make zip unzip python3 python3-pil fonts-dejavu-core file
+      - name: Export existing sprite designs once and validate
+        run: |
+          if test -f tools/fishart.py; then
+            python3 tools/fishart.py art/fish
+            git rm tools/fishart.py
+          fi
+          git rm --ignore-unmatch art/fish/balloonfish.png
+          make sprites
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          from PIL import Image
+          sys.path.insert(0, "data")
+          from species import SPECIES
+          expected = {s["id"] + ".png" for s in SPECIES}
+          actual = {p.name for p in Path("art/fish").glob("*.png")}
+          assert len(expected) == len(SPECIES) == 160
+          assert actual == expected, (expected - actual, actual - expected)
+          for name in expected:
+              with Image.open(Path("art/fish") / name) as im:
+                  assert im.format == "PNG"
+                  rgba = im.convert("RGBA")
+                  assert len({p[:3] for p in rgba.getdata() if p[3] >= 128}) <= 255
+          PY
+          make check && make
+          unzip -t dist/q2-fish.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: editable-fish-sprites
+          path: |
+            art/fish/*.png
+            docs/fish-sheet.png
+          if-no-files-found: error
+      - name: Commit the editable PNGs
+        run: |
+          git add -A -- art/fish docs/fish-sheet.png tools/fishart.py
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Check in all 160 editable PNG sprites and labelled catalogue"
+            git push origin HEAD:static-png-sprites
+          fi

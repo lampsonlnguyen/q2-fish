@@ -16,7 +16,6 @@ from species import SPECIES, BEHAVIORS, BAITS, HABITATS  # noqa: E402
 
 SCENES = HABITATS
 from paint_scene import SCENES as PAINTERS
-from fishart import paint
 
 
 def c_bytes(data):
@@ -97,8 +96,8 @@ def main():
         assert s["id"] not in ids, s["id"]
         ids.add(s["id"])
         path = ROOT / f"art/fish/{s['id']}.png"
-        if not path.exists():
-            paint(s["look"], 1000 + i).save(path)
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing editable sprite: {path}. Add a PNG in art/fish before building.")
         sprite(out, f"spr_{s['id']}", path)
     rows = []
     for s in SPECIES:

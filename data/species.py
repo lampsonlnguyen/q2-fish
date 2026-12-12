@@ -1,10 +1,9 @@
 """Q2 Fishing species table.
 
 This file is the single source of truth for every fish in the game.
-tools/gen_assets.py turns it into C data, and tools/fishart.py paints a
-sprite for every entry into art/fish/<id>.png.  To add a breed, add an
-entry here, run `make sprites` and touch up the PNG by hand if you like
-(a hand-edited PNG is kept unless you delete it or run `make sprites-force`).
+tools/gen_assets.py turns it into C data using committed editable PNGs in
+art/fish/<id>.png. To add a breed, append an entry here and add its PNG.
+Run `make sprites` to refresh the reference sheet; no source art is repainted.
 
 Save files store records by position in this list: never reorder or
 delete entries, only append.
@@ -26,7 +25,7 @@ Fields
   bait       space-separated lures it bites on: plain (no lure), worm, dough,
              shrimp, spinner, jig, biggame. The Golden Lure works on every fish.
   quip       one-line catch message, keep it under ~34 characters
-  look       parameters for tools/fishart.py
+  look       historical artwork design metadata; not used by the build
 """
 
 SPECIES = [
