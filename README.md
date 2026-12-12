@@ -22,7 +22,7 @@ Only the clickwheel and the two centre buttons play the game. Play/Pause and the
 | --- | --- |
 | Clickwheel | Move up/down on the title menu; other menus; aim the cast; **reel** on the catch meter (clockwise lifts the bar) |
 | Centre | Start, cast, strike, select, buy |
-| Return | Pause menu (Resume, Tackle Box, Fishpedia, Tackle Shop, Travel, Options, Title screen); back out of a screen; quit from the title |
+| Return | Pause menu (Resume, Daily Challenges, Tackle Box, Fishpedia, Tackle Shop, Travel, Options, Title screen); back out of a screen; quit from the title |
 | Play/Pause, Previous, Next | Your music (the game never takes them) |
 
 Touch is not used.
@@ -306,12 +306,33 @@ Bait balls are **used up when thrown**. Equip lures and throw bait balls from th
 
 A catch pays its fish's value, 0.6× for a small one up to 1.5× for a trophy. Prices and stats are in `gear_table` in `src/game.c`.
 
+## Daily challenges
+
+Every day brings three new challenges, picked from your local date and only for the locations you've unlocked. They're the same if you restart the game that day. For example:
+
+- Catch 4 fish at Pine River
+- Catch a Bluegill / catch 2 of a kind
+- Catch 4 different kinds of fish
+- Catch a fish with a large shadow
+- Land a fish over 60 cm
+- Get 3 Perfects while reeling
+- Earn 300 coins from catches
+- Catch 2 uncommon or rarer fish
+- Catch 3 fish on a Spinner
+
+Each challenge pays the moment it's done, with a banner under the top bar. Rewards are coins about half the time; otherwise lures (sometimes a Golden Lure), bait balls or a free rod repair. Finish all three for a bonus that rotates by day: a Golden Lure, a Golden Ball or 500 coins. **Pause → Daily Challenges** shows progress, rewards and the time until the next set. The pause menu marks how many are still open.
+
+New challenges arrive at your local midnight. The Q2's clock runs in UTC and Q2 Pod saves your time zone as an index (`TIMEZONE=` in `/mnt/data/config.ini`). `src/clock.c` maps that index to its offset, with US, European, Australian and New Zealand daylight saving, so set the time zone and clock in the Q2's settings. If the clock was never set, challenges still change once a day, just not at midnight.
+
+![Daily challenges](docs/daily.png)
+
 ## Roadmap
 
 - [x] Core fishing: shadows, nibbles, strike, wheel-reel catch meter, pull-up reveal
 - [x] Gear progression: fish values, tackle shop
 - [x] Catalogue: 160 catches, five locations with unlocks, Fishpedia
 - [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick)
+- [x] Daily challenges with coin and item rewards, local-midnight reset
 - [ ] Sound effects. Plan: switch `q2app` to `audio=2` with an in-game **Sound** option. With it off, the game leaves the sound and the music keys to the player (as now); with it on, the game asks for the sound via `/tmp/q2-fish.audio`, the same way q2-arcade's Music in Games works.
 - [ ] Time of day and seasons (fish that only appear at night), Fishpedia completion rewards
 
@@ -332,7 +353,7 @@ make check && make   # regenerate C assets, test and build
 3. Extract `q2-fish.zip` to the root of the microSD card. This creates the hidden `.fish/` folder.
 4. Open **Library → Games → Fishing**.
 
-Progress (coins, gear, rod wear, lures and bait balls, catches, last location) is saved to `.fish/state` (version 7, checksummed, written via temp file + rename). Older saves carry over.
+Progress (coins, gear, rod wear, lures and bait balls, catches, last location, today's challenges) is saved to `.fish/state` (version 8, checksummed, written via temp file + rename). Older saves carry over.
 
 ## Build from source
 
@@ -341,7 +362,7 @@ sudo apt-get install -y git clang lld gcc make python3 python3-pil zip unzip fil
 make check         # host gameplay tests
 make               # dist/q2-fish.zip
 make screenshots   # docs/screenshots/*.png from the host renderer
-make docs          # README sheets: docs/gameplay.png, challenges.png, items.png, mythic*.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
+make docs          # README sheets: docs/gameplay.png, challenges.png, daily.png, items.png, mythic*.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
 ```
 
 ## Technical notes

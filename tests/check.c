@@ -1,5 +1,6 @@
 /* Host gameplay tests: drive the game through its real input parser. */
 #include "fish.h"
+#include "clock.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -188,7 +189,7 @@ int main(void) {
     assert(fish_scene_unlocked(&g, SCENE_RIVER) && g.total == (unsigned)caught);
     /* travel from the pause menu */
     fish_input(&g, "k u 170"); assert(g.state == ST_PAUSE);
-    fish_input(&g, "w -136"); assert(g.pause_sel == PAUSE_TRAVEL);
+    fish_input(&g, "w -170"); assert(g.pause_sel == PAUSE_TRAVEL);
     fish_input(&g, "k d 218"); assert(g.state == ST_TRAVEL);
     fish_input(&g, "w -34"); fish_input(&g, "k d 218"); assert(g.state == ST_AIM && g.scene == SCENE_RIVER && g.dirty);
     render(&g);
@@ -214,7 +215,7 @@ int main(void) {
     render(&g);
     fish_input(&g, "k d 218"); assert(g.state == ST_FIGHT);
     /* Fishpedia: browse with the wheel, Centre or Return closes */
-    fish_input(&g, "k u 170"); fish_input(&g, "w -68"); assert(g.pause_sel == PAUSE_DEX);
+    fish_input(&g, "k u 170"); fish_input(&g, "w -102"); assert(g.pause_sel == PAUSE_DEX);
     fish_input(&g, "k d 218"); assert(g.state == ST_DEX);
     render(&g);
     fish_input(&g, "w -60"); assert(g.dex_sel == 3);
@@ -269,7 +270,7 @@ int main(void) {
     g.coins = 5000;
     assert(fish_shop_activate(&g, SHOP_LURE0 + 3) == 1 && g.lures[3] == 1);         /* spinner */
     assert(fish_shop_activate(&g, SHOP_LURE0 + 3) == 1 && g.lures[3] == 2);
-    fish_input(&g, "k u 170"); fish_input(&g, "w -34"); assert(g.pause_sel == PAUSE_BOX);
+    fish_input(&g, "k u 170"); fish_input(&g, "w -68"); assert(g.pause_sel == PAUSE_BOX);
     fish_input(&g, "k d 218"); assert(g.state == ST_BOX);
     render(&g);
     g.box_sel = BOX_LURE0 + 3; fish_input(&g, "k d 218"); assert(g.lure_eq == 4 && g.box_msg == 1);
@@ -288,7 +289,7 @@ int main(void) {
     ticks(&g, LAND_TICKS + 120); if (g.state != ST_AIM) fish_input(&g, "k d 218");
     /* bait ball: thrown from the box, more fish for 90 s */
     assert(fish_shop_activate(&g, SHOP_BALL0 + 1) == 1 && g.balls[1] == 1);
-    fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "w -34"); fish_input(&g, "k d 218");
+    fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "w -68"); fish_input(&g, "k d 218");
     g.box_sel = BOX_BALL0 + 1; fish_input(&g, "k d 218"); assert(g.ball_on == 2 && g.balls[1] == 0 && g.box_msg == 2);
     fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "k d 218"); assert(g.state == ST_AIM);
     render(&g);
@@ -322,7 +323,7 @@ int main(void) {
     /* bad input is ignored */
     fish_input(&g, "w"); fish_input(&g, "w x"); fish_input(&g, "k"); fish_input(&g, ""); fish_input(&g, "k d"); fish_input(&g, "q d 218");
     /* reset progress needs two presses, and sends you back to the lake */
-    fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "w -170"); assert(g.pause_sel == PAUSE_OPTIONS);
+    fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "w -204"); assert(g.pause_sel == PAUSE_OPTIONS);
     fish_input(&g, "k d 218"); assert(g.state == ST_OPTIONS);
     fish_input(&g, "w -68"); assert(g.opt_sel == 2);
     fish_input(&g, "k d 218"); assert(g.total > 0 && g.reset_armed);
@@ -331,6 +332,100 @@ int main(void) {
     fish_input(&g, "w -300"); assert(g.pause_sel == PAUSE_TITLE);
     fish_input(&g, "k d 218"); assert(g.state == ST_TITLE);
     fish_input(&g, "k u 170"); assert(g.state == ST_EXIT);
+    /* ---- clock: Q2 Pod time zone index -> local day ---- */
+    {
+        long long d1212 = clock_days_from_civil(2026, 12, 12), utc = d1212 * 86400 + 21 * 3600 + 28 * 60;   /* 13:28 PST */
+        int day, sec, y, m, dd;
+        clock_civil_from_days(d1212, &y, &m, &dd); assert(y == 2026 && m == 12 && dd == 12);
+        assert(clock_offset_min(4, utc) == -480);                       /* Los Angeles, winter */
+        clock_local_day(4, utc, &day, &sec); assert(day == d1212 && sec == 13 * 3600 + 28 * 60);
+        clock_local_day(4, d1212 * 86400 + 3 * 3600, &day, &sec); assert(day == d1212 - 1);   /* 7 pm the day before */
+        long long mar8 = clock_days_from_civil(2026, 3, 8) * 86400;     /* US DST: 02:00 PST = 10:00 UTC */
+        assert(clock_offset_min(4, mar8 + 10 * 3600 - 1) == -480 && clock_offset_min(4, mar8 + 10 * 3600) == -420);
+        long long nov1 = clock_days_from_civil(2026, 11, 1) * 86400;    /* ends 02:00 PDT = 09:00 UTC */
+        assert(clock_offset_min(4, nov1 + 9 * 3600 - 1) == -420 && clock_offset_min(4, nov1 + 9 * 3600) == -480);
+        long long jul = clock_days_from_civil(2026, 7, 1) * 86400 + 12 * 3600, jan = clock_days_from_civil(2026, 1, 15) * 86400;
+        assert(clock_offset_min(7, jul) == -240 && clock_offset_min(39, jul) == -420);   /* New York EDT, Phoenix no DST */
+        long long mar29 = clock_days_from_civil(2026, 3, 29) * 86400;   /* EU: 01:00 UTC */
+        assert(clock_offset_min(12, mar29 + 3600 - 1) == 0 && clock_offset_min(12, mar29 + 3600) == 60);
+        assert(clock_offset_min(13, jul) == 120 && clock_offset_min(13, jan) == 60);       /* Amsterdam */
+        assert(clock_offset_min(25, jan) == 660 && clock_offset_min(25, jul) == 600);      /* Sydney */
+        assert(clock_offset_min(42, jan) == 780 && clock_offset_min(42, jul) == 720);      /* Auckland */
+        assert(clock_offset_min(33, jan) == 660 && clock_offset_min(33, jul) == 630);      /* Lord Howe: half an hour */
+        assert(clock_offset_min(22, jul) == 480 && clock_offset_min(99, jul) == 480 && clock_offset_min(-1, jul) == 480);
+        assert(clock_offset_min(30, jul) == 345);                                          /* Kathmandu */
+        const char *ini = "LIGHT=1\nTIMEZONE=4\nVOLUME=50\n", *bad = "XTIMEZONE=5\n", *big = "TIMEZONE=99\n";
+        assert(clock_parse_timezone(ini, 31) == 4 && clock_parse_timezone(bad, 12) == TZ_DEFAULT);
+        assert(clock_parse_timezone(big, 12) == TZ_DEFAULT && clock_parse_timezone("", 0) == TZ_DEFAULT);
+        assert(clock_parse_timezone("TIMEZONE=42", 11) == 42);
+    }
+    /* ---- daily challenges ---- */
+    {
+        struct fish a, b;
+        fish_init(&a, 1); fish_init(&b, 999);
+        assert(a.daily_day == -1);
+        fish_set_day(&a, 20434, 3600); fish_set_day(&b, 20434, 50);
+        for (int i = 0; i < DAILY_COUNT; i++) {          /* the same set whatever the seed or time of day */
+            assert(a.daily[i].kind && a.daily[i].kind == b.daily[i].kind && a.daily[i].param == b.daily[i].param);
+            assert(a.daily[i].need > 0 && !a.daily[i].done);
+            for (int k = 0; k < i; k++) assert(a.daily[k].kind != a.daily[i].kind);
+        }
+        struct daily keep = a.daily[0];
+        fish_set_day(&a, 20434, 7200); assert(a.daily[0].kind == keep.kind && a.day_sec == 7200);
+        /* a new player gets challenges only for the spots open to them, for any day */
+        int open_mask = 0;
+        for (int sc = 0; sc < SCENE_COUNT; sc++) if (fish_scene_unlocked(&a, sc)) open_mask |= 1 << sc;
+        assert(open_mask & (1 << SCENE_LAKE) && !(open_mask & (1 << SCENE_SEA)));
+        for (int day = 20000; day < 20400; day++) {
+            fish_set_day(&a, day, 0);
+            for (int i = 0; i < DAILY_COUNT; i++) {
+                const struct daily *c = &a.daily[i];
+                char t[64], r[48]; fish_daily_text(c, t); fish_daily_reward_text(c, r); assert(t[0] && r[0]);
+                if (c->kind == DAY_CATCH_AT) assert((open_mask >> c->param) & 1);
+                if (c->kind == DAY_SPECIES) assert(species_table[c->param].habitat_mask & open_mask);
+                if (c->kind == DAY_ON_LURE) {
+                    int ok = 0;
+                    for (int k = 0; k < species_count; k++) ok |= (species_table[k].habitat_mask & open_mask) && ((species_table[k].bait >> lure_table[c->param].bait) & 1);
+                    assert(ok);
+                }
+                if (c->reward == REWARD_LURE) assert(c->reward_item < LURE_KINDS);
+            }
+        }
+        /* progress, rewards and the bonus */
+        fish_set_day(&a, 20500, 0);
+        a.daily[0] = (struct daily){ DAY_CATCH_AT, REWARD_COINS, 0, 0, SCENE_LAKE, 2, 0, 150 };
+        a.daily[1] = (struct daily){ DAY_DIFFERENT, REWARD_LURE, 3, 0, 0, 2, 0, 3 };
+        a.daily[2] = (struct daily){ DAY_PERFECT, REWARD_BALL, 1, 0, 0, 1, 0, 1 };
+        a.scene = SCENE_LAKE; a.coins = 0;
+        int sp0 = -1, sp1 = -1;
+        for (int i = 0; i < species_count && sp1 < 0; i++) if ((species_table[i].habitat_mask >> SCENE_LAKE) & 1) { if (sp0 < 0) sp0 = i; else sp1 = i; }
+        fish_daily_catch(&a, sp0, 300, 10); assert(a.daily[0].have == 1 && a.daily[1].have == 1 && !a.daily[0].done);
+        fish_daily_catch(&a, sp0, 300, 10); assert(a.daily[0].done && a.coins == 150 && a.toast == 0 && a.toast_t == DAILY_TOAST_TICKS);
+        assert(a.daily[1].have == 1);                                    /* same kind twice doesn't count */
+        fish_daily_catch(&a, sp1, 300, 10); assert(a.daily[1].done && a.lures[3] == 3);
+        unsigned before = a.coins; unsigned char gl = a.lures[LURE_GOLDEN], gb = a.balls[2];
+        fish_daily_perfect(&a); assert(a.daily[2].done && a.balls[1] == 1 && a.daily_bonus_done && a.toast == 3);
+        switch (fish_daily_bonus_kind(20500)) {
+        case 0: assert(a.lures[LURE_GOLDEN] == gl + 1); break;
+        case 1: assert(a.balls[2] == gb + 1); break;
+        default: assert(a.coins == before + 500); break;
+        }
+        fish_daily_catch(&a, sp1, 300, 10); assert(a.daily[1].have == a.daily[1].need);   /* done stays done */
+        a.state = ST_DAILY; render(&a);
+        a.state = ST_AIM; render(&a);                                    /* with the banner up */
+        for (int i = 0; i < DAILY_TOAST_TICKS; i++) fish_tick(&a);
+        assert(a.toast_t == 0 && a.toast == -1);
+        fish_set_day(&a, 20501, 0); assert(!a.daily_bonus_done && !a.daily[0].done && !a.caught_today[0]);
+        /* a repair reward on a worn rod fixes it, on a fine rod pays coins */
+        a.daily[0] = (struct daily){ DAY_RARE, REWARD_REPAIR, 0, 0, 0, 1, 0, 1 };
+        a.gear[GEAR_ROD] = 2; a.rod_dur = 3;
+        int rare = -1; for (int i = 0; i < species_count && rare < 0; i++) if (species_table[i].rarity >= 2) rare = i;
+        fish_daily_catch(&a, rare, 300, 10); assert(a.rod_dur == fish_rod_max(&a));
+        /* the pause menu reaches it */
+        a.state = ST_AIM; fish_input(&a, "k u 170"); fish_input(&a, "w 1020"); fish_input(&a, "w -34");
+        assert(a.pause_sel == PAUSE_DAILY); fish_input(&a, "k d 218"); assert(a.state == ST_DAILY);
+        fish_input(&a, "k u 170"); assert(a.state == ST_PAUSE);
+    }
     puts("Q2 Fishing gameplay and renderer tests passed");
     return 0;
 }

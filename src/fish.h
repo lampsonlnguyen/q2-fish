@@ -17,7 +17,7 @@ enum { LAND_X = 188, LAND_Y = 112, LAND_FLY = 20, LAND_TICKS = 40 };
 
 enum state {
     ST_TITLE, ST_OPTIONS, ST_AIM, ST_CAST, ST_WAIT, ST_BITE, ST_FIGHT,
-    ST_LANDING, ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_SHOP, ST_TRAVEL, ST_DEX, ST_BOX, ST_EXIT
+    ST_LANDING, ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_SHOP, ST_TRAVEL, ST_DEX, ST_BOX, ST_DAILY, ST_EXIT
 };
 /* Quick-time events during the fight. */
 enum qte { QTE_NONE, QTE_JUMP, QTE_RUN, QTE_SPRINT, QTE_MASH, QTE_KINDS };
@@ -48,7 +48,7 @@ enum { BOX_NONE = 0, BOX_LURE0 = 1, BOX_BALL0 = BOX_LURE0 + LURE_KINDS, BOX_BACK
 enum escape_reason { ESC_NONE, ESC_EARLY, ESC_SLOW, ESC_LOST, ESC_RECALL, ESC_SNAP };
 /* Shadow classes, as in Animal Crossing. */
 enum { SHADOW_TINY = 1, SHADOW_SMALL, SHADOW_MEDIUM, SHADOW_LARGE, SHADOW_XLARGE, SHADOW_HUGE, SHADOW_NARROW, SHADOW_FIN, SHADOW_MASSIVE };
-enum { PAUSE_RESUME, PAUSE_BOX, PAUSE_DEX, PAUSE_SHOP, PAUSE_TRAVEL, PAUSE_OPTIONS, PAUSE_TITLE, PAUSE_ITEMS };
+enum { PAUSE_RESUME, PAUSE_DAILY, PAUSE_BOX, PAUSE_DEX, PAUSE_SHOP, PAUSE_TRAVEL, PAUSE_OPTIONS, PAUSE_TITLE, PAUSE_ITEMS };
 enum shadow_mode { SH_EMPTY, SH_WANDER, SH_APPROACH, SH_NIBBLE, SH_HOOKED, SH_FLEE };
 
 struct shadow {
@@ -58,6 +58,16 @@ struct shadow {
 };
 
 struct ripple { float x, y; int age, big; };
+
+/* Daily challenges: three a day from the local date (see daily.c). */
+enum { DAILY_COUNT = 3, DAILY_TOAST_TICKS = 110 };
+enum daily_kind { DAY_NONE, DAY_CATCH_AT, DAY_SPECIES, DAY_DIFFERENT, DAY_SHADOW, DAY_LONG, DAY_PERFECT,
+                  DAY_COINS, DAY_RARE, DAY_ON_LURE, DAY_KINDS };
+enum reward_kind { REWARD_COINS, REWARD_LURE, REWARD_BALL, REWARD_REPAIR };
+struct daily {
+    unsigned char kind, reward, reward_item, done;
+    unsigned short param, need, have, reward_qty;
+};
 
 struct record { unsigned short count, best_mm; };
 
@@ -121,6 +131,13 @@ struct fish {
     int ball_on, ball_left;            /* active bait ball (index + 1) and ticks left */
     int fight_runs_failed, rod_broke, lure_ran_out;
     struct record rec[MAX_SPECIES];
+    /* daily challenges */
+    int daily_day;                     /* local day they were made for; -1 none yet */
+    int day_sec;                       /* seconds since local midnight, -1 unknown */
+    struct daily daily[DAILY_COUNT];
+    int daily_bonus_done, daily_back, bite_lure;
+    u32 caught_today[MAX_SPECIES / 32];
+    int toast, toast_t;                /* finished challenge (0-2, 3 = bonus) to announce */
     int dirty, save_failed;
 };
 
@@ -146,6 +163,14 @@ float fish_shadow_half(int size);
 int fish_jump_ring(const struct fish *);        /* JUMP ring, 1000 -> 0 */             /* shadow half-length in px */
 void fish_aim_point(int aim, float *x, float *y);
 int fish_meter_y(int units);
+
+/* daily.c */
+void fish_set_day(struct fish *, int day, int sec_of_day);
+void fish_daily_catch(struct fish *, int species, int mm, int coins);
+void fish_daily_perfect(struct fish *);
+int fish_daily_bonus_kind(int day);   /* 0 golden lure, 1 golden ball, 2 coins */
+void fish_daily_text(const struct daily *, char *out);
+void fish_daily_reward_text(const struct daily *, char *out);
 
 void render_init(void);
 void fish_render(const struct fish *, u32 *fb, unsigned stride);

@@ -81,3 +81,6 @@ for k, (im, sp) in enumerate(zip(ims, myth)):
     canvas.paste(big, (x, 12), big)
     d.text((k * cell_w + 12, canvas.height - 40), f"{sp['name']} ({dict(zip(HABITATS, HABITAT_NAMES))[sp['habitat']]})", fill=GOLD, font=font(16))
 canvas.save(OUT / "mythic-fish.png")
+# daily challenges
+sheet([shot(n) for n in ("23-daily", "24-daily-done", "25-pause-daily")],
+      ["Daily challenges", "A challenge done: reward paid at once", "Pause menu: open challenges counted"], 3, OUT / "daily.png")

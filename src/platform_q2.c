@@ -2,6 +2,7 @@
  * See ../LICENSE.txt.
  */
 #include "fish.h"
+#include "clock.h"
 
 long sc(long n, long a, long b, long c, long d, long e, long f);
 __asm__(".text\n.set noreorder\n.globl sc\nsc:\n"
@@ -52,6 +53,7 @@ static struct fish g;
 #define SAVE_MAGIC_V5 0x46495335u
 #define SAVE_MAGIC_V6 0x46495336u
 #define SAVE_MAGIC_V7 0x46495337u /* same layout as v6, new meaning of slot 118 */
+#define SAVE_MAGIC_V8 0x46495338u /* v7 plus daily challenges */
 #define V5_SPECIES 128
 #define OLD_SPECIES 64
 struct saved_v1 { u32 magic, coins, caught, record; };
@@ -98,9 +100,17 @@ struct saved_v6 {
     struct record rec[MAX_SPECIES];
     u32 check;
 };
+struct saved_v8 {
+    struct saved_v6 base;              /* v7 layout; base.check covers it as before */
+    int daily_day;
+    unsigned char bonus_done, pad[3];
+    struct daily daily[DAILY_COUNT];
+    u32 caught_today[MAX_SPECIES / 32];
+    u32 check;
+};
 _Static_assert(sizeof(struct saved_v5) == 572, "v5 save layout changed");
 _Static_assert(sizeof(struct saved_v6) == 1084, "v6 save layout changed");
-static union { struct saved_v1 v1; struct saved_v2 v2; struct saved_v3 v3; struct saved_v4 v4; struct saved_v5 v5; struct saved_v6 v6; } io;
+static union { struct saved_v1 v1; struct saved_v2 v2; struct saved_v3 v3; struct saved_v4 v4; struct saved_v5 v5; struct saved_v6 v6; struct saved_v8 v8; } io;
 void *memset(void *dest, int value, __SIZE_TYPE__ n) { unsigned char *p=dest; while(n--) *p++=(unsigned char)value; return dest; }
 void *memcpy(void *dest, const void *src, __SIZE_TYPE__ n) { unsigned char *p=dest; const unsigned char *s=src; while(n--) *p++=*s++; return dest; }
 static u32 fnv(const void *v, unsigned n) {
@@ -113,6 +123,12 @@ static void load(void) {
     if(fd<0) return;
     long n=sc(SYS_read,fd,(long)&io,sizeof io,0,0,0);
     sc(SYS_close,fd,0,0,0,0,0);
+    int daily=0;
+    if(n==(long)sizeof io.v8 && io.v8.base.magic==SAVE_MAGIC_V8 && io.v8.check==fnv(&io.v8,sizeof io.v8-4)
+       && io.v8.base.check==fnv(&io.v8.base,sizeof io.v8.base-4)) {
+        daily=1; n=(long)sizeof io.v6;   /* the rest reads as v7 */
+        io.v6.magic=SAVE_MAGIC_V7;
+    }
     if(n==(long)sizeof io.v6 && (io.v6.magic==SAVE_MAGIC_V6 || io.v6.magic==SAVE_MAGIC_V7) && io.v6.check==fnv(&io.v6,sizeof io.v6-4)) {
         g.coins=io.v6.coins; g.total=io.v6.total;
         g.wheel_speed=io.v6.wheel_speed<3?io.v6.wheel_speed:1; g.hints=io.v6.hints!=0;
@@ -126,6 +142,21 @@ static void load(void) {
         g.ball_left=g.ball_on?io.v6.ball_left:0;
         for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v6.rec[i];
         if(io.v6.magic==SAVE_MAGIC_V6) { fish_migrate_legacy_tuna(&g); g.dirty=1; }
+        if(daily) {
+            int ok=io.v8.daily_day>=0;
+            for(int i=0;i<DAILY_COUNT;i++) {
+                const struct daily *d=&io.v8.daily[i];
+                ok&=d->kind>0&&d->kind<DAY_KINDS&&d->reward<=REWARD_REPAIR&&d->need>0&&d->have<=d->need;
+                ok&=d->kind!=DAY_SPECIES||d->param<species_count;
+                ok&=d->reward!=REWARD_LURE||d->reward_item<LURE_KINDS;
+                ok&=d->reward!=REWARD_BALL||d->reward_item<BALL_KINDS;
+            }
+            if(ok) {
+                g.daily_day=io.v8.daily_day; g.daily_bonus_done=io.v8.bonus_done!=0;
+                for(int i=0;i<DAILY_COUNT;i++) g.daily[i]=io.v8.daily[i];
+                for(int i=0;i<MAX_SPECIES/32;i++) g.caught_today[i]=io.v8.caught_today[i];
+            }
+        }
     } else if(n==(long)sizeof io.v5 && io.v5.magic==SAVE_MAGIC_V5 && io.v5.check==fnv(&io.v5,sizeof io.v5-4)) {
         g.coins=io.v5.coins; g.total=io.v5.total;
         g.wheel_speed=io.v5.wheel_speed<3?io.v5.wheel_speed:1; g.hints=io.v5.hints!=0;
@@ -178,9 +209,14 @@ static void save(void) {
     for(int i=0;i<BALL_KINDS;i++) io.v6.balls[i]=g.balls[i];
     for(int i=0;i<MAX_SPECIES;i++) io.v6.rec[i]=g.rec[i];
     io.v6.check=fnv(&io.v6,sizeof io.v6-4);
+    io.v8.base.magic=SAVE_MAGIC_V8; io.v8.base.check=fnv(&io.v8.base,sizeof io.v8.base-4);
+    io.v8.daily_day=g.daily_day; io.v8.bonus_done=(unsigned char)g.daily_bonus_done;
+    for(int i=0;i<DAILY_COUNT;i++) io.v8.daily[i]=g.daily[i];
+    for(int i=0;i<MAX_SPECIES/32;i++) io.v8.caught_today[i]=g.caught_today[i];
+    io.v8.check=fnv(&io.v8,sizeof io.v8-4);
     int fd=(int)sc(SYS_open,(long)SAVE_TEMP,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0644,0,0,0);
     if(fd<0) { g.save_failed=1; return; }
-    int ok=sc(SYS_write,fd,(long)&io.v6,sizeof io.v6,0,0,0)==(long)sizeof io.v6 && sc(SYS_fsync,fd,0,0,0,0,0)==0;
+    int ok=sc(SYS_write,fd,(long)&io.v8,sizeof io.v8,0,0,0)==(long)sizeof io.v8 && sc(SYS_fsync,fd,0,0,0,0,0)==0;
     if(sc(SYS_close,fd,0,0,0,0,0)) ok=0;
     g.save_failed=!ok || sc(SYS_rename,(long)SAVE_TEMP,(long)SAVE_FILE,0,0,0,0)!=0;
     if(g.save_failed) sc(SYS_unlink,(long)SAVE_TEMP,0,0,0,0,0);
@@ -198,6 +234,23 @@ static u32 millis(void) {
     sc(SYS_clock_gettime,1,(long)now,0,0,0,0);
     return (u32)now[0]*1000u+(u32)now[1]/1000000u;
 }
+/* Local day for daily challenges: the RTC is UTC, the zone is an index in config.ini. */
+static int tz_index=TZ_DEFAULT;
+static void read_timezone(void) {
+    static char ini[4096];
+    int fd=(int)sc(SYS_open,(long)"/mnt/data/config.ini",O_CLOEXEC,0,0,0,0);
+    if(fd<0) return;
+    long n=sc(SYS_read,fd,(long)ini,sizeof ini,0,0,0);
+    sc(SYS_close,fd,0,0,0,0,0);
+    if(n>0) tz_index=clock_parse_timezone(ini,(int)n);
+}
+static void update_day(void) {
+    long now[2]={0,0};
+    if(sc(SYS_clock_gettime,0,(long)now,0,0,0,0)<0) return;   /* CLOCK_REALTIME */
+    int day,sec;
+    clock_local_day(tz_index,(long long)(unsigned long)now[0],&day,&sec);
+    fish_set_day(&g,day,sec);
+}
 int q2_main(void) {
     unsigned var[40]={0}, fix[17]={0};
     int fb=(int)sc(SYS_open,(long)"/dev/fb0",O_RDWR|O_CLOEXEC,0,0,0,0);
@@ -213,6 +266,8 @@ int q2_main(void) {
     int input=bind_input();
     if(input<0) { sc(SYS_munmap,mapped,(long)fix[5],0,0,0,0); goto fail; }
     fish_init(&g,millis()); load(); render_init();
+    read_timezone(); update_day();
+    u32 last_clock=millis(), last_zone=last_clock;
     unsigned visible=front; int pan=rows>=2*WIDTH&&(front==0||front==WIDTH);
     struct { int fd; short events,revents; } p={input,1,0};
     u32 last=millis(); unsigned accum=0; /* in ms*TICK_HZ */
@@ -221,6 +276,8 @@ int q2_main(void) {
         if(elapsed>200) elapsed=200;
         accum+=elapsed*TICK_HZ;
         while(accum>=1000) { fish_tick(&g); accum-=1000; }
+        if(now-last_zone>=600000u) { read_timezone(); last_zone=now; }   /* the zone may change in Settings */
+        if(now-last_clock>=1000u) { update_day(); last_clock=now; }
         if(g.dirty) { save(); g.dirty=0; }
         if(pan) {
             unsigned back=visible?0:WIDTH;

@@ -263,6 +263,7 @@ void fish_init(struct fish *g, unsigned seed) {
     g->hints = 1;
     g->aim = 500;
     g->hooked = -1;
+    g->daily_day = -1; g->day_sec = -1; g->toast = -1;
     g->bar_size = 300;
     g->rod_dur = rod_durability[0];
     g->lures[0] = 5;   /* a starter tin of worms */
@@ -380,6 +381,7 @@ static void land_catch(struct fish *g) {
     if (g->catch_coins < 1) g->catch_coins = 1;
     if (g->catch_new) g->catch_coins += sp->value;
     g->coins = g->coins > 9999999u - (unsigned)g->catch_coins ? 9999999u : g->coins + (unsigned)g->catch_coins;
+    fish_daily_catch(g, si, g->catch_mm, g->catch_coins);
     if (g->total < 9999999u) g->total++;
     g->dirty = 1;
     g->sh[g->hooked].mode = SH_EMPTY;
@@ -465,6 +467,7 @@ static void update_wait(struct fish *g) {
         g->dip = 999;
         ripple(g, g->bob_x, g->bob_y, 1);
         g->bite_window = 26 - sp->difficulty / 9 + gear(g, GEAR_HOOK)->stat;
+        g->bite_lure = g->lure_eq;             /* for "catch N on a ..." challenges */
         if (g->lure_eq) {                       /* the fish takes the lure */
             int k = g->lure_eq - 1;
             if (g->lures[k]) g->lures[k]--;
@@ -517,6 +520,7 @@ static void finish_qte(struct fish *g, int result, int d) {
     }
     if (result == QTE_FAIL) g->progress -= penalty[k] + d;
     else g->progress += bonus[k] + (result == QTE_PERFECT ? 70 : 0);
+    if (result == QTE_PERFECT) fish_daily_perfect(g);
     if (result == QTE_FAIL) ripple(g, g->bob_x, g->bob_y, 1);
     g->qte_last = k;
     g->qte = QTE_NONE;
@@ -656,6 +660,7 @@ void fish_tick(struct fish *g) {
     if (g->state == ST_SHOP) g->shop_msg_t++;
     if (g->state == ST_TRAVEL) g->travel_msg_t++;
     if (g->state == ST_BOX) g->box_msg_t++;
+    if (g->toast_t > 0 && g->state != ST_PAUSE && --g->toast_t == 0) g->toast = -1;
     g->wheel_tick = 0;
 }
 
@@ -723,6 +728,7 @@ static void options_activate(struct fish *g) {
         if (!g->reset_armed) { g->reset_armed = 1; break; }
         for (int i = 0; i < MAX_SPECIES; i++) g->rec[i] = (struct record){0, 0};
         for (int i = 0; i < GEAR_LINES; i++) g->gear[i] = 0;
+        g->daily_day = -1;   /* fresh challenges at the next clock read */
         for (int i = 0; i < LURE_KINDS; i++) g->lures[i] = 0;
         for (int i = 0; i < BALL_KINDS; i++) g->balls[i] = 0;
         g->lures[0] = 5; g->lure_eq = 0; g->ball_on = 0; g->ball_left = 0;
@@ -764,6 +770,7 @@ void fish_press(struct fish *g) {
     case ST_PAUSE:
         switch (g->pause_sel) {
         case PAUSE_RESUME: g->state = g->back_state; break;
+        case PAUSE_DAILY: g->state = ST_DAILY; g->menu_acc = 0; break;
         case PAUSE_BOX: open_box(g); break;
         case PAUSE_DEX: open_dex(g, ST_PAUSE); break;
         case PAUSE_SHOP: fish_open_shop(g); break;
@@ -774,6 +781,7 @@ void fish_press(struct fish *g) {
         break;
     case ST_TRAVEL: travel_to(g, g->travel_sel); break;
     case ST_BOX: box_activate(g); break;
+    case ST_DAILY: g->state = ST_PAUSE; g->menu_acc = 0; break;
     case ST_DEX: g->state = g->dex_back; g->menu_acc = 0; break;
     default: break;
     }
@@ -788,6 +796,7 @@ void fish_back(struct fish *g) {
     case ST_TRAVEL: if (g->travel_back == ST_TITLE) set_state(g, ST_TITLE); else { g->state = ST_PAUSE; g->menu_acc = 0; } break;
     case ST_DEX: g->state = g->dex_back; g->menu_acc = 0; break;
     case ST_BOX: g->state = ST_PAUSE; g->menu_acc = 0; break;
+    case ST_DAILY: g->state = ST_PAUSE; g->menu_acc = 0; break;
     case ST_EXIT: break;
     default:
         g->back_state = g->state;

@@ -110,6 +110,16 @@ int main(int argc, char **argv) {
       g.state = ST_CAUGHT; g.state_t = 30; g.catch_species = moby; g.catch_mm = 22100; g.catch_new = 1; g.catch_coins = 20000; g.rod_broke = 1;
       shot(&g, "22-mythic-caught"); g.rod_broke = 0; g.state = ST_AIM; }
     pause_to(&g, PAUSE_OPTIONS); shot(&g, "18-options");
+    /* daily challenges: one done, one under way */
+    fish_set_day(&g, 20434, 13 * 3600 + 28 * 60);
+    g.daily[0] = (struct daily){ DAY_CATCH_AT, REWARD_COINS, 0, 1, SCENE_RIVER, 4, 4, 180 };
+    g.daily[1] = (struct daily){ DAY_ON_LURE, REWARD_LURE, 3, 0, 3, 3, 1, 3 };
+    g.daily[2] = (struct daily){ DAY_PERFECT, REWARD_BALL, 1, 0, 0, 3, 2, 1 };
+    g.daily_bonus_done = 0;
+    pause_to(&g, PAUSE_DAILY); shot(&g, "23-daily");
+    while (g.state != ST_AIM) fish_input(&g, "k u 170");
+    g.toast = 0; g.toast_t = DAILY_TOAST_TICKS - 20; shot(&g, "24-daily-done");
+    pause_to(&g, PAUSE_RESUME); fish_input(&g, "k u 170"); g.toast = -1; g.toast_t = 0; shot(&g, "25-pause-daily");
     /* one frame per rod for docs/rods.png */
     fish_init(&g, 3);
     fish_input(&g, "k d 218"); fish_input(&g, "k d 218");

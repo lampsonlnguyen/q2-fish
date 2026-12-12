@@ -1106,14 +1106,95 @@ static void options_screen(canvas c, const struct fish *g) {
 
 static void pause_menu(canvas c, const struct fish *g) {
     dim(c, 130);
-    panel(c, 72, 34, 231, 276, 0x183a5a, 0x0a1424);
-    text_c(c, WIDTH / 2, 44, "PAUSED", 2, 0xffe070);
-    static const char *items[PAUSE_ITEMS] = { "RESUME", "TACKLE BOX", "FISHPEDIA", "TACKLE SHOP", "TRAVEL", "OPTIONS", "TITLE SCREEN" };
+    panel(c, 62, 28, 251, 286, 0x183a5a, 0x0a1424);
+    text_c(c, WIDTH / 2, 36, "PAUSED", 2, 0xffe070);
+    static const char *items[PAUSE_ITEMS] = { "RESUME", "DAILY CHALLENGES", "TACKLE BOX", "FISHPEDIA", "TACKLE SHOP", "TRAVEL", "OPTIONS", "TITLE SCREEN" };
+    int left = 0;
+    for (int i = 0; i < DAILY_COUNT; i++) left += g->daily[i].kind && !g->daily[i].done;
     for (int i = 0; i < PAUSE_ITEMS; i++) {
-        int ry = 66 + i * 34;
-        if (i == g->pause_sel) panel(c, 84, ry, 207, 30, 0x3a8ab8, 0xe8f4ff);
-        text_c(c, WIDTH / 2, ry + 8, items[i], 2, 0xffffff);
+        int ry = 56 + i * 31;
+        if (i == g->pause_sel) panel(c, 74, ry, 227, 28, 0x3a8ab8, 0xe8f4ff);
+        text_c(c, WIDTH / 2, ry + 7, items[i], 2, 0xffffff);
+        if (i == PAUSE_DAILY && left) {   /* how many are still open */
+            char n[4] = { (char)('0' + left), 0 };
+            ellipse(c, 304, ry + 14, 7, 7, 0xe8403a, 256);
+            text_raw(c, 302, ry + 11, n, 1, 0xffffff);
+        }
     }
+}
+
+/* ---- daily challenges ---- */
+static void reward_icon(canvas c, const struct daily *d, int x, int y) {
+    if (d->reward == REWARD_COINS) { coin(c, x + 10, y + 10); coin(c, x + 4, y + 14); coin(c, x + 14, y + 16); }
+    else if (d->reward == REWARD_LURE) item_icon(c, 0, d->reward_item, x, y);
+    else if (d->reward == REWARD_BALL) item_icon(c, 1, d->reward_item, x, y);
+    else gear_icon(c, GEAR_ROD, 0, x, y);
+}
+
+static void daily_screen(canvas c, const struct fish *g) {
+    char buf[64], n[12];
+    blit(c, scene_fb[g->scene]);
+    dim(c, 150);
+    panel(c, 10, 8, 355, 304, 0x183a5a, 0x0a1424);
+    rect(c, 14, 12, 347, 38, 0x6a3a8a);
+    rect(c, 14, 48, 347, 2, 0x3a1a5a);
+    text(c, 24, 16, "DAILY CHALLENGES", 2, 0xffe070);
+    if (g->day_sec >= 0) {   /* time to the next set */
+        int left = 86400 - g->day_sec;
+        buf[0] = 0; cat(buf, "NEW IN "); fmt_u(n, (unsigned)(left / 3600)); cat(buf, n); cat(buf, "H ");
+        fmt_u(n, (unsigned)(left % 3600 / 60)); cat(buf, n); cat(buf, "M");
+        text(c, 24, 36, buf, 1, 0xd8c8f0);
+    } else text(c, 24, 36, "WAITING FOR THE CLOCK", 1, 0xd8c8f0);
+    if (g->daily_day < 0) { text_c(c, WIDTH / 2, 150, "NO CHALLENGES YET", 2, 0xffffff); return; }
+    for (int i = 0; i < DAILY_COUNT; i++) {
+        const struct daily *d = &g->daily[i];
+        int y = 58 + i * 64;
+        panel(c, 18, y, 339, 58, d->done ? 0x1f4a2a : 0x0f2438, d->done ? 0x8ae070 : 0x0a1424);
+        fish_daily_text(d, buf);
+        text(c, 28, y + 8, buf, 1, d->done ? 0xb8ffa0 : 0xffffff);
+        /* progress */
+        int bw = 170;
+        rect(c, 28, y + 24, bw, 9, 0x050a10);
+        rect(c, 29, y + 25, (bw - 2) * (d->need ? d->have : 0) / (d->need ? d->need : 1), 7, d->done ? 0x6ad65a : 0x5ac0ff);
+        buf[0] = 0; fmt_u(n, d->have); cat(buf, n); cat(buf, "/"); fmt_u(n, d->need); cat(buf, n);
+        text(c, 28 + bw + 8, y + 25, buf, 1, 0xd8f0ff);
+        /* reward */
+        rect(c, 300, y + 22, 30, 30, 0x0a1a2c);
+        reward_icon(c, d, 301, y + 23);
+        fish_daily_reward_text(d, buf);
+        text(c, 28, y + 42, buf, 1, 0xffd86a);
+        if (d->done) {   /* tick */
+            line(c, 334, y + 10, 338, y + 15, 0x8ae070, 256); line(c, 338, y + 15, 346, y + 5, 0x8ae070, 256);
+            line(c, 334, y + 11, 338, y + 16, 0x8ae070, 256); line(c, 338, y + 16, 346, y + 6, 0x8ae070, 256);
+        }
+    }
+    /* bonus for all three */
+    static const char *bonus[3] = { "A GOLDEN LURE", "A GOLDEN BALL", "500 COINS" };
+    int k = fish_daily_bonus_kind(g->daily_day), by = 252;
+    panel(c, 18, by, 339, 40, g->daily_bonus_done ? 0x5a4a10 : 0x2a2a3a, 0xffc83a);
+    rect(c, 300, by + 5, 30, 30, 0x0a1a2c);
+    if (k == 0) item_icon(c, 0, LURE_GOLDEN, 301, by + 6); else if (k == 1) item_icon(c, 1, 2, 301, by + 6); else { coin(c, 309, by + 14); coin(c, 314, by + 20); }
+    text(c, 28, by + 8, g->daily_bonus_done ? "ALL DONE! BONUS COLLECTED:" : "FINISH ALL THREE FOR A BONUS:", 1, 0xffe9a8);
+    text(c, 28, by + 22, bonus[k], 1, 0xffd86a);
+    text_c(c, WIDTH / 2, 298, "RETURN: BACK", 1, 0xa8c8e0);
+}
+
+/* "challenge done" banner under the top bar */
+static void daily_toast(canvas c, const struct fish *g) {
+    if (g->toast < 0 || g->toast_t <= 0) return;
+    char buf[64], r[40];
+    int slide = g->toast_t > DAILY_TOAST_TICKS - 8 ? (g->toast_t - (DAILY_TOAST_TICKS - 8)) * 4 : g->toast_t < 8 ? (8 - g->toast_t) * 4 : 0;
+    int y = 26 - slide;
+    if (g->toast == 3) {
+        static const char *bonus[3] = { "+1 GOLDEN LURE", "+1 GOLDEN BALL", "+500 COINS" };
+        buf[0] = 0; cat(buf, "ALL DAILY CHALLENGES DONE! "); cat(buf, bonus[fish_daily_bonus_kind(g->daily_day)]);
+    } else {
+        fish_daily_reward_text(&g->daily[g->toast], r);
+        buf[0] = 0; cat(buf, "CHALLENGE DONE! "); cat(buf, r);
+    }
+    int w = text_w(buf, 1) + 20;
+    panel(c, (WIDTH - w) / 2, y, w, 20, 0x6a3a8a, 0xffe070);
+    text_c(c, WIDTH / 2, y + 6, buf, 1, 0xffffff);
 }
 
 static void lock_icon(canvas c, int x, int y) {
@@ -1329,6 +1410,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     if (g->state == ST_TRAVEL) { travel_screen(c, g); return; }
     if (g->state == ST_DEX) { dex_screen(c, g); return; }
     if (g->state == ST_BOX) { box_screen(c, g); return; }
+    if (g->state == ST_DAILY) { daily_screen(c, g); return; }
     const struct fish *v = g;
     int st = g->state == ST_PAUSE ? g->back_state : g->state;
 
@@ -1414,4 +1496,5 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     default: break;
     }
     if (g->state == ST_PAUSE) pause_menu(c, g);
+    else daily_toast(c, g);
 }
