@@ -21,6 +21,14 @@ static float fsin(float x) {
     return x < PI ? sin_0pi(x) : -sin_0pi(x - PI);
 }
 static float fcos(float x) { return fsin(x + PI / 2); }
+static float fsqrt(float x) {   /* no libm on the Q2 build */
+    if (x <= 0) return 0;
+    union { float f; unsigned u; } v = { x };
+    v.u = 0x1fbd1df5u + (v.u >> 1);
+    float r = v.f;
+    r = 0.5f * (r + x / r); r = 0.5f * (r + x / r); r = 0.5f * (r + x / r);
+    return r;
+}
 static int iround(float f) { return f < 0 ? (int)(f - 0.5f) : (int)(f + 0.5f); }
 
 static void decode(const struct image_asset *a, u32 *out) {
@@ -309,29 +317,157 @@ static void rod_tip(const struct fish *g, float *tx, float *ty) {
     *ty = ROD_TIP_Y + bend * 2.2f + sway;
 }
 
-static void draw_rod(canvas c, const struct fish *g, float tx, float ty) {
-    const float bx = ROD_BASE_X, by = ROD_BASE_Y;
-    u32 rodc = g->gear[GEAR_ROD] ? gear_table[GEAR_ROD][g->gear[GEAR_ROD]].color : 0xd87a2a;
-    u32 hl = mixc(rodc, 0xffffff, 110);
-    u32 reelc = gear_table[GEAR_REEL][g->gear[GEAR_REEL]].color;
-    /* gentle curve: control point pulled toward the bend */
-    float mx = (bx + tx) / 2 - (ty - by) * 0.06f, my = (by + ty) / 2 + (tx - bx) * 0.03f;
-    float px = bx, py = by;
+/* ---- rods: one look per material ----
+ * The blank is swept along its curve: every sample is coloured from its
+ * position across the blank (s: -1 lit upper edge .. +1 shadow edge) and along
+ * it, so each material gets its own signature: bamboo cane with nodes and silk
+ * wraps, translucent amber fibreglass, matte graphite with gold trim, woven
+ * carbon fibre, and the Legend's polished blue with gold. */
+enum { ROD_BAMBOO, ROD_GLASS, ROD_GRAPHITE, ROD_CARBON, ROD_LEGEND };
+static const struct { float r0, r1; u32 wrap, wrap_hi, guide, seat; int eva; } rod_styles[GEAR_TIERS] = {
+    { 5.0f, 1.3f, 0xb03424, 0xd8604a, 0xb8b4a8, 0x7a4a24, 0 },
+    { 5.6f, 1.8f, 0xeeeee6, 0xffffff, 0xb8bcc0, 0xc0c8d0, 0 },
+    { 3.9f, 0.9f, 0x16181c, 0x3a3e44, 0xd8e0e8, 0x1e2024, 0 },
+    { 4.4f, 1.0f, 0xcc2a2a, 0xff8070, 0xd8e0e8, 0x1a1c20, 1 },
+    { 4.6f, 1.0f, 0xe8b830, 0xfff0a0, 0xf0c848, 0xe0b030, 0 },
+};
+static const float rod_guides[4] = { 0.5f, 0.67f, 0.81f, 0.92f };
+
+/* colour of one blank sample; returns 0 to keep the background (never used) */
+static u32 rod_material(int kind, float s, float along, float r, float unit, int frame, int *alpha) {
+    *alpha = 256;
+    switch (kind) {
+    case ROD_BAMBOO: {
+        float m = along / unit;
+        m -= (int)(m / 30) * 30;
+        if (m < 1.4f) return 0x6a4018;                       /* node */
+        if (m < 2.4f) return 0xf6e0a8;                       /* raised lip after it */
+        u32 col = s < -0.45f ? 0xf2d494 : s < 0.35f ? 0xd9a95a : 0xa8752e;
+        if (((int)(along * 0.7f / unit + (s + 1) * 5)) % 9 == 0) col = mixc(col, 0x8a5a20, 80);  /* fibres */
+        return col;
+    }
+    case ROD_GLASS:
+        if (s < -0.75f || s > 0.72f) return 0xb06a18;           /* rim */
+        if (s > -0.32f && s < 0.02f) return 0xfff2c0;           /* light through the glass */
+        *alpha = 196;
+        return s < 0 ? 0xf0b444 : 0xd88a24;
+    case ROD_GRAPHITE:                                          /* matte: no gloss */
+        return s < -0.5f ? 0x5c626a : s < 0.5f ? 0x3a3e44 : 0x24272c;
+    case ROD_CARBON: {
+        int cu = (int)(along / (2.0f * unit)), cv = (int)((s + 1) * r / 1.3f);
+        u32 col = (cu + cv) & 1 ? 0x4c5058 : 0x1c1e22;
+        if (((int)(along / unit) + cv) % 2 == 0 && (cu + cv) & 1) col = 0x5c606a;   /* twill sheen */
+        if (s > -0.62f && s < -0.36f) col = mixc(col, 0xffffff, 80);                /* clear coat */
+        if (s > 0.75f) col = mixc(col, 0x000000, 90);
+        return col;
+    }
+    default: {
+        u32 col = s < -0.6f ? 0xa8ccff : s < -0.3f ? 0x4a7ae8 : s < 0.2f ? 0x1a3a9a : s < 0.55f ? 0x0e2260 : 0x3a5ab8;
+        float glint = along - (float)((frame * 3) % 400) / unit * unit;
+        if (glint > 0 && glint < 3 * unit && s < 0.3f) col = mixc(col, 0xffffff, 170);
+        return col;
+    }
+    }
+}
+
+/* Sweep a rod blank along a quadratic curve. unit scales the patterns (1 in game). */
+static void rod_sweep(canvas c, int kind, float bx, float by, float mx, float my, float tx, float ty,
+                      float r0, float r1, float unit, int frame, int guides) {
+    float len = 0, px = bx, py = by;
+    for (int i = 1; i <= 16; i++) {
+        float t = i / 16.0f, u = 1 - t;
+        float x = u * u * bx + 2 * u * t * mx + t * t * tx, y = u * u * by + 2 * u * t * my + t * t * ty;
+        len += fsqrt((x - px) * (x - px) + (y - py) * (y - py)); px = x; py = y;
+    }
+    int steps = (int)(len * 2) + 2;
+    /* outline pass */
+    px = bx; py = by;
     for (int i = 1; i <= 24; i++) {
         float t = i / 24.0f, u = 1 - t;
         float x = u * u * bx + 2 * u * t * mx + t * t * tx, y = u * u * by + 2 * u * t * my + t * t * ty;
-        float r = 4.6f - t * 3.6f;
-        u32 col = t < 0.32f ? 0x6a3a20 : rodc;
-        thick(c, px, py, x, y, r + 1, 0x2a1810);
-        thick(c, px, py, x, y, r, col);
-        if (t >= 0.32f) line(c, iround(px), iround(py - r * 0.5f), iround(x), iround(y - r * 0.5f), hl, 256);
-        if (i == 13 || i == 18 || i == 22) ellipse(c, x + 1, y + 2, 2, 2, 0xb8c0c8, 256);
+        thick(c, px, py, x, y, r0 + (r1 - r0) * t + 1, 0x14100c);
         px = x; py = y;
     }
-    /* cork grip */
-    thick(c, bx + 8, by - 14, bx + 22, by - 40, 4.6f, 0x2a1810);
-    thick(c, bx + 8, by - 14, bx + 22, by - 40, 3.6f, 0xc89a64);
-    for (int k = 0; k < 4; k++) line(c, iround(bx + 10 + k * 3.5f) - 3, iround(by - 18 - k * 6.5f), iround(bx + 10 + k * 3.5f) + 3, iround(by - 18 - k * 6.5f) + 2, 0x9a6c3a, 256);
+    for (int i = 0; i <= steps; i++) {
+        float t = (float)i / steps, u = 1 - t;
+        float x = u * u * bx + 2 * u * t * mx + t * t * tx, y = u * u * by + 2 * u * t * my + t * t * ty;
+        float dx = 2 * u * (mx - bx) + 2 * t * (tx - mx), dy = 2 * u * (my - by) + 2 * t * (ty - my);
+        float dl = fsqrt(dx * dx + dy * dy) + 1e-6f;
+        float nx = -dy / dl, ny = dx / dl;               /* points down-right: the shadow side */
+        float r = r0 + (r1 - r0) * t, along = t * len;
+        int wrap = 0;
+        if (guides) for (int k = 0; k < 4; k++) { float d = along - rod_guides[k] * len; if (d > -2.2f && d < 2.2f) wrap = 1 + (d > -1.2f && d < 1.2f); }
+        if (kind == ROD_BAMBOO && t > 0.06f) { float m = along / unit; m -= (int)(m / 30) * 30; if (m < 1.4f) r += 0.6f; }
+        for (float d = -r; d <= r; d += 0.5f) {
+            float sv = d / r;
+            int alpha;
+            u32 col = rod_material(kind, sv, along, r, unit, frame, &alpha);
+            if (wrap) {
+                alpha = 256;
+                col = sv < -0.3f ? rod_styles[kind].wrap_hi : rod_styles[kind].wrap;
+                if (kind == ROD_GRAPHITE && wrap == 1) col = 0xd8b040;       /* gold trim */
+                if (kind == ROD_LEGEND && wrap == 1) col = 0x6a4a10;
+            }
+            int qx = iround(x + nx * d), qy = iround(y + ny * d);
+            if (alpha >= 256) put(c, qx, qy, col); else blend(c, qx, qy, col, alpha);
+        }
+    }
+    if (!guides) return;
+    for (int k = 0; k < 4; k++) {   /* guides hang under the blank */
+        float t = rod_guides[k], u = 1 - t;
+        float x = u * u * bx + 2 * u * t * mx + t * t * tx, y = u * u * by + 2 * u * t * my + t * t * ty;
+        float dx = 2 * u * (mx - bx) + 2 * t * (tx - mx), dy = 2 * u * (my - by) + 2 * t * (ty - my);
+        float dl = fsqrt(dx * dx + dy * dy) + 1e-6f, nx = -dy / dl, ny = dx / dl;
+        float r = r0 + (r1 - r0) * t, gs = 3.2f - k * 0.5f;
+        float gx = x + nx * (r + gs + 1), gy = y + ny * (r + gs + 1);
+        u32 gc = rod_styles[kind].guide;
+        line(c, iround(x + nx * r), iround(y + ny * r), iround(gx), iround(gy), kind == ROD_GRAPHITE || kind == ROD_CARBON ? 0x16181c : gc, 256);
+        if (kind == ROD_BAMBOO) ring(c, gx, gy, gs * 0.7f, gs * 0.7f, gc, 256);   /* wire snake guide */
+        else { ring(c, gx, gy, gs, gs, 0x16181c, 256); ring(c, gx, gy, gs - 0.8f, gs - 0.8f, gc, 256); }
+    }
+    /* tip-top */
+    ellipse(c, tx, ty, 1.8f, 1.8f, rod_styles[kind].guide, 256);
+    if (kind == ROD_LEGEND) {
+        int p = frame % 24;
+        ellipse(c, tx, ty, 3 + p / 8.0f, 3 + p / 8.0f, 0xfff0a0, 120 - p * 4);
+        if (p < 12) { line(c, iround(tx) - 4, iround(ty), iround(tx) + 4, iround(ty), 0xffffff, 200); line(c, iround(tx), iround(ty) - 4, iround(tx), iround(ty) + 4, 0xffffff, 200); }
+    }
+}
+
+static void rod_grip(canvas c, int kind, float x0, float y0, float x1, float y1, float r) {
+    if (rod_styles[kind].eva) {          /* carbon: black foam split grip */
+        for (int seg = 0; seg < 2; seg++) {
+            float a = seg ? 0.0f : 0.58f, b = seg ? 0.42f : 1.0f;
+            float ax = x0 + (x1 - x0) * a, ay = y0 + (y1 - y0) * a, bxx = x0 + (x1 - x0) * b, byy = y0 + (y1 - y0) * b;
+            thick(c, ax, ay, bxx, byy, r + 1, 0x0a0a0c);
+            thick(c, ax, ay, bxx, byy, r, 0x232428);
+            line(c, iround(ax) - 1, iround(ay) - 2, iround(bxx) - 1, iround(byy) - 2, 0x45474e, 256);
+        }
+        return;
+    }
+    thick(c, x0, y0, x1, y1, r + 1, 0x2a1810);
+    thick(c, x0, y0, x1, y1, r, 0xc89a64);
+    for (int k = 0; k < 5; k++) {        /* cork rings and pits */
+        float t = (k + 0.5f) / 5;
+        float x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+        line(c, iround(x) - 3, iround(y) - 1, iround(x) + 3, iround(y) + 2, 0x9a6c3a, 256);
+        put(c, iround(x) + 1, iround(y) - 3, 0x8a5a2a);
+    }
+    line(c, iround(x0) - 2, iround(y0) - 3, iround(x1) - 2, iround(y1) - 3, 0xe8c08a, 256);
+    if (kind == ROD_LEGEND) { thick(c, x1 - 1, y1 + 2, x1 + 1, y1 - 2, r + 0.5f, 0x6a4a10); thick(c, x1 - 1, y1 + 2, x1 + 1, y1 - 2, r - 0.5f, 0xf0c848); }
+}
+
+static void draw_rod(canvas c, const struct fish *g, float tx, float ty) {
+    const float bx = ROD_BASE_X, by = ROD_BASE_Y;
+    int kind = g->gear[GEAR_ROD] < GEAR_TIERS ? g->gear[GEAR_ROD] : 0;
+    u32 reelc = gear_table[GEAR_REEL][g->gear[GEAR_REEL]].color;
+    float mx = (bx + tx) / 2 - (ty - by) * 0.06f, my = (by + ty) / 2 + (tx - bx) * 0.03f;
+    rod_sweep(c, kind, bx, by, mx, my, tx, ty, rod_styles[kind].r0, rod_styles[kind].r1, 1, g->frame, 1);
+    rod_grip(c, kind, bx + 8, by - 14, bx + 22, by - 40, 3.8f);
+    /* reel seat */
+    thick(c, bx + 24, by - 44, bx + 30, by - 55, 4.4f, 0x14100c);
+    thick(c, bx + 24, by - 44, bx + 30, by - 55, 3.4f, rod_styles[kind].seat);
+    line(c, iround(bx + 22), iround(by - 46), iround(bx + 27), iround(by - 43), kind == ROD_BAMBOO ? 0xc8c8c0 : kind == ROD_LEGEND ? 0xfff0a0 : 0x9aa0a8, 256);
     /* reel */
     int rx = 42, ry = 284;
     ellipse(c, rx, ry, 17, 17, 0x1c2430, 256);
@@ -504,11 +640,9 @@ static void gear_icon(canvas c, int ln, int tier, int x, int y) {
     u32 col = gear_table[ln][tier].color, dark = 0x14202c;
     switch (ln) {
     case GEAR_ROD:
-        thick(c, x + 4, y + 25, x + 25, y + 3, 2.2f, dark);
-        thick(c, x + 4, y + 25, x + 25, y + 3, 1.3f, col);
-        thick(c, x + 3, y + 26, x + 9, y + 19, 2.4f, 0xc89a64);
-        ellipse(c, x + 11, y + 20, 3.5f, 3.5f, dark, 256);
-        ellipse(c, x + 11, y + 20, 2.5f, 2.5f, 0xb8c0c8, 256);
+        rod_sweep(c, tier, x + 4, y + 26, x + 14, y + 14, x + 26, y + 2, rod_styles[tier].r0 * 0.3f, rod_styles[tier].r1 * 0.5f, 0.33f, 0, 0);
+        rod_grip(c, tier, x + 3, y + 27, x + 7, y + 21, 1.4f);
+        (void)col;
         break;
     case GEAR_REEL:
         ellipse(c, x + 13, y + 14, 11, 11, dark, 256);

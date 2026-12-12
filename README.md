@@ -116,6 +116,8 @@ All fish in a grid, grouped by location. Fish you've caught show in colour with 
 | Hook | Longer strike window; from Barbed up, the gauge also drains slower | Rusty, Steel (70), Barbed (280), Circle (900), Diamond (2600) |
 | Bobber | Fish notice it from farther and bite sooner; from Glow up, rare fish are more common | Cork, Red (60), Glow (240), Feather (800), Golden (2400) |
 
+Each rod looks like its material: Bamboo is split cane with nodes and red silk wraps; Fiberglass is chunky translucent amber glass with white wraps; Graphite is slim matte charcoal with gold-trimmed wraps; Carbon shows the woven carbon-fibre pattern with red wraps and a black foam split grip; Legend is polished metallic blue with gold wraps, gold guides and a glowing tip.
+
 A catch pays its fish's value, 0.6× for a small one up to 1.5× for a trophy. Prices and stats are in `gear_table` in `src/game.c`.
 
 ## Roadmap
