@@ -1,42 +1,24 @@
-name: Build q2-mahjong
-
+name: Build Q2 Fishing
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang lld make gcc python3 zip unzip file
-      - name: Test and build
-        run: |
-          make check
-          make
-      - name: Verify install package
-        run: |
-          unzip -t dist/q2-mahjong.zip
-          for icon in icon.png icon-40.png pane.png; do
-            unzip -Z1 dist/q2-mahjong.zip | grep -Fx ".mahjong/$icon"
-          done
-          file dist/.mahjong/icon.png | grep -F '52 x 52'
-          file dist/.mahjong/icon-40.png | grep -F '40 x 40'
-          file dist/.mahjong/pane.png | grep -F '96 x 96'
-          unzip -p dist/q2-mahjong.zip .mahjong/q2app | grep -Fx 'game=1'
-          test -s dist/.mahjong/LICENSE.txt
-          file dist/.mahjong/q2-mahjong | grep -E 'ELF 32-bit LSB.*MIPS'
+      - run: sudo apt-get update && sudo apt-get install -y clang lld gcc make zip unzip python3 file
+      - run: make check && make
+      - run: |
+          unzip -t dist/q2-fish.zip
+          unzip -p dist/q2-fish.zip .fish/q2app | grep -Fx 'game=1'
+          file dist/.fish/q2-fish | grep -E 'ELF 32-bit LSB.*MIPS'
       - uses: actions/upload-artifact@v6
         with:
-          name: q2-mahjong-card-app
-          path: dist/q2-mahjong.zip
+          name: q2-fish-card-app
+          path: dist/q2-fish.zip
           if-no-files-found: error
