@@ -23,7 +23,7 @@ Only the clickwheel and the two centre buttons play the game. Play/Pause and the
 | Clickwheel | Move up/down on the title menu; other menus; aim the cast; **reel** on the catch meter (clockwise lifts the bar) |
 | Centre | Start, cast, strike, select, buy |
 | Return | Pause menu (Resume, Daily Challenges, Tackle Box, Fishpedia, Tackle Shop, Travel, Options, Title screen); back out of a screen; quit from the title |
-| Play/Pause, Previous, Next | Your music. With sound effects on, the music is paused while you fish; Play/Pause turns the effects off and gives the music back |
+| Play/Pause, Previous, Next | Your music, as everywhere on Q2 Pod. Only with Sound set to EFFECTS ONLY do they reach the game: then Play/Pause gives the music back |
 
 Touch is not used.
 
@@ -56,7 +56,7 @@ Winning a challenge moves the catch gauge on (PERFECT moves it further); failing
 
 ## Locations
 
-Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 160 unique catches (156 creatures, kelp and three litter items), with capacity for 256. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. Creature sprites are committed editable PNGs; scene art can still be generated at build time. Save v7 reads older saves; any retired Yellowfin Tuna records merge into Tuna, leaving Nessy undiscovered.
+Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 160 unique catches (156 creatures, kelp and three litter items), with capacity for 256. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. Creature sprites are committed editable PNGs; scene art can still be generated at build time. Saves from older versions carry over; any retired Yellowfin Tuna records merge into Tuna, leaving Nessy undiscovered.
 
 Each location has its own painted scene and its own fish.
 
@@ -365,26 +365,37 @@ Fishing has 21 sound effects, all synthesised in code (no sample files): cast wh
 
 | Options → Sound | What happens |
 | --- | --- |
-| **OVER MUSIC** (default) | Your music keeps playing and Play/Pause/Prev/Next keep controlling it. The effects play on top of it **on Bluetooth headphones/speakers**. On the headphone jack or a USB DAC the game stays silent and the music plays as usual (those outputs take one stream at a time, and the music player has it). |
+| **OVER MUSIC** (default) | Your music keeps playing and Play/Pause/Prev/Next keep controlling it. The game never takes the sound, so for now **the effects are silent**: the music player holds the output (jack, Bluetooth or USB) and none of them takes a second stream. The game still tries Bluetooth, quietly, and drops the effects when it can't open it. Effects over music need a Q2 Pod feature that mixes a game's sound into the player's output (see [Roadmap](#roadmap)). |
 | **EFFECTS ONLY** | The game asks Q2 Pod for the sound: the music pauses and the effects play on any output (jack, Bluetooth, USB) at your volume. Play/Pause brings the music back and switches to OVER MUSIC. Needs a Q2 Pod with the `audio2` capability. |
-| **OFF** | No effects. |
+| **OFF** | No effects, nothing tried. |
 
 Leaving the game always gives the sound back.
 
-How it works: `q2app` has `audio=2`, so the game starts without the sound. In OVER MUSIC it never asks for it: the worker opens `plug:bluealsa` beside the music player only while an effect is playing (closing it after 4 quiet seconds), at the Q2's volume (`PLAYSET VOLUME`) through the player's soft-volume curve, and drops effects when no Bluetooth device is connected. In EFFECTS ONLY the game writes `game` to `/tmp/q2-fish.audio`; Q2 Pod pauses the music and answers with the output device (and the volume on Bluetooth/USB). The game then starts `.fish/q2-fish-sfx`, a small worker linked against the Q2's own glibc and alsa-lib, and sends it one byte per effect over a socket. The worker renders every effect into memory once at startup, mixes up to six at a time, and exits when the game closes the socket; the game then writes `music`. The worker and its synth are written from scratch against Q2 Pod's documented contract (`docs/internals.md`), so the project stays MIT.
+How it works: `q2app` has `audio=2`, so the game starts without the sound. In EFFECTS ONLY the game writes `game` to `/tmp/q2-fish.audio`; Q2 Pod pauses the music and answers with the output device (and the volume on Bluetooth/USB). The game then starts `.fish/q2-fish-sfx`, a small worker linked against the Q2's own glibc and alsa-lib, and sends it one byte per effect over a socket. The worker renders every effect into memory once at startup, mixes up to six at a time, and exits when the game closes the socket; the game then writes `music`. In OVER MUSIC the worker runs in `mix` mode: it never asks for the sound, never opens the jack or a USB DAC, and tries `plug:bluealsa` only while an effect is due (Q2 Pod's notes describe bluealsa as one client per PCM, so with music playing this is expected to fail). The worker and its synth are written from scratch against Q2 Pod's documented contract (`docs/internals.md`), so the project stays MIT.
 
 ## Roadmap
 
+Done
+
 - [x] Core fishing: shadows, nibbles, strike, wheel-reel catch meter, pull-up reveal
-- [x] Gear progression: fish values, tackle shop
+- [x] Reeling challenges: jump, run, reel and tug-of-war QTEs
+- [x] Gear progression: fish values, tackle shop, five rod materials
 - [x] Catalogue: 160 catches, five locations with unlocks, Fishpedia
-- [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick)
+- [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick) and Nessy
 - [x] Daily challenges with coin and item rewards, local-midnight reset
-- [x] Sound effects (synthesised, through Q2 Pod's `audio=2` hand-over)
-- [ ] Over-music effects on the jack and USB too (needs a Q2 Pod feature that mixes a game's stream into the player's output)
-- [ ] Ambient loops per location (water, wind, gulls)
+- [x] Sound effects: 21 synthesised effects, EFFECTS ONLY through Q2 Pod's `audio=2` hand-over
 - [x] Time of day and seasons: graded scenes, night/dawn/dusk fish, seasonal fish
 - [x] Fishpedia completion rewards
+
+Next
+
+- [ ] **Play-test on a Q2**: wheel feel, catch-meter and QTE difficulty, rod wear, prices, time-of-day colours, effect levels
+- [ ] **First release** for the Q2 Pod App Store (`.fish/q2-fish` in a versioned release zip)
+
+Later
+
+- [ ] **Effects over music** (parked until gameplay is done): a Q2 Pod firmware feature, as a PR to DiamondBond/q2-pod, that mixes a game's short sounds into the music player's output on every output (jack, Bluetooth, USB), modelled on Q2 Pod's Crossfade mixing. Fishing's OVER MUSIC would use it, and take the free output when the music is paused
+- [ ] Ambient sound per location (water, wind, gulls, frogs at night), once effects over music work
 
 ## Adding a fish
 
@@ -426,20 +437,26 @@ The sound worker links the Q2's glibc and alsa-lib, so it needs a sysroot made f
 | Display | 375 × 320 logical, rotated 32-bit framebuffer, page-flipped when available |
 | Simulation | Fixed 30 Hz tick |
 | Input | Q2 Pod datagrams on `/tmp/q2-fish.input.sock`: wheel, Centre (218), Return (170); Play (171) while the game has the sound |
-| Sound | `audio=2` hand-over; `q2-fish-sfx` worker (dynamic, Q2 glibc + alsa-lib), 44.1 kHz stereo, 6-voice mixer, effects synthesised in `src/sfx_synth.c` |
+| Clock | Q2 RTC (UTC) + `TIMEZONE=` index from `/mnt/data/config.ini`, mapped with DST rules in `src/clock.c`: daily challenges, time of day, seasons |
+| Save | `.fish/state`, version 8, checksummed, temp file + rename |
+| Sound | `audio=2` hand-over (EFFECTS ONLY); `q2-fish-sfx` worker (dynamic, Q2 glibc + alsa-lib), 44.1 kHz stereo, 6-voice mixer, effects synthesised in `src/sfx_synth.c` |
 | Art | PNGs converted at build time by `tools/gen_assets.py` (palette + RLE for full screens) |
 
 ```text
 data/species.py     species table (single source of truth)
 art/                title, scenes, fish sprites (PNG)
 tools/              sprite sheet, scene painter, asset converter, icons
-src/game.c          rules: menus, shadows, bites, catch meter, shop, travel, records
-src/render.c        renderer, pixel font, UI
+src/game.c          rules: menus, shadows, bites, catch meter, QTEs, shop, travel, records, time of day
+src/daily.c         daily challenges
+src/dexreward.c     Fishpedia completion rewards
+src/clock.c         time zone index -> local day, DST, hemisphere
+src/render.c        renderer, pixel font, UI, time-of-day grading
 src/platform_q2.c   startup, framebuffer, input socket, saves, sound hand-over
 src/sfx_synth.c     the 21 effects, synthesised (no libm)
 src/sfx_worker.c    q2-fish-sfx: ALSA output and mixer
 src/sfx_crt.c       q2-fish-sfx program entry
 tests/              host gameplay tests and screenshot renderer
+.github/workflows/  CI: tests, Q2 build, V1.36 sysroot for the sound worker, package checks
 ```
 
 **Status:** builds and passes host tests; not yet validated on a physical Q2. Wheel feel and difficulty need tuning on hardware.
