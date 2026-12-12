@@ -120,6 +120,18 @@ int main(int argc, char **argv) {
     while (g.state != ST_AIM) fish_input(&g, "k u 170");
     g.toast = 0; g.toast_t = DAILY_TOAST_TICKS - 20; shot(&g, "24-daily-done");
     pause_to(&g, PAUSE_RESUME); fish_input(&g, "k u 170"); g.toast = -1; g.toast_t = 0; shot(&g, "25-pause-daily");
+    /* time of day: the same lake at dawn, midday, dusk and night (a winter day) */
+    { static const int hour[4] = { 6, 12, 18, 22 };
+      static const char *const nm[4] = { "26-dawn", "27-day", "28-dusk", "29-night" };
+      struct fish q = g;
+      for (int i = 0; i < MAX_SHADOWS; i++) q.sh[i].mode = SH_EMPTY;
+      q.spawn_t = 99999; q.hints = 0; q.state = ST_AIM;
+      for (int k = 0; k < 4; k++) { fish_set_day(&q, 20434, hour[k] * 3600 + 15 * 60); shot(&q, nm[k]); }
+      q.rec[6].count = 3; q.rec[6].best_mm = 640; q.dex_sel = 0;
+      fish_set_day(&q, 20434, 22 * 3600);
+      pause_to(&q, PAUSE_DEX);
+      for (int i = 0; i < species_count; i++) if (fish_dex_order(i) == 6) q.dex_sel = i;
+      shot(&q, "30-fishpedia-when"); }
     /* one frame per rod for docs/rods.png */
     fish_init(&g, 3);
     fish_input(&g, "k d 218"); fish_input(&g, "k d 218");

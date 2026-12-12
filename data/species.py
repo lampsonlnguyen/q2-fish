@@ -26,6 +26,12 @@ Fields
              shrimp, spinner, jig, biggame. The Golden Lure works on every fish.
   quip       one-line catch message, keep it under ~34 characters
   look       historical artwork design metadata; not used by the build
+
+When a fish is about (ACTIVE below, by id; anything not listed is about at
+every time of day, all year):
+  times      dawn (5-8), day (8-17), dusk (17-20), night (20-5), local time
+  seasons    spring (Mar-May), summer (Jun-Aug), autumn (Sep-Nov), winter
+             (Dec-Feb); flipped for southern-hemisphere time zones
 """
 
 SPECIES = [
@@ -535,6 +541,51 @@ EXTRA_HABITATS = {
     "watersnake": ("river", "pond"), "crayfish": ("river", "pond"),
     "mosquitofish": ("pond",), "bullfrog": ("pond",), "bowfin": ("lake", "river"),
 }
+# id: (times, seasons); "" means any. Loosely after real habits: catfish, eels,
+# crayfish and lobsters feed at night, reef fish by day, salmon run in autumn.
+ACTIVE = {
+    # night feeders
+    "catfish": ("dusk night", ""), "fresheel": ("dusk night", ""), "moray": ("dusk night", ""),
+    "conger": ("night", ""), "squid": ("dusk night", ""), "cuttlefish": ("dusk night", ""),
+    "octopus": ("dusk night dawn", ""), "giantoctopus": ("night", ""), "lobster": ("night", "summer autumn"),
+    "spinylobster": ("night", ""), "nautilus": ("night", ""), "krill": ("night", "winter spring"),
+    "mudpuppy": ("night", ""), "electriceel": ("night", ""), "toad": ("dusk night", "spring summer"),
+    "bullfrog": ("dusk night", "summer"), "caiman": ("dusk night", ""), "crocodile": ("dusk night", ""),
+    "alligator": ("dusk night dawn", "spring summer autumn"), "hippo": ("dusk night", ""),
+    "redswampcrawfish": ("dusk night", ""), "signalcrawfish": ("night", ""), "crayfish": ("dusk night", ""),
+    "glasscat": ("night", ""), "corydoras": ("dusk night", ""), "pleco": ("night", ""),
+    "walrus": ("", "winter"), "sturgeon": ("dawn dusk night", ""), "oarfish": ("night", "winter"),
+    "jellyfish": ("dusk night", "summer autumn"),
+    # crepuscular
+    "platypus": ("dawn dusk", ""), "riverotter": ("dawn dusk", ""), "gar": ("dawn day dusk", ""),
+    "nessy": ("dawn dusk", ""), "snakehead": ("dawn dusk", "spring summer autumn"),
+    "pike": ("dawn dusk", "autumn winter spring"), "bowfin": ("dawn dusk night", ""),
+    # daytime: reef fish, sun lovers, birds
+    "clownfish": ("dawn day", ""), "bluetang": ("day", ""), "butterflyfish": ("day", ""),
+    "surgeonfish": ("day", ""), "seahorse": ("day", ""), "sunfish": ("day", "summer"),
+    "mudskipper": ("day", "spring summer autumn"), "fiddlercrab": ("day", ""), "penguin": ("dawn day", "autumn winter"),
+    "marlin": ("dawn day", "summer"), "dolphin": ("dawn day dusk", ""), "slider": ("day", "spring summer"),
+    "laketurtle": ("day", "spring summer autumn"), "seaturtle": ("day", "summer"), "neontetra": ("day", ""),
+    # seasons
+    "trout": ("", "autumn winter spring"), "char": ("", "autumn winter"), "goldtrout": ("dawn day", "spring"),
+    "salmon": ("", "autumn"), "kingsalmon": ("", "summer autumn"), "cherrysalmon": ("", "spring summer"),
+    "dorado": ("day", "summer"), "piranha": ("", "summer"), "arowana": ("", "summer autumn"),
+    "tadpole": ("", "spring"), "treefrog": ("dusk night", "spring summer"), "mosquitofish": ("", "summer"),
+    "manatee": ("", "winter"), "narwhal": ("", "winter"), "orca": ("", "autumn winter"),
+    "kingcrab": ("", "winter"), "mantaray": ("", "summer"), "hammerhead": ("", "summer"),
+    "greatwhite": ("", "autumn"), "horseshoecrab": ("dusk night", "spring summer"),
+    "tuna": ("dawn day", "summer autumn"), "mackerel": ("", "spring summer autumn"),
+    "snappingturtle": ("", "spring summer autumn"), "watersnake": ("day dusk", "spring summer autumn"),
+    "seasnake": ("day", ""), "scallop": ("", "winter spring"), "oyster": ("", "autumn winter"),
+}
+TIMES = ["dawn", "day", "dusk", "night"]
+SEASONS = ["spring", "summer", "autumn", "winter"]
+for _species in SPECIES:
+    _t, _s = ACTIVE.get(_species["id"], ("", ""))
+    _species["times"] = _t.split() or TIMES
+    _species["seasons"] = _s.split() or SEASONS
+    assert set(_species["times"]) <= set(TIMES) and set(_species["seasons"]) <= set(SEASONS), _species["id"]
+assert set(ACTIVE) <= {_s["id"] for _s in SPECIES}, set(ACTIVE) - {_s["id"] for _s in SPECIES}
 for _species in SPECIES:
     _species["habitats"] = (_species["habitat"],) + EXTRA_HABITATS.get(_species["id"], ())
 

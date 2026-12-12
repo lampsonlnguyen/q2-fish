@@ -26,6 +26,7 @@ struct species_info {
     unsigned char habitat, habitat_mask, rarity, weight, shadow, behavior, difficulty;
     unsigned short min_mm, max_mm, value;
     unsigned char bait;          /* bit mask of enum bait the fish bites on */
+    unsigned char times, seasons; /* bit masks of enum period and enum season it is about in */
     const struct sprite_asset *sprite;
 };
 

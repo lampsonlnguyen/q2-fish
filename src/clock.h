@@ -7,3 +7,4 @@ void clock_local_day(int tz, long long utc, int *day, int *sec); /* local days s
 int clock_parse_timezone(const char *ini, int len);           /* TIMEZONE= from config.ini, or the default */
 long long clock_days_from_civil(int y, int m, int d);
 void clock_civil_from_days(long long days, int *y, int *m, int *d);
+int clock_southern(int tz);                                   /* zone south of the equator */

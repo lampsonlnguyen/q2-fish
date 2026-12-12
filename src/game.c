@@ -2,6 +2,7 @@
  * wheel-driven catch meter.  Pure logic, no platform calls, so it builds
  * and runs in the host tests. */
 #include "fish.h"
+#include "clock.h"
 
 #define PI 3.14159265f
 
@@ -189,20 +190,41 @@ static void ripple(struct fish *g, float x, float y, int big) {
     g->rip[oldest] = (struct ripple){ x, y, 1, big };
 }
 
+int fish_period(const struct fish *g) {
+    if (g->day_sec < 0) return -1;
+    int h = g->day_sec / 3600;
+    return h >= 5 && h < 8 ? PERIOD_DAWN : h >= 8 && h < 17 ? PERIOD_DAY : h >= 17 && h < 20 ? PERIOD_DUSK : PERIOD_NIGHT;
+}
+int fish_season(const struct fish *g) {
+    if (g->today < 0) return -1;
+    int y, m, d;
+    clock_civil_from_days(g->today, &y, &m, &d);
+    int s = m >= 3 && m <= 5 ? SEASON_SPRING : m >= 6 && m <= 8 ? SEASON_SUMMER : m >= 9 && m <= 11 ? SEASON_AUTUMN : SEASON_WINTER;
+    return g->southern ? (s + 2) % SEASONS : s;
+}
+int fish_in_season(const struct fish *g, int i) {
+    int s = fish_season(g);
+    return s < 0 || (species_table[i].seasons >> s & 1);
+}
+int fish_active(const struct fish *g, int i) {
+    int p = fish_period(g);
+    return fish_in_season(g, i) && (p < 0 || (species_table[i].times >> p & 1));
+}
+
 /* Fish that won't take the equipped lure still swim by (fewer of them) but
  * never bite. Better lures and bait balls tilt the odds toward rare fish. */
 static int pick_species(struct fish *g, float y, int must_accept) {
     int total = 0, w[MAX_SPECIES], boost = rare_boost(g);
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++) {
         const struct species_info *s = &species_table[i];
-        w[i] = (s->habitat_mask & (1u << g->scene)) ? s->weight * 4 : 0;
+        w[i] = (s->habitat_mask & (1u << g->scene)) && fish_active(g, i) ? s->weight * 4 : 0;
         if (s->rarity >= 3 && y < 205) w[i] *= 2;          /* rarer fish out deep */
         if (s->rarity >= 2) w[i] += w[i] * boost / 100;
         if (s->rarity == 1 && y > 240) w[i] += w[i] / 2;   /* small fry near shore */
         if (!fish_accepts(g, i)) w[i] = must_accept ? 0 : w[i] / 4;
         total += w[i];
     }
-    if (!total) return pick_species(g, y, 0);
+    if (!total) return must_accept ? pick_species(g, y, 0) : 0;
     int r = (int)(rnd(g) % (unsigned)total);
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++) { if (r < w[i]) return i; r -= w[i]; }
     return 0;
@@ -226,6 +248,7 @@ static int pick_nessy(struct fish *g, int must_accept) {
     enum { NESSY = 118 }; /* stable Fishpedia/save index */
     if (g->scene != SCENE_LAKE) return -1;
     if (must_accept && !fish_accepts(g, NESSY)) return -1;
+    if (!fish_active(g, NESSY)) return -1;
     for (int i = 0; i < MAX_SHADOWS; i++)
         if (g->sh[i].mode != SH_EMPTY && g->sh[i].species == NESSY) return -1;
     return range(g, 0, 9999) < mythic_mul(g) ? NESSY : -1;
@@ -268,7 +291,7 @@ void fish_init(struct fish *g, unsigned seed) {
     g->hints = 1;
     g->aim = 500;
     g->hooked = -1;
-    g->daily_day = -1; g->day_sec = -1; g->toast = -1;
+    g->daily_day = -1; g->day_sec = -1; g->toast = -1; g->today = -1;
     g->bar_size = 300;
     g->rod_dur = rod_durability[0];
     g->lures[0] = 5;   /* a starter tin of worms */

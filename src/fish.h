@@ -143,6 +143,8 @@ struct fish {
     /* daily challenges */
     int daily_day;                     /* local day they were made for; -1 none yet */
     int day_sec;                       /* seconds since local midnight, -1 unknown */
+    int today;                         /* local day (days since 1970), -1 unknown */
+    int southern;                      /* time zone south of the equator: seasons flip */
     struct daily daily[DAILY_COUNT];
     int daily_bonus_done, daily_back, bite_lure;
     u32 caught_today[MAX_SPECIES / 32];
@@ -167,6 +169,14 @@ void fish_migrate_legacy_tuna(struct fish *);
 int fish_buy(struct fish *, int line);   /* 1 bought, 2 too poor, 3 maxed */
 int fish_shop_activate(struct fish *, int row);
 int fish_accepts(const struct fish *, int species);   /* bites on the equipped lure? */
+/* Time of day and season from the Q2's clock; -1 when the clock is unknown
+ * (then every fish is about). */
+enum period { PERIOD_DAWN, PERIOD_DAY, PERIOD_DUSK, PERIOD_NIGHT, PERIODS };
+enum season { SEASON_SPRING, SEASON_SUMMER, SEASON_AUTUMN, SEASON_WINTER, SEASONS };
+int fish_period(const struct fish *);
+int fish_season(const struct fish *);
+int fish_active(const struct fish *, int species);    /* about now (time and season)? */
+int fish_in_season(const struct fish *, int species); /* about at some hour today? */
 int fish_rod_max(const struct fish *);
 void fish_open_shop(struct fish *);
 int fish_scene_needs(int scene);              /* species needed to unlock */

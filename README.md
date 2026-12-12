@@ -66,84 +66,96 @@ In play:
 
 ![Locations in play](docs/locations.png)
 
+## Time of day and seasons
+
+The game follows the Q2's clock and time zone (the same local time as the daily challenges). Each location is painted for **dawn** (5–8), **day** (8–17), **dusk** (17–20) and **night** (20–5), and the bar under the HUD shows the time of day and the season. Seasons are spring (Mar–May), summer (Jun–Aug), autumn (Sep–Nov) and winter (Dec–Feb), flipped when the Q2's time zone is south of the equator (Sydney, Auckland, Buenos Aires…).
+
+| Dawn | Day | Dusk | Night |
+| --- | --- | --- | --- |
+| ![Dawn](docs/screenshots/26-dawn.png) | ![Day](docs/screenshots/27-day.png) | ![Dusk](docs/screenshots/28-dusk.png) | ![Night](docs/screenshots/29-night.png) |
+
+About 80 fish keep hours or seasons, loosely after the real animals: catfish, eels, crayfish, lobsters, octopus and the Nautilus feed at night; reef fish, turtles and penguins come out by day; pike, otters, platypus and Nessy show up at dawn and dusk; salmon run in autumn, tadpoles appear in spring, walrus, narwhal and King Crab in winter. Every location always has at least five common fish about. The catalogue's **When** column and the Fishpedia show when each fish is around (green while it is about right now). Daily challenges only ask for fish that are about all day and in season. Mythic fish come at any time.
+
+![Fishpedia showing when a fish is about](docs/screenshots/30-fishpedia-when.png)
+
 ## Catch catalogue (160 unique entries)
 
 Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifish, a fin means a shark or an Ocean Sunfish. Rarer fish favour deeper water (cast farther out). **Every fish only bites on certain baits** (last column): with no lure only common fish bite, and the Golden Lure works on everything. Caught fish show their baits in the Fishpedia.
 
 **Sunset Lake** (16)
 
-| Fish | Shadow | Size | Rarity | Value | Bites on |
-| --- | --- | --- | --- | --- | --- |
-| Bluegill | Small | 10–24 cm | Common | 8 | no lure, worm |
-| Yellow Perch | Small | 12–30 cm | Common | 10 | no lure, worm, spinner |
-| Crappie | Medium | 15–32 cm | Common | 14 | worm, spinner |
-| Common Carp | Large | 35–80 cm | Common | 24 | no lure, dough |
-| Largemouth Bass | Large | 25–60 cm | Uncommon | 40 | worm, spinner |
-| Golden Koi | Large | 40–90 cm | Legendary | 500 | dough |
-| Bitterling | Tiny | 4–9 cm | Common | 9 | no lure, worm |
-| Goldfish | Tiny | 5–15 cm | Uncommon | 13 | no lure, dough |
-| Pop-eyed Goldfish | Tiny | 8–16 cm | Rare | 130 | dough, worm |
-| Ranchu Goldfish | Small | 10–20 cm | Rare | 450 | dough |
-| Crucian Carp | Small | 15–35 cm | Common | 16 | no lure, dough, worm |
-| Killifish | Tiny | 2–5 cm | Uncommon | 30 | no lure, worm |
-| Giant Snakehead | Very large | 50–100 cm | Rare | 550 | spinner |
-| Magical Carp | Large | 35–65 cm | Legendary | 1800 | dough |
-| Pond Turtle | Medium | 15–35 cm | Uncommon | 130 | worm, dough |
-| Old Boot | Small | 15–30 cm | Common | 1 | no lure, worm, dough |
+| Fish | Shadow | Size | Rarity | Value | Bites on | When |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bluegill | Small | 10–24 cm | Common | 8 | no lure, worm | any time |
+| Yellow Perch | Small | 12–30 cm | Common | 10 | no lure, worm, spinner | any time |
+| Crappie | Medium | 15–32 cm | Common | 14 | worm, spinner | any time |
+| Common Carp | Large | 35–80 cm | Common | 24 | no lure, dough | any time |
+| Largemouth Bass | Large | 25–60 cm | Uncommon | 40 | worm, spinner | any time |
+| Golden Koi | Large | 40–90 cm | Legendary | 500 | dough | any time |
+| Bitterling | Tiny | 4–9 cm | Common | 9 | no lure, worm | any time |
+| Goldfish | Tiny | 5–15 cm | Uncommon | 13 | no lure, dough | any time |
+| Pop-eyed Goldfish | Tiny | 8–16 cm | Rare | 130 | dough, worm | any time |
+| Ranchu Goldfish | Small | 10–20 cm | Rare | 450 | dough | any time |
+| Crucian Carp | Small | 15–35 cm | Common | 16 | no lure, dough, worm | any time |
+| Killifish | Tiny | 2–5 cm | Uncommon | 30 | no lure, worm | any time |
+| Giant Snakehead | Very large | 50–100 cm | Rare | 550 | spinner | dawn, dusk · spring, summer, autumn |
+| Magical Carp | Large | 35–65 cm | Legendary | 1800 | dough | any time |
+| Pond Turtle | Medium | 15–35 cm | Uncommon | 130 | worm, dough | day · spring, summer, autumn |
+| Old Boot | Small | 15–30 cm | Common | 1 | no lure, worm, dough | any time |
 
 **Pine River** (19)
 
-| Fish | Shadow | Size | Rarity | Value | Bites on |
-| --- | --- | --- | --- | --- | --- |
-| Rainbow Trout | Medium | 25–65 cm | Uncommon | 55 | worm, spinner |
-| Channel Catfish | Large | 40–95 cm | Uncommon | 60 | dough, worm |
-| Northern Pike | Very large | 50–120 cm | Rare | 160 | spinner |
-| Pale Chub | Tiny | 8–15 cm | Common | 20 | no lure, worm |
-| Dace | Medium | 12–25 cm | Common | 24 | no lure, worm |
-| Loach | Small | 10–25 cm | Common | 40 | worm, dough |
-| Freshwater Goby | Small | 5–12 cm | Common | 40 | no lure, worm |
-| Cherry Salmon | Medium | 25–50 cm | Uncommon | 100 | worm, spinner |
-| Char | Medium | 30–60 cm | Rare | 380 | spinner |
-| Golden Trout | Medium | 30–60 cm | Legendary | 1500 | spinner |
-| Salmon | Large | 60–100 cm | Uncommon | 70 | spinner, shrimp |
-| King Salmon | Huge | 80–150 cm | Rare | 180 | spinner, big game |
-| Piranha | Small | 15–30 cm | Rare | 250 | spinner |
-| Angelfish | Small | 8–15 cm | Uncommon | 300 | worm |
-| Arowana | Large | 50–100 cm | Legendary | 1000 | spinner |
-| Sturgeon | Huge | 100–250 cm | Rare | 1000 | dough, big game |
-| Gar | Huge | 100–200 cm | Rare | 600 | spinner, big game |
-| Dorado | Very large | 50–100 cm | Legendary | 1500 | spinner |
-| Rusty Can | Tiny | 8–15 cm | Common | 1 | no lure, worm, dough |
+| Fish | Shadow | Size | Rarity | Value | Bites on | When |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rainbow Trout | Medium | 25–65 cm | Uncommon | 55 | worm, spinner | any time · autumn, winter, spring |
+| Channel Catfish | Large | 40–95 cm | Uncommon | 60 | dough, worm | dusk, night |
+| Northern Pike | Very large | 50–120 cm | Rare | 160 | spinner | dawn, dusk · autumn, winter, spring |
+| Pale Chub | Tiny | 8–15 cm | Common | 20 | no lure, worm | any time |
+| Dace | Medium | 12–25 cm | Common | 24 | no lure, worm | any time |
+| Loach | Small | 10–25 cm | Common | 40 | worm, dough | any time |
+| Freshwater Goby | Small | 5–12 cm | Common | 40 | no lure, worm | any time |
+| Cherry Salmon | Medium | 25–50 cm | Uncommon | 100 | worm, spinner | any time · spring, summer |
+| Char | Medium | 30–60 cm | Rare | 380 | spinner | any time · autumn, winter |
+| Golden Trout | Medium | 30–60 cm | Legendary | 1500 | spinner | dawn, day · spring |
+| Salmon | Large | 60–100 cm | Uncommon | 70 | spinner, shrimp | any time · autumn |
+| King Salmon | Huge | 80–150 cm | Rare | 180 | spinner, big game | any time · summer, autumn |
+| Piranha | Small | 15–30 cm | Rare | 250 | spinner | any time · summer |
+| Angelfish | Small | 8–15 cm | Uncommon | 300 | worm | any time |
+| Arowana | Large | 50–100 cm | Legendary | 1000 | spinner | any time · summer, autumn |
+| Sturgeon | Huge | 100–250 cm | Rare | 1000 | dough, big game | dawn, dusk, night |
+| Gar | Huge | 100–200 cm | Rare | 600 | spinner, big game | dawn, day, dusk |
+| Dorado | Very large | 50–100 cm | Legendary | 1500 | spinner | day · summer |
+| Rusty Can | Tiny | 8–15 cm | Common | 1 | no lure, worm, dough | any time |
 
 **Coral Bay** (25)
 
-| Fish | Shadow | Size | Rarity | Value | Bites on |
-| --- | --- | --- | --- | --- | --- |
-| Anchovy | Small | 8–20 cm | Common | 20 | no lure, shrimp |
-| Horse Mackerel | Small | 15–35 cm | Common | 15 | no lure, shrimp, jig |
-| Clownfish | Tiny | 6–11 cm | Uncommon | 65 | shrimp |
-| Seahorse | Tiny | 5–15 cm | Uncommon | 110 | shrimp |
-| Butterfly Fish | Small | 10–20 cm | Uncommon | 100 | shrimp |
-| Surgeonfish | Small | 15–30 cm | Uncommon | 100 | shrimp |
-| Puffer Fish | Medium | 15–40 cm | Uncommon | 250 | shrimp, jig |
-| Sea Bass | Very large | 40–100 cm | Common | 40 | no lure, shrimp, jig |
-| Red Snapper | Large | 30–80 cm | Uncommon | 300 | shrimp, jig |
-| Olive Flounder | Very large | 30–80 cm | Common | 80 | shrimp, jig |
-| Squid | Medium | 20–50 cm | Common | 50 | jig |
-| Moray Eel | Narrow | 60–150 cm | Rare | 200 | jig |
-| Ribbon Eel | Narrow | 70–130 cm | Uncommon | 60 | shrimp |
-| Tuna | Huge | 100–250 cm | Rare | 700 | jig, big game |
-| Blue Marlin | Huge | 150–400 cm | Legendary | 1000 | big game |
-| Ocean Sunfish | Fin | 100–300 cm | Rare | 400 | jig, big game |
-| Hammerhead Shark | Fin | 200–400 cm | Rare | 800 | big game |
-| Great White Shark | Fin | 300–600 cm | Legendary | 1500 | big game |
-| Oarfish | Huge | 300–800 cm | Legendary | 900 | big game |
-| Blue Tang | Small | 12–30 cm | Uncommon | 110 | shrimp |
-| Red Crab | Small | 8–22 cm | Uncommon | 125 | shrimp, jig |
-| Moon Jellyfish | Medium | 12–40 cm | Uncommon | 90 | no lure, shrimp |
-| Starfish | Small | 8–24 cm | Common | 35 | no lure, shrimp |
-| Kelp | Medium | 20–80 cm | Common | 4 | no lure, jig |
-| Empty Bottle | Small | 12–25 cm | Common | 1 | no lure, shrimp, jig |
+| Fish | Shadow | Size | Rarity | Value | Bites on | When |
+| --- | --- | --- | --- | --- | --- | --- |
+| Anchovy | Small | 8–20 cm | Common | 20 | no lure, shrimp | any time |
+| Horse Mackerel | Small | 15–35 cm | Common | 15 | no lure, shrimp, jig | any time · spring, summer, autumn |
+| Clownfish | Tiny | 6–11 cm | Uncommon | 65 | shrimp | dawn, day |
+| Seahorse | Tiny | 5–15 cm | Uncommon | 110 | shrimp | day |
+| Butterfly Fish | Small | 10–20 cm | Uncommon | 100 | shrimp | day |
+| Surgeonfish | Small | 15–30 cm | Uncommon | 100 | shrimp | day |
+| Puffer Fish | Medium | 15–40 cm | Uncommon | 250 | shrimp, jig | any time |
+| Sea Bass | Very large | 40–100 cm | Common | 40 | no lure, shrimp, jig | any time |
+| Red Snapper | Large | 30–80 cm | Uncommon | 300 | shrimp, jig | any time |
+| Olive Flounder | Very large | 30–80 cm | Common | 80 | shrimp, jig | any time |
+| Squid | Medium | 20–50 cm | Common | 50 | jig | dusk, night |
+| Moray Eel | Narrow | 60–150 cm | Rare | 200 | jig | dusk, night |
+| Ribbon Eel | Narrow | 70–130 cm | Uncommon | 60 | shrimp | any time |
+| Tuna | Huge | 100–250 cm | Rare | 700 | jig, big game | dawn, day · summer, autumn |
+| Blue Marlin | Huge | 150–400 cm | Legendary | 1000 | big game | dawn, day · summer |
+| Ocean Sunfish | Fin | 100–300 cm | Rare | 400 | jig, big game | day · summer |
+| Hammerhead Shark | Fin | 200–400 cm | Rare | 800 | big game | any time · summer |
+| Great White Shark | Fin | 300–600 cm | Legendary | 1500 | big game | any time · autumn |
+| Oarfish | Huge | 300–800 cm | Legendary | 900 | big game | night · winter |
+| Blue Tang | Small | 12–30 cm | Uncommon | 110 | shrimp | day |
+| Red Crab | Small | 8–22 cm | Uncommon | 125 | shrimp, jig | any time |
+| Moon Jellyfish | Medium | 12–40 cm | Uncommon | 90 | no lure, shrimp | dusk, night · summer, autumn |
+| Starfish | Small | 8–24 cm | Common | 35 | no lure, shrimp | any time |
+| Kelp | Medium | 20–80 cm | Common | 4 | no lure, jig | any time |
+| Empty Bottle | Small | 12–25 cm | Common | 1 | no lure, shrimp, jig | any time |
 
 Kelp and occasional litter can also be hooked. Trash has a low spawn weight and minimal coin value, and is recorded in the Fishpedia like other catches.
 
@@ -350,7 +362,8 @@ How it works: `q2app` has `audio=2`, so the game starts without the sound. In OV
 - [x] Sound effects (synthesised, through Q2 Pod's `audio=2` hand-over)
 - [ ] Over-music effects on the jack and USB too (needs a Q2 Pod feature that mixes a game's stream into the player's output)
 - [ ] Ambient loops per location (water, wind, gulls)
-- [ ] Time of day and seasons (fish that only appear at night), Fishpedia completion rewards
+- [x] Time of day and seasons: graded scenes, night/dawn/dusk fish, seasonal fish
+- [ ] Fishpedia completion rewards
 
 ## Adding a fish
 

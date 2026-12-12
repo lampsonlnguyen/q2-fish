@@ -452,6 +452,50 @@ int main(void) {
         }
     }
 
+    /* time of day and seasons */
+    {
+        struct fish f; fish_init(&f, 11);
+        assert(fish_period(&f) < 0 && fish_season(&f) < 0);
+        for (int i = 0; i < species_count; i++) assert(fish_active(&f, i));     /* no clock: all about */
+        int jan = (int)clock_days_from_civil(2026, 1, 15), jul = (int)clock_days_from_civil(2026, 7, 15);
+        static const int hr[] = { 4, 5, 7, 8, 16, 17, 19, 20, 23 }, pe[] = { PERIOD_NIGHT, PERIOD_DAWN, PERIOD_DAWN, PERIOD_DAY, PERIOD_DAY, PERIOD_DUSK, PERIOD_DUSK, PERIOD_NIGHT, PERIOD_NIGHT };
+        for (int k = 0; k < 9; k++) { fish_set_day(&f, jan, hr[k] * 3600 + 59 * 60); assert(fish_period(&f) == pe[k]); }
+        assert(fish_season(&f) == SEASON_WINTER);
+        f.southern = 1; assert(fish_season(&f) == SEASON_SUMMER); f.southern = 0;
+        fish_set_day(&f, jul, 12 * 3600); assert(fish_season(&f) == SEASON_SUMMER);
+        assert(clock_southern(25) && clock_southern(42) && clock_southern(10) && !clock_southern(4) && !clock_southern(22) && !clock_southern(99));
+        /* catfish (6) feeds at dusk and night; bluegill (0) any time */
+        fish_set_day(&f, jan, 12 * 3600); assert(!fish_active(&f, 6) && fish_active(&f, 0));
+        fish_set_day(&f, jan, 22 * 3600); assert(fish_active(&f, 6));
+        /* every location keeps common fish at every hour of every season, and only those about spawn */
+        for (int sc = 0; sc < SCENE_COUNT; sc++) for (int m = 1; m <= 12; m += 3) for (int h = 2; h < 24; h += 6) {
+            fish_set_day(&f, (int)clock_days_from_civil(2026, m, 10), h * 3600);
+            int commons = 0;
+            for (int i = 0; i < species_count; i++)
+                commons += species_table[i].rarity == 1 && species_table[i].weight && (species_table[i].habitat_mask >> sc & 1) && fish_active(&f, i);
+            assert(commons >= 5);
+        }
+        fish_set_day(&f, jan, 13 * 3600);
+        f.scene = SCENE_RIVER; f.state = ST_AIM;
+        for (int i = 0; i < MAX_SHADOWS; i++) f.sh[i].mode = SH_EMPTY;
+        fish_input(&f, "k d 218");
+        for (int t = 0; t < 30 * 60 * 20; t++) {
+            fish_tick(&f);
+            for (int i = 0; i < MAX_SHADOWS; i++)
+                if (f.sh[i].mode != SH_EMPTY && species_table[f.sh[i].species].rarity < 5) assert(fish_active(&f, f.sh[i].species));
+            if (f.state != ST_WAIT) { f.state = ST_AIM; fish_input(&f, "k d 218"); }
+        }
+        /* daily challenges ask only for fish about all day, in season */
+        for (int d = 0; d < 400; d++) {
+            struct fish h; fish_init(&h, 5); for (int i = 0; i < 30; i++) h.rec[i].count = 1;
+            fish_set_day(&h, jan + d, 3600);
+            for (int k = 0; k < DAILY_COUNT; k++) if (h.daily[k].kind == DAY_SPECIES) {
+                int si = h.daily[k].param;
+                assert(species_table[si].times == 15 && fish_in_season(&h, si));
+            }
+        }
+    }
+
     puts("Q2 Fishing gameplay and renderer tests passed");
     return 0;
 }

@@ -22,6 +22,16 @@ static const struct { short std_min; unsigned char rule; } zones[TZ_COUNT] = {
     {  330, DST_NONE }, {  600, DST_NONE }, {  720, DST_NZ },                       /* 40 Kolkata, Brisbane, Auckland */
 };
 
+/* Buenos Aires, Adelaide, Sydney, Fiji, Marquesas, S. Georgia, Eucla, Lord
+ * Howe, Noumea, Chatham, Tongatapu, Brisbane, Auckland (32-bit masks: no
+ * libgcc for 64-bit shifts on the MIPS build) */
+int clock_southern(int tz) {
+    static const unsigned lo = 1u << 10 | 1u << 24 | 1u << 25 | 1u << 26 | 1u << 27 | 1u << 28;
+    static const unsigned hi = 1u << 0 | 1u << 1 | 1u << 2 | 1u << 3 | 1u << 4 | 1u << 9 | 1u << 10;   /* 32.. */
+    if (tz < 0 || tz >= TZ_COUNT) return 0;
+    return (int)((tz < 32 ? lo >> tz : hi >> (tz - 32)) & 1u);
+}
+
 /* days since 1970-01-01 for a civil date (Howard Hinnant's algorithm) */
 /* All divisions here are 32-bit: the freestanding MIPS build has no libgcc
  * for 64-bit ones. Days fit an int and the clock a u32 until 2106. */

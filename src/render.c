@@ -57,6 +57,56 @@ void render_init(void) {
     }
 }
 
+/* Time of day: the location's painting graded for dawn, dusk or night, made
+ * once per location and period (a 375x320 pass) and reused every frame. */
+static u32 lit_fb[WIDTH * HEIGHT];
+static int lit_key = -1;
+static int clamp8(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+static u32 grade(u32 c, int p) {
+    int r = (int)(c >> 16 & 255), gg = (int)(c >> 8 & 255), b = (int)(c & 255);
+    int lum = (r * 77 + gg * 150 + b * 29) >> 8;
+    switch (p) {
+    case PERIOD_NIGHT:   /* moonlight: dark, blue, a little desaturated */
+        r = r * 22 / 100 + lum * 8 / 100 + 4;
+        gg = gg * 26 / 100 + lum * 12 / 100 + 8;
+        b = b * 36 / 100 + lum * 26 / 100 + 26;
+        break;
+    case PERIOD_DUSK:    /* low warm sun, cooler shadows */
+        r = r * 90 / 100 + 34;
+        gg = gg * 66 / 100 + 8;
+        b = b * 58 / 100 + (255 - lum) * 12 / 100;
+        break;
+    case PERIOD_DAWN:    /* pale, pink and hazy */
+        r = r * 84 / 100 + 44;
+        gg = gg * 74 / 100 + 22;
+        b = b * 78 / 100 + 34;
+        break;
+    }
+    return (u32)clamp8(r) << 16 | (u32)clamp8(gg) << 8 | (u32)clamp8(b);
+}
+static const u32 *scene_lit(const struct fish *g) {
+    int p = fish_period(g);
+    if (p < 0 || p == PERIOD_DAY) return scene_fb[g->scene];
+    int key = g->scene * PERIODS + p;
+    if (key != lit_key) {
+        const u32 *src = scene_fb[g->scene];
+        for (int i = 0; i < WIDTH * HEIGHT; i++) lit_fb[i] = grade(src[i], p);
+        if (p == PERIOD_NIGHT) {   /* stars where the sky is open */
+            unsigned seed = 0x51a7u + (unsigned)g->scene * 977u;
+            for (int k = 0; k < 90; k++) {
+                seed = seed * 1103515245u + 12345u; int x = (int)(seed >> 16) % WIDTH;
+                seed = seed * 1103515245u + 12345u; int y = (int)(seed >> 16) % 120;
+                u32 o = src[x * HEIGHT + (HEIGHT - 1 - y)];
+                int r = (int)(o >> 16 & 255), gg = (int)(o >> 8 & 255), b = (int)(o & 255);
+                if (b < r || b < gg - 10 || r + gg + b < 240) continue;   /* only on clear sky */
+                lit_fb[x * HEIGHT + (HEIGHT - 1 - y)] = (k & 3) ? 0xc8d4ff : 0xffffff;
+            }
+        }
+        lit_key = key;
+    }
+    return lit_fb;
+}
+
 static void blit(canvas c, const u32 *src) {
     for (int x = 0; x < WIDTH; x++) {
         u32 *d = c.p + (unsigned)x * c.stride;
@@ -612,6 +662,19 @@ static void hud(canvas c, const struct fish *g) {
     if (g->rod_dur > 0) dur_bar(c, 314, 9, 50, 5, g->rod_dur, fish_rod_max(g));
     else if ((g->frame / 10) % 2) text(c, 300, 7, "ROD BROKEN", 1, 0xff6050);
     if (g->save_failed) text(c, 8, 28, "SAVE ERROR", 1, 0xffa080);
+    /* time of day and season, under the bar on the right */
+    int p = fish_period(g), se = fish_season(g);
+    if (p >= 0) {
+        static const char *const tn[PERIODS] = { "DAWN", "DAY", "DUSK", "NIGHT" };
+        static const char *const sn[SEASONS] = { "SPRING", "SUMMER", "AUTUMN", "WINTER" };
+        buf[0] = 0; cat(buf, tn[p]);
+        if (se >= 0) { cat(buf, " - "); cat(buf, sn[se]); }
+        int w = text_w(buf, 1), x = WIDTH - 8 - w;
+        rect_blend(c, x - 18, 25, w + 24, 13, 0x0a1a2c, 140);
+        if (p == PERIOD_NIGHT) { ellipse(c, x - 9, 31.5f, 4, 4, 0xe8ecff, 256); ellipse(c, x - 7, 30.5f, 3.4f, 3.4f, 0x16243a, 256); }
+        else ellipse(c, x - 9, 31.5f, 4, 4, p == PERIOD_DAY ? 0xffe070 : 0xffa060, 256);
+        text(c, x, 28, buf, 1, 0xd8f0ff);
+    }
 }
 
 static void hint(canvas c, const char *s, int scale, u32 col, int y) {
@@ -856,7 +919,7 @@ static void row_box(canvas c, int y, int sel) {
 
 static void shop_screen(canvas c, const struct fish *g) {
     char buf[96], n[12];
-    blit(c, scene_fb[g->scene]);
+    blit(c, scene_lit(g));
     dim(c, 150);
     panel(c, 14, 8, 347, 304, 0x183a5a, 0x0a1424);
     rect(c, 18, 12, 339, 38, 0x8a5a2e);
@@ -949,7 +1012,7 @@ static void shop_screen(canvas c, const struct fish *g) {
 
 static void box_screen(canvas c, const struct fish *g) {
     char buf[48], n[12];
-    blit(c, scene_fb[g->scene]);
+    blit(c, scene_lit(g));
     dim(c, 150);
     panel(c, 14, 8, 347, 304, 0x183a5a, 0x0a1424);
     rect(c, 18, 12, 339, 38, 0x2f5a3a);
@@ -1086,7 +1149,7 @@ static void title_screen(canvas c, const struct fish *g) {
 }
 
 static void options_screen(canvas c, const struct fish *g) {
-    if (g->opt_back == ST_TITLE) blit(c, title_fb); else blit(c, scene_fb[g->scene]);
+    if (g->opt_back == ST_TITLE) blit(c, title_fb); else blit(c, scene_lit(g));
     dim(c, 150);
     panel(c, 34, 42, 307, 262, 0x183a5a, 0x0a1424);
     text_c(c, WIDTH / 2, 56, "OPTIONS", 2, 0xffe070);
@@ -1147,7 +1210,7 @@ static void reward_icon(canvas c, const struct daily *d, int x, int y) {
 
 static void daily_screen(canvas c, const struct fish *g) {
     char buf[64], n[12];
-    blit(c, scene_fb[g->scene]);
+    blit(c, scene_lit(g));
     dim(c, 150);
     panel(c, 10, 8, 355, 304, 0x183a5a, 0x0a1424);
     rect(c, 14, 12, 347, 38, 0x6a3a8a);
@@ -1256,6 +1319,32 @@ static void travel_screen(canvas c, const struct fish *g) {
     text_c(c, WIDTH / 2, 278, buf, 1, 0xffffff);
 }
 
+/* "DUSK-NIGHT  SUMMER": when a fish is about; green while it is about now */
+static void when_text(char *buf, const struct species_info *sp) {
+    static const char *const tn[PERIODS] = { "DAWN", "DAY", "DUSK", "NIGHT" };
+    static const char *const sn[SEASONS] = { "SPRING", "SUMMER", "AUTUMN", "WINTER" };
+    buf[0] = 0;
+    if (sp->times == (1u << PERIODS) - 1) cat(buf, "ANY TIME");
+    else for (int t = 0; t < PERIODS; t++) if (sp->times >> t & 1) { if (buf[0]) cat(buf, "-"); cat(buf, tn[t]); }
+    cat(buf, "  ");
+    int ns = 0;
+    for (int t = 0; t < SEASONS; t++) ns += sp->seasons >> t & 1;
+    if (ns == SEASONS) { cat(buf, "ALL YEAR"); return; }
+    int first = 1;
+    for (int t = 0; t < SEASONS; t++) if (sp->seasons >> t & 1) {
+        if (!first) cat(buf, "/");
+        char sh[4] = { sn[t][0], sn[t][1], sn[t][2], 0 };
+        cat(buf, ns == 1 ? sn[t] : sh); first = 0;
+    }
+}
+static void when_line(canvas c, const struct fish *g, int si, int x, int y) {
+    char buf[48];
+    when_text(buf, &species_table[si]);
+    int now = fish_active(g, si);
+    text(c, x, y, "WHEN:", 1, 0x7fa0b8);
+    text(c, x + 36, y, buf, 1, now ? 0x8ae070 : 0xd8f0ff);
+}
+
 static void dex_screen(canvas c, const struct fish *g) {
     static const char *shadow_names[10] = { "", "TINY", "SMALL", "MEDIUM", "LARGE", "VERY LARGE", "HUGE", "NARROW", "FIN", "MASSIVE" };
     static const char *rarity_names[6] = { "", "COMMON", "UNCOMMON", "RARE", "LEGENDARY", "MYTHIC" };
@@ -1302,9 +1391,9 @@ static void dex_screen(canvas c, const struct fish *g) {
     if (caught) {
         text(c, tx, py + 42, rarity_names[sp->rarity], 1, sp->rarity >= 3 ? 0xffc070 : 0xd8f0ff);
         for (int k = 0; k < sp->rarity; k++) text_raw(c, tx + text_w(rarity_names[sp->rarity], 1) + 8 + k * 10, py + 42, "*", 1, 0xffd040);
+        when_line(c, g, si, tx, py + 58);
         buf[0] = 0; cat(buf, "LONGEST: "); fmt_size(n, r->best_mm); cat(buf, n);
-        text(c, tx, py + 58, buf, 1, 0xffffff);
-        buf[0] = 0; cat(buf, "CAUGHT: "); fmt_u(n, r->count); cat(buf, n);
+        cat(buf, "   CAUGHT: "); fmt_u(n, r->count); cat(buf, n);
         text(c, tx, py + 72, buf, 1, 0xffffff);
         buf[0] = 0; cat(buf, "VALUE: ~"); fmt_u(n, sp->value); cat(buf, n);
         coin(c, tx, py + 86); text(c, tx + 12, py + 86, buf + 7, 1, 0xffd86a);
@@ -1318,7 +1407,8 @@ static void dex_screen(canvas c, const struct fish *g) {
         text(c, tx, py + 50, "NOT CAUGHT YET.", 1, 0xffffff);
         text(c, tx, py + 66, "LOOK FOR ITS SHADOW AT", 1, 0xa8c8e0);
         text(c, tx, py + 80, shadow_names[sp->shadow], 1, 0xa8c8e0);
-        if (!unlocked) text(c, tx, py + 98, "(LOCATION LOCKED)", 1, 0xffa080);
+        when_line(c, g, si, tx, py + 94);
+        if (!unlocked) text(c, tx, py + 108, "(LOCATION LOCKED)", 1, 0xffa080);
     }
 }
 
@@ -1428,7 +1518,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     const struct fish *v = g;
     int st = g->state == ST_PAUSE ? g->back_state : g->state;
 
-    blit(c, scene_fb[g->scene]);
+    blit(c, scene_lit(g));
     sparkles(c, g->frame, g->scene);
     chum_cloud(c, g);
     for (int i = 0; i < MAX_SHADOWS; i++) draw_shadow(c, &v->sh[i], g->frame);

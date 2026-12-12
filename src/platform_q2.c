@@ -252,6 +252,7 @@ static void read_timezone(void) {
     long n=sc(SYS_read,fd,(long)ini,sizeof ini,0,0,0);
     sc(SYS_close,fd,0,0,0,0,0);
     if(n>0) tz_index=clock_parse_timezone(ini,(int)n);
+    g.southern=clock_southern(tz_index);
 }
 static void update_day(void) {
     long now[2]={0,0};

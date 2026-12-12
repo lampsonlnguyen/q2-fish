@@ -13,7 +13,10 @@ static void num(char *d, unsigned n) { char t[12]; int i = 0; do t[i++] = (char)
 static const char *const scene_name[SCENE_COUNT] = { "SUNSET LAKE", "PINE RIVER", "CORAL BAY", "LILY POND", "CYPRESS SWAMP" };
 static const char *const shadow_name[10] = { "", "TINY", "SMALL", "MEDIUM", "LARGE", "VERY LARGE", "HUGE", "NARROW", "FIN", "MASSIVE" };
 
+/* catchable today at any hour in an unlocked location, so a challenge never
+ * waits on the night or the season */
 static int lives_in_open(const struct fish *g, const struct species_info *sp) {
+    if (sp->times != (1u << PERIODS) - 1 || !fish_in_season(g, (int)(sp - species_table))) return 0;
     for (int s = 0; s < SCENE_COUNT; s++)
         if (((sp->habitat_mask >> s) & 1) && fish_scene_unlocked(g, s)) return 1;
     return 0;
@@ -97,6 +100,7 @@ int fish_daily_bonus_kind(int day) { return ((day % 3) + 3) % 3; }
 
 void fish_set_day(struct fish *g, int day, int sec) {
     g->day_sec = sec;
+    g->today = day;
     if (day == g->daily_day) return;
     unsigned seed = (unsigned)day * 2654435761u ^ 0x5eed1e55u;
     for (int i = 0; i < 4; i++) next(&seed);
