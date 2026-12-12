@@ -44,3 +44,46 @@ jobs:
           name: q2-fish-card-app
           path: dist/q2-fish.zip
           if-no-files-found: error
+
+  # A release per VERSION: change VERSION on main and the build publishes
+  # v<VERSION> with the zip. A version with a dash (0.9.0-beta.1) is a
+  # pre-release: testers download it from the Releases page, and the Q2 Pod
+  # App Store, which reads releases/latest, never offers it.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: q2-fish-card-app
+          path: dist
+      - name: Publish v<VERSION> if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(tr -d ' \r\n' < VERSION)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "VERSION must be X.Y.Z or X.Y.Z-label: $version" >&2; exit 1
+          fi
+          tag="v$version"
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "$tag already released"; exit 0
+          fi
+          unzip -p dist/q2-fish.zip .fish/q2app | grep -Fx 'game=1'
+          unzip -l dist/q2-fish.zip | grep -F '.fish/q2-fish-sfx'
+          notes=/tmp/notes.md
+          if [[ "$version" == *-* ]]; then
+            { echo "**Test build.** Not on the App Store. Install it by hand and report back with [TESTING.md](https://github.com/$GH_REPO/blob/$tag/TESTING.md)."; echo; } > "$notes"
+            flag=--prerelease
+          else
+            : > "$notes"; flag=--latest
+          fi
+          echo "Extract \`q2-fish.zip\` to the root of the microSD card, then open **Library → Games → Fishing**. Progress carries over from earlier builds." >> "$notes"
+          gh release create "$tag" dist/q2-fish.zip --target "$GITHUB_SHA" --title "Q2 Fishing $tag" \
+            --notes-file "$notes" --generate-notes $flag

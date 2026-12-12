@@ -1,6 +1,7 @@
 /* Q2 Fishing renderer.  Draws into a rotated 32-bit framebuffer:
  * logical (x,y) lives at fb[x*stride + HEIGHT-1-y]. */
 #include "fish.h"
+#include "version.h"
 
 #define PI 3.14159265f
 
@@ -1180,6 +1181,7 @@ static void options_screen(canvas c, const struct fish *g) {
     }
     if (note) text_c(c, WIDTH / 2, 274, note, 1, warn ? 0xffa080 : 0xbfe8ff);
     text_c(c, WIDTH / 2, 288, "WHEEL: MOVE   CENTRE: CHANGE", 1, 0xa8c8e0);
+    text_c(c, WIDTH / 2, 300, "Q2 FISHING V" FISH_VERSION, 1, 0x6f8aa0);
 }
 
 static void pause_menu(canvas c, const struct fish *g) {
@@ -1574,7 +1576,11 @@ static void qte_panel(canvas c, const struct fish *g) {
 
 void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     canvas c = { fb, stride };
-    if (g->state == ST_TITLE) { title_screen(c, g); return; }
+    if (g->state == ST_TITLE) {
+        title_screen(c, g);
+        text(c, WIDTH - 6 - text_w("V" FISH_VERSION, 1), HEIGHT - 11, "V" FISH_VERSION, 1, 0xa8c8e0);   /* testers report this */
+        return;
+    }
     if (g->state == ST_OPTIONS) { options_screen(c, g); return; }
     if (g->state == ST_SHOP) { shop_screen(c, g); return; }
     if (g->state == ST_TRAVEL) { travel_screen(c, g); return; }

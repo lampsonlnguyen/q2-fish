@@ -390,7 +390,8 @@ Done
 Next
 
 - [ ] **Play-test on a Q2**: wheel feel, catch-meter and QTE difficulty, rod wear, prices, time-of-day colours, effect levels
-- [ ] **First release** for the Q2 Pod App Store (`.fish/q2-fish` in a versioned release zip)
+- [x] Release pipeline: `VERSION` on main publishes `v<VERSION>` with the zip; a dashed version is a pre-release
+- [ ] **Beta test** (v0.9.0-beta.1, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
 
 Later
 
@@ -410,7 +411,7 @@ make check && make   # regenerate C assets, test and build
 ## Install
 
 1. Use a Q2 running Q2 Pod with SD-card game support.
-2. Download `q2-fish-card-app` from a successful [GitHub Actions](https://github.com/lampsonlnguyen/q2-fish/actions/workflows/build.yml) run and extract `q2-fish.zip`.
+2. Download `q2-fish.zip` from the [Releases page](https://github.com/lampsonlnguyen/q2-fish/releases). Beta builds are marked pre-release; testers, see [TESTING.md](TESTING.md). (Every commit's build is also on [GitHub Actions](https://github.com/lampsonlnguyen/q2-fish/actions/workflows/build.yml) as `q2-fish-card-app`.)
 3. Extract `q2-fish.zip` to the root of the microSD card. This creates the hidden `.fish/` folder.
 4. Open **Library → Games → Fishing**.
 
@@ -422,6 +423,7 @@ Progress (coins, gear, the Sound setting, Fishpedia rewards paid, rod wear, lure
 sudo apt-get install -y git clang lld gcc make python3 python3-pil zip unzip file
 make check         # host gameplay tests
 make               # dist/q2-fish.zip (game + sound worker when a Q2 sysroot is present)
+                   # releases: set VERSION (0.9.0-beta.2, 1.0.0...) on main; CI tags and publishes it
 make sfx-preview   # docs/sfx/all-effects.wav
 make screenshots   # docs/screenshots/*.png from the host renderer
 make docs          # README sheets: docs/gameplay.png, challenges.png, daily.png, items.png, mythic*.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
