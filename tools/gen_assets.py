@@ -105,6 +105,7 @@ def main():
         lo, hi = s["size_cm"]
         assert 1 <= s["rarity"] <= 5 and 0 <= s["difficulty"] <= 100 and 1 <= s["shadow"] <= 9
         assert len(s["quip"]) <= 34, s["quip"]
+        assert 0 < lo <= hi <= 6553, s["id"]
         assert 1 <= s["value"] <= 60000 and (s["weight"] > 0) == (s["rarity"] < 5)
         mask = 0
         for b in s["bait"].split():
@@ -116,7 +117,7 @@ def main():
             s["difficulty"], lo * 10, hi * 10, s["value"], mask, s["id"]))
     out.append("const struct species_info species_table[]={\n%s\n};" % ",\n".join(rows))
     out.append(f"const int species_count={len(SPECIES)};")
-    assert len(SPECIES) <= 128
+    assert len(SPECIES) <= 256
     pathlib.Path(sys.argv[1]).parent.mkdir(parents=True, exist_ok=True)
     pathlib.Path(sys.argv[1]).write_text("\n".join(out) + "\n")
 

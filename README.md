@@ -56,7 +56,7 @@ Winning a challenge moves the catch gauge on (PERFECT moves it further); failing
 
 ## Locations
 
-Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 128 unique catches (including aquatic animals, kelp and three litter items). Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. New sprites and scenes are generated automatically at build time. Save v5 preserves the original 64 record slots.
+Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 160 unique catches (156 creatures, kelp and three litter items), with capacity for 256. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. New sprites and scenes are generated automatically at build time. Save v6 preserves the original 128 record slots and reads older saves.
 
 Each location has its own painted scene and its own fish.
 
@@ -66,7 +66,7 @@ In play:
 
 ![Locations in play](docs/locations.png)
 
-## Catch catalogue (128 unique entries)
+## Catch catalogue (160 unique entries)
 
 Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifish, a fin means a shark or an Ocean Sunfish. Rarer fish favour deeper water (cast farther out). **Every fish only bites on certain baits** (last column): with no lure only common fish bite, and the Golden Lure works on everything. Caught fish show their baits in the Fishpedia.
 
@@ -195,6 +195,44 @@ Shared habitats use a single Fishpedia record. Mammals, reptiles and birds are f
 | Manatee | sea, swamp | Legendary | 1900 | biggame |
 | Narwhal | sea | Legendary | 2900 | biggame |
 
+
+### Freshwater and marine expansion (32 new entries)
+
+| Catch | Locations | Rarity | Coins | Bait |
+| --- | --- | --- | ---: | --- |
+| Red Swamp Crawfish | swamp, pond, river | Uncommon | 70 | worm shrimp |
+| Signal Crayfish | river, lake | Uncommon | 75 | worm shrimp |
+| Blue Crayfish | swamp, pond | Rare | 250 | worm shrimp |
+| Fathead Minnow | pond, lake, river | Common | 10 | plain worm |
+| White Cloud Minnow | pond, river | Uncommon | 35 | plain worm |
+| Cherry Barb | pond | Uncommon | 40 | worm |
+| Harlequin Rasbora | pond, swamp | Uncommon | 40 | worm |
+| Japanese Ricefish | pond, swamp | Common | 12 | plain worm |
+| Glass Catfish | pond, river | Rare | 160 | worm shrimp |
+| Hillstream Loach | river | Uncommon | 85 | worm dough |
+| Mud Crab | swamp, sea | Rare | 240 | shrimp jig |
+| Fiddler Crab | swamp, sea | Common | 22 | plain shrimp |
+| Blue Crab | river, swamp, sea | Uncommon | 120 | shrimp jig |
+| Hermit Crab | sea | Common | 30 | plain shrimp |
+| Red King Crab | sea | Legendary | 1800 | jig biggame |
+| Spiny Lobster | sea | Rare | 400 | shrimp jig |
+| Horseshoe Crab | sea | Rare | 320 | shrimp jig |
+| Krill | sea | Common | 9 | plain shrimp |
+| Cherry Shrimp | pond | Uncommon | 35 | plain worm |
+| Bamboo Shrimp | river, pond | Uncommon | 65 | worm shrimp |
+| Sea Cucumber | sea | Common | 32 | plain shrimp |
+| Sea Urchin | sea | Uncommon | 95 | shrimp jig |
+| Sand Dollar | sea | Common | 15 | plain shrimp |
+| Sea Slug | sea | Rare | 180 | shrimp |
+| Abalone | sea | Rare | 230 | shrimp jig |
+| Queen Conch | sea | Uncommon | 110 | shrimp |
+| Cuttlefish | sea | Rare | 300 | jig shrimp |
+| Chambered Nautilus | sea | Legendary | 850 | jig shrimp |
+| Stingray | sea, river | Rare | 540 | shrimp jig |
+| Manta Ray | sea | Legendary | 2300 | biggame |
+| Giant Salamander | river | Legendary | 1200 | worm biggame |
+| Greater Siren | swamp, pond | Rare | 310 | worm shrimp |
+
 ### Mythic fish
 
 Once in a while a mythic fish shows up: a glinting shadow (Moby Dick even spouts). They're the hardest fights in the game. A Golden Lure and a Golden Ball each make them about three times more likely.
@@ -266,7 +304,7 @@ A catch pays its fish's value, 0.6× for a small one up to 1.5× for a trophy. P
 
 - [x] Core fishing: shadows, nibbles, strike, wheel-reel catch meter, pull-up reveal
 - [x] Gear progression: fish values, tackle shop
-- [x] Catalogue: 128 catches, five locations with unlocks, Fishpedia
+- [x] Catalogue: 160 catches, five locations with unlocks, Fishpedia
 - [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick)
 - [ ] Sound effects. Plan: switch `q2app` to `audio=2` with an in-game **Sound** option. With it off, the game leaves the sound and the music keys to the player (as now); with it on, the game asks for the sound via `/tmp/q2-fish.audio`, the same way q2-arcade's Music in Games works.
 - [ ] Time of day and seasons (fish that only appear at night), Fishpedia completion rewards
@@ -289,7 +327,7 @@ make check && make   # regenerate C assets, test and build
 3. Extract `q2-fish.zip` to the root of the microSD card. This creates the hidden `.fish/` folder.
 4. Open **Library → Games → Fishing**.
 
-Progress (coins, gear, rod wear, lures and bait balls, catches, last location) is saved to `.fish/state` (version 5, checksummed, written via temp file + rename). Older saves carry over.
+Progress (coins, gear, rod wear, lures and bait balls, catches, last location) is saved to `.fish/state` (version 6, checksummed, written via temp file + rename). Older saves carry over.
 
 ## Build from source
 
