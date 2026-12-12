@@ -17,9 +17,15 @@ Written in native C for the Q2, with no emulator, internet connection or additio
 - Pause menu with Resume, New Cast and Exit.
 - Touchscreen controls and Q2 Pod application artwork.
 
+## Title screen
+
+Fishing starts at a dedicated title screen. Press Centre to start, or turn the wheel down to Options and press Centre to view the controls, weight record, Back and Exit. Touch the corresponding on-screen button to select it. Return on the title screen exits the application.
+
+The supplied artwork is loaded from `.fish/title.rgb565` when present. The build automatically converts `assets/title.jpg` to the device-native asset (375 × 320, little-endian RGB565, 240,000 bytes) and packages it. The conversion preserves the original 4:3 aspect ratio with narrow horizontal bars. If the asset is missing or invalid, the game uses its built-in title screen. **The original JPEG must be added to `assets/title.jpg` before the custom artwork is included in automated builds.**
+
 ## How to play
 
-1. Turn the wheel to choose a casting position, then press Centre to cast.
+1. Press Centre on the title screen, then turn the wheel to choose a casting position, then press Centre to cast.
 2. Wait for **BITE!** and press Centre before the fish escapes.
 3. Turn clockwise to reel in. Turn counterclockwise to reduce tension.
 4. Keep the line from reaching maximum tension and complete the reeling meter before the fight timer expires.
@@ -74,7 +80,7 @@ On Ubuntu or WSL:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y git clang lld gcc make python3 zip unzip file
+sudo apt-get install -y git clang lld gcc make python3 python3-pil zip unzip file
 git clone https://github.com/lampsonlnguyen/q2-fish.git
 cd q2-fish
 make check
@@ -112,6 +118,8 @@ tools/icons.py   Application icon generator
 - [x] Basic animated lakeside scene
 - [x] Fish species, rewards and persistent progress
 - [x] Application packaging and automated build
+- [x] Title-screen navigation and custom artwork loader
+- [ ] Commit the supplied title artwork to `assets/title.jpg`
 - [ ] Refined layered pixel artwork, character sprites and animations
 - [ ] Fish collection and personal records screen
 - [ ] Rod, line and bait upgrades with a tackle shop

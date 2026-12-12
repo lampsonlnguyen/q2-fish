@@ -6,6 +6,7 @@ Q2_FLAGS = --target=mipsel-linux-gnu -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 
 SOURCES = src/fish.c src/render.c
 OBJECTS = build/fish.o build/render.o build/platform_q2.o
 CARD = dist/.fish
+TITLE = $(if $(wildcard assets/title.jpg),$(CARD)/title.rgb565)
 all: dist/q2-fish.zip
 build/%.o: src/%.c src/fish.h
 	mkdir -p $(@D)
@@ -21,7 +22,10 @@ $(CARD)/LICENSE.txt: LICENSE.txt
 	cp $< $@
 $(CARD)/icon.png $(CARD)/icon-40.png $(CARD)/pane.png &: tools/icons.py
 	python3 $< $(CARD)
-dist/q2-fish.zip: $(CARD)/q2-fish $(CARD)/q2app $(CARD)/LICENSE.txt $(CARD)/icon.png $(CARD)/icon-40.png $(CARD)/pane.png
+$(CARD)/title.rgb565: assets/title.jpg tools/title.py
+	mkdir -p $(@D)
+	python3 tools/title.py $< $@
+dist/q2-fish.zip: $(TITLE) $(CARD)/q2-fish $(CARD)/q2app $(CARD)/LICENSE.txt $(CARD)/icon.png $(CARD)/icon-40.png $(CARD)/pane.png
 	cd dist && rm -f q2-fish.zip && zip -q q2-fish.zip $(patsubst dist/%,%,$^)
 build/check: tests/check.c $(SOURCES) src/fish.h
 	mkdir -p $(@D)

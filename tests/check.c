@@ -3,7 +3,16 @@
 #include <stdio.h>
 static u32 frame[WIDTH*HEIGHT];
 int main(void) {
-    struct fish g;fish_init(&g,123);assert(g.phase==AIM);
+    struct fish g;fish_init(&g,123);assert(g.phase==TITLE);
+    fish_render(&g,frame,HEIGHT);assert(frame[0]!=0);
+    static unsigned short art[WIDTH*HEIGHT];art[0]=0xf800;
+    fish_set_title(art);fish_render(&g,frame,HEIGHT);assert(frame[HEIGHT-1]==0xff0000);
+    fish_set_title(0);
+    fish_input(&g,"w -13");assert(g.choice==1);fish_center(&g);assert(g.phase==TITLE_OPTIONS);
+    fish_back(&g);assert(g.phase==TITLE&&g.choice==0);
+    fish_input(&g,"t u 187 290");assert(g.phase==TITLE_OPTIONS);
+    fish_input(&g,"t u 80 260");assert(g.phase==TITLE);
+    fish_center(&g);assert(g.phase==AIM);
     fish_input(&g,"w -26");assert(g.target==241);
     fish_input(&g,"k u 218");assert(g.phase==WAIT);
     fish_back(&g);int t=g.timer;fish_tick(&g);assert(g.timer==t);fish_back(&g);

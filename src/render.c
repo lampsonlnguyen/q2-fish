@@ -36,8 +36,46 @@ static void fish_sprite(canvas c,int x,int y,u32 col,int dir) {
 static void bar(canvas c,int x,int y,int val,u32 col) {
     rect(c,x,y,202,12,0xb8d4cf);rect(c,x+1,y+1,200,10,0x183741);rect(c,x+1,y+1,val*2,10,col);
 }
+static const unsigned short *title_pixels;
+void fish_set_title(const unsigned short *p) { title_pixels=p; }
+static void title_screen(canvas c,const struct fish *g) {
+    const u32 white=0xfff2d8, gold=0xffce62;
+    if(g->phase==TITLE_OPTIONS) {
+        rect(c,0,0,WIDTH,HEIGHT,0x143b50);
+        text(c,116,26,"OPTIONS",3,white);
+        text(c,22,78,"CENTRE  CAST OR HOOK",2,white);
+        text(c,22,106,"CLOCKWISE  REEL",2,white);
+        text(c,22,134,"REVERSE  RELEASE",2,white);
+        text(c,22,162,"BACK  PAUSE OR RETURN",2,white);
+        text(c,22,202,"RECORD G",2,gold);number(c,145,202,g->record,2,white);
+        rect(c,g->choice?190:14,240,170,40,0x3d817d);
+        text(c,72,253,"BACK",2,white);text(c,250,253,"EXIT",2,white);
+        return;
+    }
+    if(title_pixels) {
+        for(int x=0;x<WIDTH;x++) for(int y=0;y<HEIGHT;y++) {
+            unsigned v=title_pixels[y*WIDTH+x],r=(v>>11)&31,b=v&31,gg=(v>>5)&63;
+            c.p[x*c.stride+HEIGHT-1-y]=((r<<3|r>>2)<<16)|((gg<<2|gg>>4)<<8)|(b<<3|b>>2);
+        }
+        if(g->choice) {rect(c,145,282,85,2,gold);rect(c,145,301,85,2,gold);}
+        return;
+    }
+    rect(c,0,0,WIDTH,HEIGHT,0x6c92ce);
+    mountain(c,90,62,190,98,0x577b9a);mountain(c,275,54,220,108,0x426a83);
+    rect(c,0,156,WIDTH,164,0x216e91);
+    for(int i=0;i<18;i++)rect(c,(i*47)%WIDTH,162+(i*17)%80,24,2,0x80c6cc);
+    rect(c,0,208,110,12,0xb47b44);rect(c,15,220,8,37,0x845536);
+    fish_sprite(c,254,202,gold,-1);
+    text(c,34,26,"Q2 FISHING",5,0x132f50);
+    text(c,32,24,"Q2 FISHING",5,gold);
+    rect(c,60,251,255,29,g->choice?0x15364c:0x386f81);
+    text(c,79,258,"CENTRE TO START",2,white);
+    rect(c,131,282,113,22,g->choice?0x386f81:0x15364c);
+    text(c,146,286,"OPTIONS",2,white);
+}
 void fish_render(const struct fish *g,u32 *p,unsigned stride) {
     canvas c={p,stride}; const u32 white=0xfff2d8;
+    if(g->phase==TITLE||g->phase==TITLE_OPTIONS) { title_screen(c,g); return; }
     rect(c,0,0,WIDTH,140,0x75b7d8);
     rect(c,282,38,30,30,0xffdc9a);rect(c,44,42,40,8,0xf7e6cf);rect(c,54,36,22,8,0xf7e6cf);
     mountain(c,92,43,210,108,0x7294ae);mountain(c,250,30,240,120,0x557e9c);

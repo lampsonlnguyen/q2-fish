@@ -45,6 +45,21 @@ __asm__(".text\n.set noreorder\n.globl sc\nsc:\n"
 #define SAVE_FILE "/mnt/mmc/.fish/state"
 #define SAVE_TEMP "/mnt/mmc/.fish/state.new"
 static struct fish g;
+static unsigned short title_pixels[WIDTH*HEIGHT];
+static void load_title(void) {
+    int fd=(int)sc(SYS_open,(long)"/mnt/mmc/.fish/title.rgb565",O_CLOEXEC,0,0,0,0);
+    if(fd<0) return;
+    unsigned char *p=(unsigned char *)title_pixels; unsigned done=0;
+    while(done<sizeof title_pixels) {
+        long n=sc(SYS_read,fd,(long)(p+done),sizeof title_pixels-done,0,0,0);
+        if(n==-4) continue;
+        if(n<=0) break;
+        done+=(unsigned)n;
+    }
+    unsigned char extra; long end=sc(SYS_read,fd,(long)&extra,1,0,0,0);
+    sc(SYS_close,fd,0,0,0,0,0);
+    if(done==sizeof title_pixels&&end==0) fish_set_title(title_pixels);
+}
 struct saved { u32 magic, coins, caught, record; };
 void *memset(void *dest, int value, __SIZE_TYPE__ n) { unsigned char *p=dest; while(n--) *p++=(unsigned char)value; return dest; }
 void *memcpy(void *dest, const void *src, __SIZE_TYPE__ n) { unsigned char *p=dest; const unsigned char *s=src; while(n--) *p++=*s++; return dest; }
@@ -94,7 +109,7 @@ int q2_main(void) {
     u32 *memory=(u32 *)mapped;
     int input=bind_input();
     if(input<0) { sc(SYS_munmap,mapped,(long)fix[5],0,0,0,0); goto fail; }
-    fish_init(&g,millis()); load();
+    fish_init(&g,millis()); load(); load_title();
     unsigned visible=front; int pan=rows>=2*WIDTH&&(front==0||front==WIDTH);
     struct { int fd; short events,revents; } p={input,1,0};
     u32 last=millis(); unsigned accum=0;
@@ -112,7 +127,7 @@ int q2_main(void) {
             else pan=0;
         }
         if(!pan) fish_render(&g,memory+visible*stride,stride);
-        long ready=sc(SYS_poll,(long)&p,1,50-(long)accum,0,0,0);
+        long ready=sc(SYS_poll,(long)&p,1,(g.phase==TITLE||g.phase==TITLE_OPTIONS)?-1:50-(long)accum,0,0,0);
         if(ready<0 && ready!=-4) break;
         if(ready>0 && (p.revents&1)) {
             for(int i=0;i<16;i++) {
