@@ -78,6 +78,32 @@ int fish_species_found(const struct fish *g) {
     return n;
 }
 
+int fish_habitat_found(const struct fish *g, int habitat, int *total) {
+    int n = 0, t = 0;
+    for (int i = 0; i < species_count && i < MAX_SPECIES; i++)
+        if (species_table[i].habitat == habitat) { t++; n += g->rec[i].count > 0; }
+    if (total) *total = t;
+    return n;
+}
+
+static const int scene_needs[SCENE_COUNT] = { 0, 6, 15 };
+int fish_scene_needs(int scene) { return scene >= 0 && scene < SCENE_COUNT ? scene_needs[scene] : 999; }
+int fish_scene_unlocked(const struct fish *g, int scene) { return fish_species_found(g) >= fish_scene_needs(scene); }
+
+/* Fishpedia lists fish by location, then in table order. */
+int fish_dex_order(int i) {
+    int k = 0;
+    for (int h = 0; h < HABITAT_COUNT; h++)
+        for (int s = 0; s < species_count && s < MAX_SPECIES; s++)
+            if (species_table[s].habitat == h && k++ == i) return s;
+    return 0;
+}
+
+float fish_shadow_half(int size) {
+    static const float half[9] = { 6, 4, 5.5f, 7.5f, 9.5f, 12, 15, 15, 15 };
+    return half[size >= 0 && size <= 8 ? size : 0];
+}
+
 static void ripple(struct fish *g, float x, float y, int big) {
     int oldest = 0;
     for (int i = 0; i < MAX_RIPPLES; i++) {
@@ -91,7 +117,7 @@ static int pick_species(struct fish *g, float y) {
     int total = 0, w[MAX_SPECIES];
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++) {
         const struct species_info *s = &species_table[i];
-        w[i] = s->habitat == HABITAT_LAKE ? s->weight : 0;
+        w[i] = s->habitat == g->scene ? s->weight : 0;
         if (s->rarity >= 3 && y < 205) w[i] *= 2;          /* rarer fish out deep */
         if (s->rarity >= 2) w[i] += w[i] * gear(g, GEAR_BOBBER)->bonus / 100;
         if (s->rarity == 1 && y > 240) w[i] += w[i] / 2;   /* small fry near shore */
@@ -159,7 +185,6 @@ static void escape(struct fish *g, int why) {
     g->hooked = -1;
     g->escape = why;
     g->dip = 0;
-    g->hold = 0;
     if (g->spawn_t < 40) g->spawn_t = 40;
     set_state(g, ST_ESCAPED);
 }
@@ -168,7 +193,6 @@ static void to_aim(struct fish *g) {
     if (g->hooked >= 0 && g->sh[g->hooked].mode != SH_EMPTY) g->sh[g->hooked].mode = SH_WANDER;
     g->hooked = -1;
     g->dip = 0;
-    g->hold = 0;
     set_state(g, ST_AIM);
 }
 
@@ -193,7 +217,7 @@ static void approach(struct fish *g, int i) {
     g->hooked = i;
     s->mode = SH_APPROACH;
     s->facing = g->bob_x < s->x ? -1 : 1;
-    float half = 5.0f + s->size * 3.0f;     /* mouth meets the bobber */
+    float half = fish_shadow_half(s->size);  /* mouth meets the bobber */
     s->tx = g->bob_x - s->facing * half;
     s->ty = g->bob_y + 2;
     s->speed = 0.35f + sp->rarity * 0.05f;
@@ -239,7 +263,6 @@ static void land_catch(struct fish *g) {
     g->dirty = 1;
     g->sh[g->hooked].mode = SH_EMPTY;
     g->hooked = -1;
-    g->hold = 0;
     if (g->spawn_t < 50) g->spawn_t = 50;
     ripple(g, g->bob_x, g->bob_y, 1);
     g->land_x = g->bob_x; g->land_y = g->bob_y;
@@ -322,7 +345,6 @@ static void update_fight(struct fish *g) {
     /* player: reel clockwise to lift the catch bar, gravity pulls it down */
     float thrust = g->wheel_tick * 0.55f * wheel_pct[g->wheel_speed] / 100.0f;
     thrust = clampf(thrust, -6, 7);
-    if (g->hold) thrust += 3.0f;
     g->bar_vel += thrust - 1.76f;
     g->bar_vel = clampf(g->bar_vel, -34, 34);
     g->bar_pos += g->bar_vel;
@@ -394,15 +416,36 @@ void fish_tick(struct fish *g) {
     default: break;
     }
     if (g->state == ST_SHOP) g->shop_msg_t++;
-    if (g->state == ST_FIGHT || g->hold) g->reel_angle = (g->reel_angle + (g->hold ? 40 : 0)) & 1023;
+    if (g->state == ST_TRAVEL) g->travel_msg_t++;
     g->wheel_tick = 0;
 }
 
 void fish_open_shop(struct fish *g) {
     if (g->state == ST_SHOP) return;
     g->shop_back = g->state == ST_PAUSE ? g->back_state : g->state;
-    g->shop_sel = 0; g->shop_msg = 0; g->shop_msg_t = 0; g->hold = 0;
+    g->shop_sel = 0; g->shop_msg = 0; g->shop_msg_t = 0;
     g->state = ST_SHOP; g->menu_acc = 0;
+}
+
+static void open_travel(struct fish *g, int back) {
+    g->travel_back = back;
+    g->travel_sel = g->scene;
+    g->travel_msg_t = 99;
+    g->state = ST_TRAVEL; g->menu_acc = 0;
+}
+
+static void travel_to(struct fish *g, int scene) {
+    if (!fish_scene_unlocked(g, scene)) { g->travel_msg_t = 0; return; }
+    if (scene != g->scene) { g->scene = scene; g->dirty = 1; }
+    g->hooked = -1;
+    for (int i = 0; i < MAX_RIPPLES; i++) g->rip[i].age = 0;
+    spawn_all(g);
+    to_aim(g);
+}
+
+static void open_dex(struct fish *g, int back) {
+    g->dex_back = back;
+    g->state = ST_DEX; g->menu_acc = 0;
 }
 
 static void options_activate(struct fish *g) {
@@ -413,7 +456,7 @@ static void options_activate(struct fish *g) {
         if (!g->reset_armed) { g->reset_armed = 1; break; }
         for (int i = 0; i < MAX_SPECIES; i++) g->rec[i] = (struct record){0, 0};
         for (int i = 0; i < GEAR_LINES; i++) g->gear[i] = 0;
-        g->coins = 0; g->total = 0; g->reset_armed = 0; g->dirty = 1;
+        g->coins = 0; g->total = 0; g->scene = 0; g->reset_armed = 0; g->dirty = 1;
         break;
     default: set_state(g, g->opt_back); break;
     }
@@ -422,7 +465,7 @@ static void options_activate(struct fish *g) {
 void fish_press(struct fish *g) {
     switch (g->state) {
     case ST_TITLE:
-        if (g->title_sel == 0) to_aim(g);
+        if (g->title_sel == 0) open_travel(g, ST_TITLE);
         else { g->opt_back = ST_TITLE; g->opt_sel = 0; g->reset_armed = 0; set_state(g, ST_OPTIONS); }
         break;
     case ST_OPTIONS: options_activate(g); break;
@@ -447,12 +490,17 @@ void fish_press(struct fish *g) {
         g->shop_msg_t = 0;
         break;
     case ST_PAUSE:
-        if (g->pause_sel == 0) g->state = g->back_state;
-        else if (g->pause_sel == 1) fish_open_shop(g);
-        else if (g->pause_sel == 2) { g->opt_back = ST_PAUSE; g->opt_sel = 0; g->reset_armed = 0; set_state(g, ST_OPTIONS); }
-        else if (g->pause_sel == 3) { g->hooked = -1; spawn_all(g); g->title_sel = 0; set_state(g, ST_TITLE); }
-        else g->state = ST_EXIT;
+        switch (g->pause_sel) {
+        case PAUSE_RESUME: g->state = g->back_state; break;
+        case PAUSE_DEX: open_dex(g, ST_PAUSE); break;
+        case PAUSE_SHOP: fish_open_shop(g); break;
+        case PAUSE_TRAVEL: open_travel(g, ST_PAUSE); break;
+        case PAUSE_OPTIONS: g->opt_back = ST_PAUSE; g->opt_sel = 0; g->reset_armed = 0; set_state(g, ST_OPTIONS); break;
+        default: g->hooked = -1; spawn_all(g); g->title_sel = 0; set_state(g, ST_TITLE); break;
+        }
         break;
+    case ST_TRAVEL: travel_to(g, g->travel_sel); break;
+    case ST_DEX: g->state = g->dex_back; g->menu_acc = 0; break;
     default: break;
     }
 }
@@ -463,11 +511,12 @@ void fish_back(struct fish *g) {
     case ST_OPTIONS: set_state(g, g->opt_back); break;
     case ST_PAUSE: g->state = g->back_state; break;
     case ST_SHOP: g->state = g->shop_back; g->menu_acc = 0; break;
+    case ST_TRAVEL: if (g->travel_back == ST_TITLE) set_state(g, ST_TITLE); else { g->state = ST_PAUSE; g->menu_acc = 0; } break;
+    case ST_DEX: g->state = g->dex_back; g->menu_acc = 0; break;
     case ST_EXIT: break;
     default:
         g->back_state = g->state;
         g->pause_sel = 0;
-        g->hold = 0;
         g->state = ST_PAUSE;
         g->menu_acc = 0;
         break;
@@ -492,8 +541,18 @@ void fish_wheel(struct fish *g, int cw) {
         if ((steps = menu_step(g, cw))) { g->opt_sel = clampi(g->opt_sel + steps, 0, 3); g->reset_armed = 0; }
         break;
     case ST_PAUSE:
-        if ((steps = menu_step(g, cw))) g->pause_sel = clampi(g->pause_sel + steps, 0, 4);
+        if ((steps = menu_step(g, cw))) g->pause_sel = clampi(g->pause_sel + steps, 0, PAUSE_ITEMS - 1);
         break;
+    case ST_TRAVEL:
+        if ((steps = menu_step(g, cw))) { g->travel_sel = clampi(g->travel_sel + steps, 0, SCENE_COUNT - 1); g->travel_msg_t = 99; }
+        break;
+    case ST_DEX: {
+        int n = species_count < MAX_SPECIES ? species_count : MAX_SPECIES;
+        g->menu_acc += cw;
+        while (g->menu_acc >= 20) { g->menu_acc -= 20; if (g->dex_sel < n - 1) g->dex_sel++; }
+        while (g->menu_acc <= -20) { g->menu_acc += 20; if (g->dex_sel > 0) g->dex_sel--; }
+        break;
+    }
     case ST_SHOP:
         if ((steps = menu_step(g, cw))) { g->shop_sel = clampi(g->shop_sel + steps, 0, GEAR_LINES); g->shop_msg = 0; }
         break;
@@ -506,54 +565,6 @@ void fish_wheel(struct fish *g, int cw) {
         break;
     default:
         if (g->state >= ST_CAST && g->state <= ST_ESCAPED) g->reel_angle = (g->reel_angle + cw * 4) & 1023;
-        break;
-    }
-}
-
-static int in_box(int x, int y, int x0, int y0, int x1, int y1) { return x >= x0 && x < x1 && y >= y0 && y < y1; }
-
-/* Shared by renderer and touch: menu row rectangles. */
-static int row_hit(int y, int top, int h, int n) { return y < top ? -1 : (y - top) / h < n ? (y - top) / h : -1; }
-
-void fish_touch(struct fish *g, int kind, int x, int y) {
-    int playing = g->state >= ST_AIM && g->state <= ST_ESCAPED;
-    if (kind == 'u' && playing && in_box(x, y, 336, 0, WIDTH, 26)) { fish_back(g); return; }
-    if (kind == 'u' && playing && g->state != ST_FIGHT && g->state != ST_BITE && in_box(x, y, 300, 0, 336, 26)) { fish_open_shop(g); return; }
-    switch (g->state) {
-    case ST_TITLE:
-        if (kind != 'u') break;
-        if (in_box(x, y, 55, 264, 320, 300)) { g->title_sel = 0; fish_press(g); }
-        else if (in_box(x, y, 130, 300, 245, HEIGHT)) { g->title_sel = 1; fish_press(g); }
-        break;
-    case ST_OPTIONS: {
-        int r = row_hit(y, 92, 44, 4);
-        if (kind == 'u' && r >= 0 && in_box(x, y, 40, 0, 335, HEIGHT)) { if (r != g->opt_sel) g->reset_armed = 0; g->opt_sel = r; fish_press(g); }
-        break;
-    }
-    case ST_PAUSE: {
-        int r = row_hit(y, 96, 38, 5);
-        if (kind == 'u' && r >= 0 && in_box(x, y, 80, 0, 295, HEIGHT)) { g->pause_sel = r; fish_press(g); }
-        break;
-    }
-    case ST_SHOP: {
-        int r = row_hit(y, SHOP_TOP, SHOP_ROW, GEAR_LINES + 1);
-        if (kind == 'u' && r >= 0 && in_box(x, y, 20, 0, 355, HEIGHT)) { if (r != g->shop_sel) g->shop_msg = 0; g->shop_sel = r; fish_press(g); }
-        break;
-    }
-    case ST_AIM:
-        if (in_box(x, y, WATER_X0 - 20, WATER_Y0 - 20, WATER_X1 + 20, WATER_Y1 + 10)) {
-            g->aim = clampi((x - 150) * 1000 / 150, 0, 1000);
-            if (kind == 'u') cast(g);
-        }
-        break;
-    case ST_FIGHT:
-        g->hold = kind != 'u';
-        break;
-    case ST_WAIT: case ST_BITE:
-        if (kind == 'd') fish_press(g);
-        break;
-    default:
-        if (kind == 'u') fish_press(g);
         break;
     }
 }
@@ -573,24 +584,19 @@ static int parse_int(const char **s, int *out) {
 void fish_input(struct fish *g, const char *s) {
     if (!s[0] || s[1] != ' ') return;
     const char *p = s + 2;
-    int a, b;
+    int a;
     if (s[0] == 'w') {
         if (parse_int(&p, &a) && a >= -4000 && a <= 4000) fish_wheel(g, -a); /* + is anticlockwise */
         return;
     }
+    /* Only the clickwheel, Centre and Return drive the game. Touch is ignored, and
+     * Play/Pause and the side buttons never reach us: without audio= in q2app the
+     * firmware keeps them for the music player. */
+    if (s[0] != 'k') return;
     char kind = s[2];
-    if ((kind != 'd' && kind != 'u' && kind != 'm') || s[3] != ' ') return;
+    if ((kind != 'd' && kind != 'u') || s[3] != ' ') return;
     p = s + 4;
     if (!parse_int(&p, &a)) return;
-    if (s[0] == 'k') {
-        if (a == KEY_CENTRE) {
-            if (kind == 'd') {
-                if (g->state == ST_FIGHT) g->hold = 1;
-                else fish_press(g);
-            } else if (kind == 'u') g->hold = 0;
-        } else if (a == KEY_RETURN && kind == 'u') fish_back(g);
-    } else if (s[0] == 't') {
-        if (!parse_int(&p, &b) || a < 0 || a >= WIDTH || b < 0 || b >= HEIGHT) return;
-        fish_touch(g, kind, a, b);
-    }
+    if (a == KEY_CENTRE && kind == 'd') fish_press(g);
+    else if (a == KEY_RETURN && kind == 'u') fish_back(g);
 }

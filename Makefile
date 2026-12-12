@@ -47,6 +47,7 @@ build/shots: tests/shots.c $(SOURCES) $(HEADERS)
 	mkdir -p $(@D)
 	$(CC) $(CFLAGS) -std=c11 -Isrc -o $@ tests/shots.c $(SOURCES)
 screenshots: build/shots
+	rm -rf build/ppm docs/screenshots/*.png
 	mkdir -p build/ppm docs/screenshots
 	./build/shots build/ppm
 	$(PYTHON) tools/ppm2png.py build/ppm docs/screenshots

@@ -17,9 +17,12 @@ enum { LAND_X = 188, LAND_Y = 112, LAND_FLY = 20, LAND_TICKS = 40 };
 
 enum state {
     ST_TITLE, ST_OPTIONS, ST_AIM, ST_CAST, ST_WAIT, ST_BITE, ST_FIGHT,
-    ST_LANDING, ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_SHOP, ST_EXIT
+    ST_LANDING, ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_SHOP, ST_TRAVEL, ST_DEX, ST_EXIT
 };
 enum escape_reason { ESC_NONE, ESC_EARLY, ESC_SLOW, ESC_LOST, ESC_RECALL };
+/* Shadow classes, as in Animal Crossing. */
+enum { SHADOW_TINY = 1, SHADOW_SMALL, SHADOW_MEDIUM, SHADOW_LARGE, SHADOW_XLARGE, SHADOW_HUGE, SHADOW_NARROW, SHADOW_FIN };
+enum { PAUSE_RESUME, PAUSE_DEX, PAUSE_SHOP, PAUSE_TRAVEL, PAUSE_OPTIONS, PAUSE_TITLE, PAUSE_ITEMS };
 enum shadow_mode { SH_EMPTY, SH_WANDER, SH_APPROACH, SH_NIBBLE, SH_HOOKED, SH_FLEE };
 
 struct shadow {
@@ -51,6 +54,9 @@ struct fish {
     /* menus */
     int title_sel, opt_sel, pause_sel, reset_armed, menu_acc;
     int shop_sel, shop_back, shop_msg, shop_msg_t; /* msg: 1 bought, 2 too poor, 3 maxed */
+    int scene;             /* current location = habitat */
+    int travel_sel, travel_back, travel_msg_t;
+    int dex_sel, dex_back;
     /* settings */
     int wheel_speed; /* 0 slow, 1 normal, 2 fast */
     int hints;
@@ -71,7 +77,6 @@ struct fish {
     int progress;          /* 0..1000 */
     int in_bar, grace;
     int wheel_tick;        /* clockwise wheel units received this tick */
-    int hold;              /* centre or touch held */
     int reel_angle;        /* 0..1023, spins with the wheel */
     float hook_x, hook_y;  /* where the fish was hooked */
     float land_x, land_y;  /* where it left the water */
@@ -90,10 +95,14 @@ void fish_input(struct fish *, const char *msg);
 void fish_press(struct fish *);
 void fish_back(struct fish *);
 void fish_wheel(struct fish *, int clockwise_units);
-void fish_touch(struct fish *, int kind, int x, int y);
 int fish_species_found(const struct fish *);
 int fish_buy(struct fish *, int line);   /* 1 bought, 2 too poor, 3 maxed */
 void fish_open_shop(struct fish *);
+int fish_scene_needs(int scene);              /* species needed to unlock */
+int fish_scene_unlocked(const struct fish *, int scene);
+int fish_habitat_found(const struct fish *, int habitat, int *total);
+int fish_dex_order(int i);                    /* Fishpedia position -> species */
+float fish_shadow_half(int size);             /* shadow half-length in px */
 void fish_aim_point(int aim, float *x, float *y);
 int fish_meter_y(int units);
 

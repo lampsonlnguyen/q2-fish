@@ -16,8 +16,9 @@ struct sprite_asset {
     const unsigned char *px;
 };
 
-enum habitat { HABITAT_LAKE };
-enum scene { SCENE_LAKE, SCENE_COUNT };
+/* One scene per habitat, same order. */
+enum habitat { HABITAT_LAKE, HABITAT_RIVER, HABITAT_SEA, HABITAT_COUNT };
+enum scene { SCENE_LAKE, SCENE_RIVER, SCENE_SEA, SCENE_COUNT };
 enum behavior { BEHAVE_SMOOTH, BEHAVE_MIXED, BEHAVE_DART, BEHAVE_SINKER, BEHAVE_FLOATER };
 
 struct species_info {

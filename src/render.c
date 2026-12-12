@@ -6,6 +6,9 @@
 
 static u32 title_fb[WIDTH * HEIGHT];
 static u32 scene_fb[SCENE_COUNT][WIDTH * HEIGHT];
+enum { THUMB_W = 108, THUMB_H = 92 };
+static u32 thumbs[SCENE_COUNT][THUMB_W * THUMB_H];   /* row-major */
+static const char *const scene_names[SCENE_COUNT] = { "SUNSET LAKE", "PINE RIVER", "CORAL BAY" };
 
 typedef struct { u32 *p; unsigned stride; } canvas;
 
@@ -35,7 +38,13 @@ static void decode(const struct image_asset *a, u32 *out) {
 
 void render_init(void) {
     decode(&title_image, title_fb);
-    for (int i = 0; i < SCENE_COUNT; i++) decode(scene_images[i], scene_fb[i]);
+    for (int i = 0; i < SCENE_COUNT; i++) {
+        decode(scene_images[i], scene_fb[i]);
+        for (int y = 0; y < THUMB_H; y++) for (int x = 0; x < THUMB_W; x++) {
+            int sx = x * WIDTH / THUMB_W, sy = y * HEIGHT / THUMB_H;
+            thumbs[i][y * THUMB_W + x] = scene_fb[i][sx * HEIGHT + (HEIGHT - 1 - sy)];
+        }
+    }
 }
 
 static void blit(canvas c, const u32 *src) {
@@ -170,13 +179,37 @@ static int fmt_u(char *out, unsigned n) {
 static void cat(char *dst, const char *src) { while (*dst) dst++; while ((*dst++ = *src++)) ; }
 
 /* ---- sprites ---- */
-static void sprite(canvas c, const struct sprite_asset *s, int x, int y, int scale, int flip) {
-    for (int j = 0; j < s->h; j++) for (int i = 0; i < s->w; i++) {
-        unsigned char k = s->px[j * s->w + i];
-        if (!k) continue;
-        int xi = flip ? s->w - 1 - i : i;
-        rect(c, x + xi * scale, y + j * scale, scale, scale, s->pal[k] & 0xffffff);
+/* Draw a sprite centred on (cx,cy), as large as fits in maxw x maxh: integer
+ * upscale when it fits, nearest-neighbour downscale when it is too big.
+ * A non-zero `solid` draws a silhouette in that colour. */
+static void sprite_fit(canvas c, const struct sprite_asset *s, int cx, int cy, int maxw, int maxh, int maxscale, int flip, u32 solid) {
+    int sc = maxscale;
+    while (sc > 1 && (s->w * sc > maxw || s->h * sc > maxh)) sc--;
+    if (s->w * sc <= maxw && s->h * sc <= maxh) {
+        int x0 = cx - s->w * sc / 2, y0 = cy - s->h * sc / 2;
+        for (int j = 0; j < s->h; j++) for (int i = 0; i < s->w; i++) {
+            unsigned char k = s->px[j * s->w + i];
+            if (!k) continue;
+            int xi = flip ? s->w - 1 - i : i;
+            rect(c, x0 + xi * sc, y0 + j * sc, sc, sc, solid ? solid : s->pal[k] & 0xffffff);
+        }
+        return;
     }
+    int num = maxw * 256 / s->w, n2 = maxh * 256 / s->h;   /* 8.8 scale < 1 */
+    if (n2 < num) num = n2;
+    int w = s->w * num / 256, h = s->h * num / 256;
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+        int si = x * 256 / num, sj = y * 256 / num;
+        unsigned char k = s->px[sj * s->w + (flip ? s->w - 1 - si : si)];
+        if (k) put(c, cx - w / 2 + x, cy - h / 2 + y, solid ? solid : s->pal[k] & 0xffffff);
+    }
+}
+static int sprite_fit_w(const struct sprite_asset *s, int maxw, int maxh, int maxscale) {
+    int sc = maxscale;
+    while (sc > 1 && (s->w * sc > maxw || s->h * sc > maxh)) sc--;
+    if (s->w * sc <= maxw && s->h * sc <= maxh) return s->w * sc;
+    int num = maxw * 256 / s->w, n2 = maxh * 256 / s->h;
+    return s->w * (n2 < num ? n2 : num) / 256;
 }
 
 static void coin(canvas c, int x, int y) {
@@ -200,15 +233,31 @@ static void icon_fish(canvas c, int x, int y, u32 body, u32 edge) {
 static void draw_shadow(canvas c, const struct shadow *s, int frame) {
     if (s->mode == SH_EMPTY || s->alpha <= 0) return;
     int a = s->alpha * 150 / 256;
-    float rx = 4.5f + s->size * 3.2f, ry = 1.6f + s->size * 0.9f;
+    float half = fish_shadow_half(s->size);
+    float rx = half, ry = s->size == SHADOW_NARROW ? 1.6f : 1.2f + half * 0.32f;
     float wob = fsin(frame * 0.35f + s->x * 0.1f) * 1.2f;
     u32 col = 0x0b2f4d;
+    if (s->size == SHADOW_NARROW) {      /* eel: a long wavy line */
+        for (int i = -(int)rx; i <= (int)rx; i++) {
+            float y = s->y + fsin(frame * 0.3f + i * 0.35f) * 1.5f;
+            ellipse(c, s->x + i, y, 1.4f, 1.6f, col, a);
+        }
+        return;
+    }
     ellipse(c, s->x, s->y, rx, ry, col, a);
-    /* tail */
     float tx = s->x - s->facing * (rx + 1);
-    for (int i = 0; i < 2 + s->size * 2; i++) {
-        float h = 0.6f + i * 0.55f;
+    int tail = 2 + (int)(half * 0.5f);
+    for (int i = 0; i < tail; i++) {
+        float h = 0.6f + i * (ry / tail) * 1.1f;
         line(c, iround(tx - s->facing * i), iround(s->y - h + wob * i * 0.2f), iround(tx - s->facing * i), iround(s->y + h + wob * i * 0.2f), col, a);
+    }
+    if (s->size == SHADOW_FIN && s->mode != SH_FLEE) {   /* the fin cuts the surface */
+        int fx = iround(s->x + s->facing * 2), fy = iround(s->y - 2);
+        int fa = s->alpha * 230 / 256;
+        for (int j = 0; j < 14; j++)
+            for (int i = 0; i <= (14 - j) * 3 / 4; i++)
+                blend(c, fx - s->facing * (i + j / 3), fy - j, i == 0 ? 0x8a9aa8 : 0x4a5a68, fa);
+        for (int k = 0; k < 14; k++) blend(c, fx + s->facing * (k - 4), fy + 1 + (k > 9), 0xffffff, fa * 2 / 3);
     }
 }
 
@@ -312,13 +361,15 @@ static void draw_line(canvas c, float tx, float ty, float x, float y, int taut) 
     }
 }
 
-static void sparkles(canvas c, int frame) {
+static void sparkles(canvas c, int frame, int scene) {
+    static const int sun_x[SCENE_COUNT] = { 205, 196, 300 };
+    int cx = sun_x[scene];
     unsigned s = 0x9e3779b9u;
     for (int i = 0; i < 26; i++) {
         s ^= s << 13; s ^= s >> 17; s ^= s << 5;
         int y = 160 + (int)(s % 90);
         int half = 10 + (y - 160) * 26 / 90;
-        int x = 205 - half + (int)((s >> 8) % (unsigned)(2 * half));
+        int x = cx - half + (int)((s >> 8) % (unsigned)(2 * half));
         int ph = (frame + (int)(s >> 20)) % 40;
         if (ph < 6) rect(c, x, y, 3 + ph % 3, 1, 0xfffbe0);
     }
@@ -367,12 +418,8 @@ static void hud(canvas c, const struct fish *g) {
     char sp[24] = "SPECIES ";
     fmt_u(buf, (unsigned)fish_species_found(g)); cat(sp, buf); cat(sp, "/");
     fmt_u(buf, (unsigned)species_count); cat(sp, buf);
-    text(c, 178, 7, sp, 1, 0xd8f0ff);
-    /* shop button: a little tackle box */
-    rect(c, 311, 8, 18, 10, 0x0a1424); rect(c, 312, 9, 16, 8, 0xd8403a); rect(c, 312, 12, 16, 1, 0x7a1e1e);
-    rect(c, 317, 5, 6, 3, 0x0a1424); rect(c, 318, 6, 4, 2, 0xd8403a);
-    /* pause button */
-    rect(c, 349, 5, 3, 12, 0xffffff); rect(c, 355, 5, 3, 12, 0xffffff);
+    text(c, 150, 7, sp, 1, 0xd8f0ff);
+    text(c, WIDTH - 10 - text_w(scene_names[g->scene], 1), 7, scene_names[g->scene], 1, 0xffe9a8);
     if (g->save_failed) text(c, 8, 28, "SAVE ERROR", 1, 0xffa080);
 }
 
@@ -430,9 +477,8 @@ static void catch_card(canvas c, const struct fish *g) {
     int cy = y + 86;
     sunburst(c, WIDTH / 2, cy, 54, g->frame, 0xffd77a, 120);
     ellipse(c, WIDTH / 2, cy, 42, 42, 0xffe6a8, 110);
-    int scale = s->w * 3 > 140 ? 2 : 3;
     int bob = iround(fsin(g->frame * 0.15f) * 2);
-    sprite(c, s, WIDTH / 2 - s->w * scale / 2, cy - s->h * scale / 2 + bob, scale, 0);
+    sprite_fit(c, s, WIDTH / 2, cy + bob, 170, 76, 4, 0, 0);
     text_c(c, WIDTH / 2, y + 144, sp->name, 2, 0xffe070);
     char buf[24];
     fmt_size(buf, g->catch_mm);
@@ -510,7 +556,7 @@ static void pips(canvas c, int x, int y, int level) {
 
 static void shop_screen(canvas c, const struct fish *g) {
     char buf[24];
-    blit(c, scene_fb[SCENE_LAKE]);
+    blit(c, scene_fb[g->scene]);
     dim(c, 150);
     panel(c, 14, 8, 347, 304, 0x183a5a, 0x0a1424);
     rect(c, 18, 12, 339, 38, 0x8a5a2e);
@@ -579,13 +625,13 @@ static void shop_screen(canvas c, const struct fish *g) {
  * then hangs on the line with a glow until the catch card takes over. */
 static void landing(canvas c, const struct fish *g, float tx, float ty) {
     const struct sprite_asset *s = species_table[g->catch_species].sprite;
-    int t = g->state_t, scale = s->w > 34 ? 2 : 3;
+    int t = g->state_t;
     float k = t < LAND_FLY ? (float)t / LAND_FLY : 1;
     float e = 1 - (1 - k) * (1 - k);                 /* ease out */
     float x = g->land_x + (LAND_X - g->land_x) * e;
     float y = g->land_y + (LAND_Y - g->land_y) * e - sin_0pi(PI * k) * 34;
     if (t >= LAND_FLY) y += fsin((t - LAND_FLY) * 0.35f) * 2;
-    int w = s->w * scale, h = s->h * scale;
+    int w = sprite_fit_w(s, 150, 80, 3), h = s->h * w / s->w;
     int flip = t < LAND_FLY ? (t / 3) % 2 : 0;      /* thrashing on the way up */
     if (t >= LAND_FLY) {
         int glow = (t - LAND_FLY) * 14; if (glow > 160) glow = 160;
@@ -595,7 +641,7 @@ static void landing(canvas c, const struct fish *g, float tx, float ty) {
     /* line to the mouth (sprites face left; flipped, the mouth is on the right) */
     float mx = flip ? x + w / 2.0f - 2 : x - w / 2.0f + 2;
     draw_line(c, tx, ty, mx, y, 1);
-    sprite(c, s, iround(x - w / 2.0f), iround(y - h / 2.0f), scale, flip);
+    sprite_fit(c, s, iround(x), iround(y), 150, 80, 3, flip, 0);
     /* drips and spray */
     for (int i = 0; i < 6; i++) {
         float age = (float)((t + i * 5) % 18);
@@ -625,7 +671,7 @@ static void title_screen(canvas c, const struct fish *g) {
 }
 
 static void options_screen(canvas c, const struct fish *g) {
-    if (g->opt_back == ST_TITLE) blit(c, title_fb); else blit(c, scene_fb[SCENE_LAKE]);
+    if (g->opt_back == ST_TITLE) blit(c, title_fb); else blit(c, scene_fb[g->scene]);
     dim(c, 150);
     panel(c, 34, 42, 307, 262, 0x183a5a, 0x0a1424);
     text_c(c, WIDTH / 2, 56, "OPTIONS", 2, 0xffe070);
@@ -645,13 +691,108 @@ static void options_screen(canvas c, const struct fish *g) {
 
 static void pause_menu(canvas c, const struct fish *g) {
     dim(c, 130);
-    panel(c, 72, 50, 231, 248, 0x183a5a, 0x0a1424);
-    text_c(c, WIDTH / 2, 64, "PAUSED", 2, 0xffe070);
-    static const char *items[5] = { "RESUME", "TACKLE SHOP", "OPTIONS", "TITLE SCREEN", "QUIT GAME" };
-    for (int i = 0; i < 5; i++) {
-        int ry = 96 + i * 38;
-        if (i == g->pause_sel) panel(c, 84, ry, 207, 32, 0x3a8ab8, 0xe8f4ff);
+    panel(c, 72, 44, 231, 262, 0x183a5a, 0x0a1424);
+    text_c(c, WIDTH / 2, 56, "PAUSED", 2, 0xffe070);
+    static const char *items[PAUSE_ITEMS] = { "RESUME", "FISHPEDIA", "TACKLE SHOP", "TRAVEL", "OPTIONS", "TITLE SCREEN" };
+    for (int i = 0; i < PAUSE_ITEMS; i++) {
+        int ry = 82 + i * 36;
+        if (i == g->pause_sel) panel(c, 84, ry, 207, 31, 0x3a8ab8, 0xe8f4ff);
         text_c(c, WIDTH / 2, ry + 9, items[i], 2, 0xffffff);
+    }
+}
+
+static void lock_icon(canvas c, int x, int y) {
+    ring(c, x + 7, y + 5, 5, 6, 0xe8f0f8, 256);
+    rect(c, x, y + 6, 15, 12, 0x0a1424); rect(c, x + 1, y + 7, 13, 10, 0xf0c840);
+    rect(c, x + 6, y + 10, 3, 4, 0x5a3a10);
+}
+
+static void travel_screen(canvas c, const struct fish *g) {
+    char buf[40], n[12];
+    blit(c, scene_fb[g->travel_sel]);
+    dim(c, 120);
+    text_c(c, WIDTH / 2, 18, "WHERE TO FISH?", 2, 0xffe070);
+    for (int i = 0; i < SCENE_COUNT; i++) {
+        int x = 10 + i * 120, y = 56, sel = i == g->travel_sel, open = fish_scene_unlocked(g, i);
+        int lift = sel ? 8 : 0;
+        panel(c, x, y - lift, 116, 158, sel ? 0xe8f4ff : 0x0a1424, sel ? 0xffe070 : 0x0a1424);
+        for (int yy = 0; yy < THUMB_H; yy++) for (int xx = 0; xx < THUMB_W; xx++) {
+            u32 col = thumbs[i][yy * THUMB_W + xx];
+            if (!open) col = mixc(col, 0x101820, 170);
+            put(c, x + 4 + xx, y + 4 - lift + yy, col);
+        }
+        rect(c, x + 4, y + 96 - lift, THUMB_W, 58, sel ? 0x2f6a94 : 0x183a5a);
+        text_c(c, x + 58, y + 104 - lift, scene_names[i], 1, 0xffffff);
+        int total, found = fish_habitat_found(g, i, &total);
+        if (open) {
+            buf[0] = 0; fmt_u(n, (unsigned)found); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)total); cat(buf, n); cat(buf, " FISH");
+            text_c(c, x + 58, y + 122 - lift, buf, 1, found == total ? 0x8ae070 : 0xbfe8ff);
+            if (i == g->scene) text_c(c, x + 58, y + 138 - lift, "YOU ARE HERE", 1, 0xffe9a8);
+        } else {
+            lock_icon(c, x + 50, y + 30 - lift);
+            buf[0] = 0; cat(buf, "CATCH "); fmt_u(n, (unsigned)fish_scene_needs(i)); cat(buf, n);
+            text_c(c, x + 58, y + 120 - lift, buf, 1, 0xffc070);
+            text_c(c, x + 58, y + 134 - lift, "KINDS OF FISH", 1, 0xffc070);
+        }
+    }
+    const char *msg = "CENTRE: GO   RETURN: BACK";
+    u32 col = 0xa8c8e0;
+    if (g->travel_msg_t < 45) { msg = "LOCKED! KEEP FISHING TO UNLOCK"; col = 0xffa080; }
+    hint(c, msg, 1, col, 236);
+    buf[0] = 0; cat(buf, "SPECIES FOUND "); fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n);
+    cat(buf, "/"); fmt_u(n, (unsigned)species_count); cat(buf, n);
+    text_c(c, WIDTH / 2, 278, buf, 1, 0xffffff);
+}
+
+static void dex_screen(canvas c, const struct fish *g) {
+    static const char *shadow_names[9] = { "", "TINY", "SMALL", "MEDIUM", "LARGE", "VERY LARGE", "HUGE", "NARROW", "FIN" };
+    static const char *rarity_names[5] = { "", "COMMON", "UNCOMMON", "RARE", "LEGENDARY" };
+    char buf[48], n[16];
+    rect(c, 0, 0, WIDTH, HEIGHT, 0x10283e);
+    for (int y = 0; y < HEIGHT; y += 4) rect(c, 0, y, WIDTH, 1, 0x132e46);
+    rect(c, 0, 0, WIDTH, 26, 0x8a5a2e); rect(c, 0, 26, WIDTH, 2, 0x5a3a1e);
+    text(c, 12, 6, "FISHPEDIA", 2, 0xffe070);
+    buf[0] = 0; fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)species_count); cat(buf, n);
+    text(c, WIDTH - 12 - text_w(buf, 2), 6, buf, 2, 0xffffff);
+    int count = species_count < MAX_SPECIES ? species_count : MAX_SPECIES;
+    const int cols = 10, cw = 35, ch = 30, gx = 13, gy = 34;
+    for (int i = 0; i < count; i++) {
+        int si = fish_dex_order(i), caught = g->rec[si].count > 0;
+        int x = gx + (i % cols) * cw, y = gy + (i / cols) * ch, sel = i == g->dex_sel;
+        static const u32 hab[HABITAT_COUNT] = { 0x2a5a7a, 0x2a6a5a, 0x2a5a8a };
+        rect(c, x, y, cw - 3, ch - 3, sel ? 0xffe070 : 0x0a1424);
+        rect(c, x + 1, y + 1, cw - 5, ch - 5, sel ? 0x3a8ab8 : hab[species_table[si].habitat]);
+        sprite_fit(c, species_table[si].sprite, x + (cw - 3) / 2, y + (ch - 3) / 2, cw - 7, ch - 7, 2, 0, caught ? 0 : 0x0a1a28);
+    }
+    /* details for the selected fish */
+    int si = fish_dex_order(g->dex_sel);
+    const struct species_info *sp = &species_table[si];
+    const struct record *r = &g->rec[si];
+    int caught = r->count > 0, py = 188;
+    panel(c, 8, py, WIDTH - 16, 124, 0x183a5a, 0x0a1424);
+    rect(c, 14, py + 6, 122, 112, 0x0f2438);
+    sprite_fit(c, sp->sprite, 75, py + 62, 116, 100, 4, 0, caught ? 0 : 0x050d16);
+    int tx = 146;
+    buf[0] = 0; fmt_u(n, (unsigned)(g->dex_sel + 1)); if (g->dex_sel + 1 < 10) cat(buf, "0"); cat(buf, n);
+    text(c, tx, py + 8, buf, 1, 0x7fa0b8);
+    text(c, tx + 18, py + 6, caught ? sp->name : "???", sp->name[0] && text_w(sp->name, 2) <= 200 ? 2 : 1, 0xffe070);
+    buf[0] = 0; cat(buf, scene_names[sp->habitat]); cat(buf, "  SHADOW: "); cat(buf, shadow_names[sp->shadow]);
+    text(c, tx, py + 28, buf, 1, 0xbfe8ff);
+    if (caught) {
+        text(c, tx, py + 42, rarity_names[sp->rarity], 1, sp->rarity >= 3 ? 0xffc070 : 0xd8f0ff);
+        for (int k = 0; k < sp->rarity; k++) text_raw(c, tx + text_w(rarity_names[sp->rarity], 1) + 8 + k * 10, py + 42, "*", 1, 0xffd040);
+        buf[0] = 0; cat(buf, "LONGEST: "); fmt_u(n, r->best_mm / 10u); cat(buf, n); cat(buf, "."); fmt_u(n, r->best_mm % 10u); cat(buf, n); cat(buf, " CM");
+        text(c, tx, py + 58, buf, 1, 0xffffff);
+        buf[0] = 0; cat(buf, "CAUGHT: "); fmt_u(n, r->count); cat(buf, n);
+        text(c, tx, py + 72, buf, 1, 0xffffff);
+        buf[0] = 0; cat(buf, "VALUE: ~"); fmt_u(n, sp->value); cat(buf, n);
+        coin(c, tx, py + 86); text(c, tx + 12, py + 86, buf + 7, 1, 0xffd86a);
+        text(c, tx, py + 102, sp->quip, 1, 0xa8c8e0);
+    } else {
+        text(c, tx, py + 50, "NOT CAUGHT YET.", 1, 0xffffff);
+        text(c, tx, py + 66, "LOOK FOR ITS SHADOW AT", 1, 0xa8c8e0);
+        text(c, tx, py + 80, scene_names[sp->habitat], 1, 0xa8c8e0);
+        if (!fish_scene_unlocked(g, sp->habitat)) text(c, tx, py + 98, "(LOCATION LOCKED)", 1, 0xffa080);
     }
 }
 
@@ -670,11 +811,13 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     if (g->state == ST_TITLE) { title_screen(c, g); return; }
     if (g->state == ST_OPTIONS) { options_screen(c, g); return; }
     if (g->state == ST_SHOP) { shop_screen(c, g); return; }
+    if (g->state == ST_TRAVEL) { travel_screen(c, g); return; }
+    if (g->state == ST_DEX) { dex_screen(c, g); return; }
     const struct fish *v = g;
     int st = g->state == ST_PAUSE ? g->back_state : g->state;
 
-    blit(c, scene_fb[SCENE_LAKE]);
-    sparkles(c, g->frame);
+    blit(c, scene_fb[g->scene]);
+    sparkles(c, g->frame, g->scene);
     for (int i = 0; i < MAX_SHADOWS; i++) draw_shadow(c, &v->sh[i], g->frame);
     draw_ripples(c, g);
 

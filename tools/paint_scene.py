@@ -309,7 +309,167 @@ def sunset_lake():
     return cv.im
 
 
-SCENES = {"lake": sunset_lake}
+def snowy_mountains(cv, base, amp, freq, seed, color, snow, x_phase=0.0):
+    rnd = random.Random(seed)
+    phases = [rnd.random() * 6.28 for _ in range(3)]
+    for x in range(W):
+        u = x / W + x_phase
+        h = amp * (0.55 + 0.3 * math.sin(u * freq * 6.28 + phases[0])
+                   + 0.12 * math.sin(u * freq * 15.1 + phases[1]))
+        top = round(base - h)
+        for y in range(top, HORIZON):
+            c = color
+            if y < top + 5 + (x % 3) and h > amp * 0.6:
+                c = snow
+            elif y < top + 9 and (x // 3 + y) % 5 == 0:
+                c = mix(color, snow, 0.45)
+            cv.put(x, y, c)
+
+
+def pine(cv, x, base, h, dark, mid, light):
+    trunk = rgb("5a3a22")
+    cv.rect(x - 1, base - 3, 3, 4, trunk)
+    for j in range(h):
+        half = round((j / h) * h * 0.34) + (1 if j % 4 == 3 else 0)
+        for i in range(-half, half + 1):
+            c = light if i < -half // 2 and j % 4 < 2 else (dark if i > half // 3 else mid)
+            cv.put(x + i, base - 3 - h + j, c)
+
+
+def rock(cv, x, y, w, h, base="7a7f88"):
+    b = rgb(base)
+    cv.ellipse(x, y, w, h, mix(b, (20, 24, 30), 0.45))
+    cv.ellipse(x - 1, y - 1, w - 1, h - 1, b)
+    cv.ellipse(x - w * 0.35, y - h * 0.4, w * 0.4, h * 0.3, mix(b, (255, 255, 255), 0.35))
+
+
+def pine_river():
+    cv = Canvas()
+    sky = [rgb(h) for h in ("4f9be8", "6fb4f0", "92cbf4", "b8e0f8", "d8f0fb")]
+    posterized_gradient(cv, 0, HORIZON, sky, 10)
+    for (x, y, w) in ((20, 40, 50), (120, 24, 40), (250, 36, 60), (180, 76, 30), (320, 88, 30)):
+        cloud(cv, x, y, w, rgb("ffffff"), rgb("cfe4f4"))
+    snowy_mountains(cv, 140, 70, 1.6, 5, rgb("6a86b0"), rgb("f4f8ff"))
+    mountains(cv, 152, 34, 1.9, 9, rgb("3f7a6a"), rgb("5a9a7a"), 0.2)
+    # waterfall in a notch of the hills
+    for y in range(104, HORIZON):
+        for x in range(188, 204):
+            cv.put(x, y, rgb("dff4ff") if (x + y // 2) % 4 else rgb("a8dcf8"))
+    treeline(cv, HORIZON, 41, rgb("174a30"), rgb("23633c"), rgb("3f8a4a"))
+    # river surface
+    water(cv, [rgb(h) for h in ("bde6f8", "8fd0f0", "6cc0ea")],
+          [rgb(h) for h in ("5cbce6", "38a2d8", "2286c0", "176aa2", "105486")])
+    for y in range(HORIZON, HORIZON + 6):       # foam at the falls' pool
+        for x in range(176, 216):
+            if (x * 7 + y * 3) % 5 < 3:
+                cv.put(x, y, rgb("f0faff"))
+    streaks(cv, HORIZON + 8, 305, 110, rgb("9ad8f4"), 13)
+    streaks(cv, HORIZON + 30, 305, 50, rgb("dff4ff"), 14)
+    # banks: left (where we stand) and right
+    grass_c, grass_d, grass_l = rgb("4f9a3a"), rgb("2f6e2a"), rgb("7cc04f")
+    for y in range(HORIZON, H):
+        xl = round(150 - (y - HORIZON) * 0.62)
+        xr = round(252 + (y - HORIZON) * 0.86)
+        for x in range(0, max(0, xl)):
+            cv.put(x, y, grass_l if (x * 3 + y) % 11 == 0 else grass_c)
+        for k in range(3):
+            cv.put(xl + k, y, rgb("c8b88a") if k < 2 else grass_d)
+        for x in range(min(W, xr), W):
+            cv.put(x, y, grass_l if (x * 5 + y) % 13 == 0 else grass_c)
+        cv.put(xr - 1, y, rgb("c8b88a")); cv.put(xr - 2, y, rgb("d8cca0"))
+    for (x, base, h) in ((8, 220, 46), (30, 200, 34), (60, 176, 22), (88, 168, 16), (358, 214, 50), (334, 190, 30), (300, 172, 18), (282, 166, 12)):
+        pine(cv, x, base, h, rgb("174a30"), rgb("23633c"), rgb("4f9a4a"))
+    # rocks: big ones by us, a few in the current with foam
+    for (x, y, w, h) in ((24, 262, 26, 16), (62, 286, 22, 13), (112, 236, 12, 7), (118, 300, 18, 10)):
+        rock(cv, x, y, w, h)
+    for (x, y, w, h) in ((222, 196, 8, 4), (284, 232, 9, 5), (176, 246, 7, 4)):
+        rock(cv, x, y, w, h, "6a707a")
+        for i in range(-w - 4, w + 5, 2):
+            cv.put(x + i, y + h - 1, rgb("f0faff"))
+    # wildflowers + grass along the bottom
+    rnd = random.Random(77)
+    for _ in range(40):
+        x, y = rnd.randint(0, 120), rnd.randint(200, 318)
+        if x < 150 - (y - HORIZON) * 0.62 - 4:
+            cv.put(x, y, rnd.choice([rgb("ffe060"), rgb("ff8ac0"), rgb("ffffff")]))
+    grass(cv)
+    cattails(cv, 372, -1, 43)
+    return cv.im
+
+
+def palm(cv, x, base, h, lean):
+    trunk, trunk_d = rgb("a8764a"), rgb("7a5032")
+    pts = []
+    for j in range(h):
+        t = j / h
+        px_ = round(x + lean * t * t * h * 0.4)
+        pts.append((px_, base - j))
+        cv.rect(px_ - 2, base - j, 5, 1, trunk if (j // 3) % 2 else trunk_d)
+    tx, ty = pts[-1]
+    leaf, leaf_d = rgb("3f9a3a"), rgb("2a6e2a")
+    for ang in (-170, -140, -110, -70, -40, -10, 20, 200):
+        a = math.radians(ang)
+        for r in range(0, 26):
+            droop = (r / 26) ** 2 * 10
+            lx = tx + math.cos(a) * r
+            ly = ty + math.sin(a) * r * 0.6 + droop
+            for w_ in range(-1, 2):
+                cv.put(round(lx), round(ly + w_), leaf if w_ <= 0 else leaf_d)
+    cv.ellipse(tx, ty + 3, 3, 3, rgb("6a4a2a"))
+
+
+def coral_bay():
+    cv = Canvas()
+    sky = [rgb(h) for h in ("3a8ef0", "5aa8f4", "82c4f8", "b0dcfa", "e0f2fc")]
+    posterized_gradient(cv, 0, HORIZON, sky, 10)
+    cv.ellipse(300, 40, 16, 16, rgb("fffbe0"))
+    cv.ellipse(300, 40, 12, 12, rgb("ffffff"))
+    for (x, y, w) in ((10, 60, 60), (110, 30, 46), (200, 82, 54), (330, 110, 30)):
+        cloud(cv, x, y, w, rgb("ffffff"), rgb("d0e4f4"))
+    # distant island
+    cv.ellipse(96, HORIZON, 46, 12, rgb("4f8a8a"))
+    cv.ellipse(96, HORIZON - 2, 40, 9, rgb("6aa0a0"))
+    for (x, h) in ((84, 18), (104, 22)):
+        for j in range(h):
+            cv.put(x + j // 6, HORIZON - 8 - j, rgb("3f7070"))
+        for a in range(0, 360, 45):
+            r = math.radians(a)
+            for k in range(7):
+                cv.put(round(x + h // 6 + math.cos(r) * k), round(HORIZON - 8 - h + math.sin(r) * k * 0.5 + (k * k) * 0.08), rgb("3f7070"))
+    # sail
+    for j in range(14):
+        for i in range(j // 2 + 1):
+            cv.put(262 + i, HORIZON - 18 + j, rgb("ffffff"))
+    cv.rect(260, HORIZON - 4, 12, 3, rgb("c84a3a"))
+    water(cv, [rgb(h) for h in ("2a6ab0", "2f86c8", "38a0d8")],
+          [rgb(h) for h in ("2fa0d8", "28b4d8", "2ec4d0", "38ccc8", "58d8d0")])
+    streaks(cv, HORIZON + 10, 300, 90, rgb("8ae0f0"), 23)
+    streaks(cv, HORIZON + 40, 300, 50, rgb("e0fbff"), 24)
+    # beach bottom-right, foam line
+    sand, sand_d = rgb("f4dca0"), rgb("e0c080")
+    for y in range(254, H):
+        xs = round(372 - (y - 254) * 2.2)
+        for x in range(max(0, xs), W):
+            cv.put(x, y, sand if (x * 3 + y * 7) % 17 else sand_d)
+        for k in range(4):
+            cv.put(xs - 1 - k, y, rgb("ffffff") if (y + k) % 3 else rgb("c8f4f4"))
+    # pier where we stand
+    dock(cv)
+    for x in range(0, 126, 12):        # railing posts
+        cv.rect(x, 192, 3, 24, rgb("7a4528"))
+    cv.rect(0, 190, 128, 3, rgb("a8683f"))
+    cv.rect(0, 193, 128, 1, rgb("4a2818"))
+    palm(cv, 352, 300, 120, -1.0)
+    for (x, y) in ((330, 300), (300, 312)):
+        cv.ellipse(x, y, 5, 3, rgb("f6a0b0"))   # shells
+        cv.put(x - 1, y - 1, rgb("ffffff"))
+    for (x, y) in ((150, 70), (166, 62), (236, 50)):   # gulls
+        for i in range(-3, 4):
+            cv.put(x + i, y + abs(i) // 2 - 1, rgb("f8f8ff"))
+    return cv.im
+
+
+SCENES = {"lake": sunset_lake, "river": pine_river, "sea": coral_bay}
 
 
 def main():

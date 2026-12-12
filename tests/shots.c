@@ -1,7 +1,6 @@
 /* Render representative screens to PPM for docs/screenshots. */
 #include "fish.h"
 #include <stdio.h>
-#include <string.h>
 static u32 fb[WIDTH * HEIGHT];
 static const char *dir;
 static void shot(const struct fish *g, const char *name) {
@@ -17,30 +16,51 @@ static void shot(const struct fish *g, const char *name) {
     fclose(f);
 }
 static void ticks(struct fish *g, int n) { while (n-- > 0) fish_tick(g); }
+static void reel(struct fish *g) {
+    while (g->state == ST_FIGHT) { if (g->fish_pos > g->bar_pos + 100 || g->bar_vel < -12) fish_input(g, "w -14"); fish_tick(g); }
+}
+static void bite(struct fish *g) {
+    fish_input(g, "k d 218"); ticks(g, 16);
+    while (g->state == ST_WAIT) fish_tick(g);
+}
 int main(int argc, char **argv) {
     dir = argc > 1 ? argv[1] : ".";
     struct fish g;
     render_init();
     fish_init(&g, 7);
-    ticks(&g, 10); shot(&g, "1-title");
-    fish_input(&g, "k d 218"); fish_input(&g, "w -60"); ticks(&g, 40); shot(&g, "2-aim");
-    fish_input(&g, "k d 218"); ticks(&g, 8); shot(&g, "3-cast");
-    ticks(&g, 8);
+    ticks(&g, 10); shot(&g, "01-title");
+    fish_input(&g, "k d 218"); shot(&g, "02-travel");
+    fish_input(&g, "k d 218"); fish_input(&g, "w -60"); ticks(&g, 40); shot(&g, "03-aim");
+    fish_input(&g, "k d 218"); ticks(&g, 16);
     while (g.state == ST_WAIT && !(g.hooked >= 0 && g.sh[g.hooked].mode == SH_NIBBLE)) fish_tick(&g);
-    ticks(&g, 3); shot(&g, "4-nibble");
+    ticks(&g, 3); shot(&g, "04-nibble");
     while (g.state == ST_WAIT) fish_tick(&g);
-    ticks(&g, 2); shot(&g, "5-bite");
-    fish_input(&g, "k d 218"); fish_input(&g, "k u 218");
+    ticks(&g, 2); shot(&g, "05-bite");
+    fish_input(&g, "k d 218");
     for (int i = 0; i < 70; i++) { if (g.fish_pos > g.bar_pos + 100) fish_input(&g, "w -14"); fish_tick(&g); }
-    shot(&g, "6-reel");
-    g.catch_species = 4; /* show the bass card */
-    while (g.state == ST_FIGHT) { if (g.fish_pos > g.bar_pos + 100 || g.bar_vel < -12) fish_input(&g, "w -14"); fish_tick(&g); }
-    if (g.state == ST_LANDING) { ticks(&g, 9); shot(&g, "7a-pullup"); ticks(&g, 20); shot(&g, "7b-reveal"); ticks(&g, LAND_TICKS); }
-    if (g.state == ST_CAUGHT) { ticks(&g, 24); shot(&g, "7c-caught"); }
-    fish_input(&g, "k d 218"); fish_input(&g, "k u 170"); ticks(&g, 2); shot(&g, "8-pause");
-    fish_input(&g, "w -34"); fish_input(&g, "k d 218");
-    g.coins = 520; g.gear[GEAR_ROD] = 1; g.gear[GEAR_BOBBER] = 2; fish_input(&g, "w -34"); shot(&g, "10-shop");
-    fish_input(&g, "k d 218"); ticks(&g, 3); shot(&g, "11-shop-bought");
-    fish_input(&g, "k u 170"); fish_input(&g, "w -34"); fish_input(&g, "k d 218"); shot(&g, "9-options");
+    shot(&g, "06-reel");
+    reel(&g);
+    if (g.state == ST_LANDING) { ticks(&g, 9); shot(&g, "07-pullup"); ticks(&g, 20); shot(&g, "08-reveal"); ticks(&g, LAND_TICKS); }
+    if (g.state == ST_CAUGHT) { ticks(&g, 24); shot(&g, "09-caught"); }
+    /* a well-stocked save for the menus */
+    for (int i = 0; i < species_count; i++) if (i % 3 != 2) { g.rec[i].count = 1 + i % 4; g.rec[i].best_mm = species_table[i].max_mm * 8 / 10; }
+    g.coins = 520; g.gear[GEAR_ROD] = 1; g.gear[GEAR_BOBBER] = 2;
+    fish_input(&g, "k d 218"); fish_input(&g, "k u 170"); ticks(&g, 2); shot(&g, "10-pause");
+    fish_input(&g, "w -34"); fish_input(&g, "k d 218"); fish_input(&g, "w -500"); shot(&g, "11-fishpedia");
+    g.dex_sel = 2; shot(&g, "12-fishpedia-unknown");
+    fish_input(&g, "k u 170"); fish_input(&g, "w -34"); fish_input(&g, "k d 218"); fish_input(&g, "w -34"); shot(&g, "13-shop");
+    fish_input(&g, "k u 170");                      /* back to the lake */
+    fish_input(&g, "k u 170"); fish_input(&g, "w -102"); fish_input(&g, "k d 218"); fish_input(&g, "w -34"); shot(&g, "14-travel-unlocked");
+    fish_input(&g, "k d 218"); ticks(&g, 120); shot(&g, "15-river");
+    fish_input(&g, "k u 170"); fish_input(&g, "w -102"); fish_input(&g, "k d 218"); fish_input(&g, "w -34"); fish_input(&g, "k d 218");
+    /* make sure a fin is on screen at the sea */
+    for (int n = 0; n < 400; n++) { int fin = 0; for (int i = 0; i < MAX_SHADOWS; i++) fin |= g.sh[i].mode == SH_WANDER && g.sh[i].size == SHADOW_FIN && g.sh[i].alpha > 200; if (fin) break; ticks(&g, 1); if (n % 60 == 59) { g.spawn_t = 0; g.sh[n / 60 % MAX_SHADOWS].mode = SH_EMPTY; } }
+    { int f = -1; for (int i = 0; i < MAX_SHADOWS; i++) if (g.sh[i].size == SHADOW_FIN && g.sh[i].mode == SH_WANDER) f = i;
+      if (f < 0) { g.sh[0].size = SHADOW_FIN; g.sh[0].mode = SH_WANDER; g.sh[0].alpha = 255; } }  /* show a fin */
+    shot(&g, "16-sea");
+    bite(&g); fish_input(&g, "k d 218"); reel(&g);
+    if (g.state == ST_LANDING) { ticks(&g, LAND_TICKS); }
+    if (g.state == ST_CAUGHT) { ticks(&g, 24); shot(&g, "17-sea-caught"); }
+    fish_input(&g, "k d 218"); fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "w -136"); fish_input(&g, "k d 218"); shot(&g, "18-options");
     return 0;
 }

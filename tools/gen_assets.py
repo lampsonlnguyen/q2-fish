@@ -14,8 +14,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "data"))
 from species import SPECIES, BEHAVIORS  # noqa: E402
 
-HABITATS = ["lake"]  # order must match enum habitat in src/assets.h
-SCENES = ["lake"]    # order must match enum scene in src/assets.h
+HABITATS = ["lake", "river", "sea"]  # order must match enum habitat in src/assets.h
+SCENES = ["lake", "river", "sea"]    # order must match enum scene in src/assets.h
 
 
 def c_bytes(data):
@@ -94,7 +94,7 @@ def main():
     rows = []
     for s in SPECIES:
         lo, hi = s["size_cm"]
-        assert 1 <= s["rarity"] <= 4 and 0 <= s["difficulty"] <= 100 and 1 <= s["shadow"] <= 4
+        assert 1 <= s["rarity"] <= 4 and 0 <= s["difficulty"] <= 100 and 1 <= s["shadow"] <= 8
         assert len(s["quip"]) <= 34, s["quip"]
         assert 1 <= s["value"] <= 60000
         rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s}" % (

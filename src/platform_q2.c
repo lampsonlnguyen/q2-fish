@@ -79,6 +79,7 @@ static void load(void) {
         g.coins=io.v3.coins; g.total=io.v3.total;
         g.wheel_speed=io.v3.wheel_speed<3?io.v3.wheel_speed:1; g.hints=io.v3.hints!=0;
         for(int i=0;i<GEAR_LINES;i++) g.gear[i]=io.v3.gear[i]<GEAR_TIERS?io.v3.gear[i]:0;
+        g.scene=io.v3.pad[0]<SCENE_COUNT?io.v3.pad[0]:0;   /* pad[0]: last location */
         for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v3.rec[i];
     } else if(n==(long)sizeof io.v2 && io.v2.magic==SAVE_MAGIC_V2 && io.v2.check==fnv(&io.v2,sizeof io.v2-4)) {
         g.coins=io.v2.coins; g.total=io.v2.total;
@@ -93,6 +94,7 @@ static void save(void) {
     io.v3.magic=SAVE_MAGIC_V3; io.v3.coins=g.coins; io.v3.total=g.total;
     io.v3.wheel_speed=(unsigned char)g.wheel_speed; io.v3.hints=(unsigned char)g.hints;
     for(int i=0;i<GEAR_LINES;i++) io.v3.gear[i]=g.gear[i];
+    io.v3.pad[0]=(unsigned char)g.scene;
     for(int i=0;i<MAX_SPECIES;i++) io.v3.rec[i]=g.rec[i];
     io.v3.check=fnv(&io.v3,sizeof io.v3-4);
     int fd=(int)sc(SYS_open,(long)SAVE_TEMP,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0644,0,0,0);
