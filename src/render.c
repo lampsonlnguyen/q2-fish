@@ -664,7 +664,8 @@ static void hud(canvas c, const struct fish *g) {
     if (g->save_failed) text(c, 8, 28, "SAVE ERROR", 1, 0xffa080);
     /* time of day and season, under the bar on the right */
     int p = fish_period(g), se = fish_season(g);
-    if (p >= 0) {
+    int banner = (g->dex_toast >= 0 && g->dex_toast_t > 0) || (g->toast >= 0 && g->toast_t > 0) || g->music_toast_t > 0;
+    if (p >= 0 && !banner) {
         static const char *const tn[PERIODS] = { "DAWN", "DAY", "DUSK", "NIGHT" };
         static const char *const sn[SEASONS] = { "SPRING", "SUMMER", "AUTUMN", "WINTER" };
         buf[0] = 0; cat(buf, tn[p]);
@@ -1256,6 +1257,23 @@ static void daily_screen(canvas c, const struct fish *g) {
     text_c(c, WIDTH / 2, 298, "RETURN: BACK", 1, 0xa8c8e0);
 }
 
+static void trophy(canvas c, int x, int y, int earned);
+/* "Fishpedia reward" banner: what was finished, then what it paid */
+static void dex_toast(canvas c, const struct fish *g) {
+    char r[64], t[48];
+    int k = g->dex_toast, tt = g->dex_toast_t;
+    int slide = tt > DEX_TOAST_TICKS - 8 ? (tt - (DEX_TOAST_TICKS - 8)) * 5 : tt < 8 ? (8 - tt) * 5 : 0;
+    int y = 26 - slide;
+    t[0] = 0; cat(t, k == DEX_REWARDS - 1 ? "FISHPEDIA COMPLETE! MASTER ANGLER!" : "FISHPEDIA REWARD: "); if (k != DEX_REWARDS - 1) cat(t, dex_rewards[k].name);
+    fish_dex_reward_text(k, r);
+    int w = text_w(t, 1) > text_w(r, 1) ? text_w(t, 1) : text_w(r, 1);
+    w += 44;
+    panel(c, (WIDTH - w) / 2, y, w, 32, 0x6a4a12, 0xffe070);
+    trophy(c, (WIDTH - w) / 2 + 8, y + 6, 1);
+    text(c, (WIDTH - w) / 2 + 34, y + 6, t, 1, 0xffffff);
+    text(c, (WIDTH - w) / 2 + 34, y + 19, r, 1, 0xffd86a);
+}
+
 /* "challenge done" banner under the top bar */
 static void daily_toast(canvas c, const struct fish *g) {
     if (g->toast < 0 || g->toast_t <= 0) return;
@@ -1345,6 +1363,46 @@ static void when_line(canvas c, const struct fish *g, int si, int x, int y) {
     text(c, x + 36, y, buf, 1, now ? 0x8ae070 : 0xd8f0ff);
 }
 
+static void crown(canvas c, int x, int y) {
+    rect(c, x, y + 4, 12, 6, 0xffc83a); rect(c, x, y + 9, 12, 2, 0xb8862a);
+    rect(c, x, y, 2, 4, 0xffc83a); rect(c, x + 5, y - 1, 2, 5, 0xffc83a); rect(c, x + 10, y, 2, 4, 0xffc83a);
+    rect(c, x + 5, y + 6, 2, 2, 0xe0405a);
+}
+
+static void trophy(canvas c, int x, int y, int earned) {
+    u32 gold = earned ? 0xffc83a : 0x4a5868, dark = earned ? 0xb8862a : 0x34404c;
+    rect(c, x + 3, y, 14, 9, gold); rect(c, x + 5, y + 9, 10, 2, gold); rect(c, x + 8, y + 11, 4, 4, dark);
+    rect(c, x + 4, y + 15, 12, 3, gold);
+    rect(c, x, y + 1, 3, 2, gold); rect(c, x, y + 1, 2, 6, gold); rect(c, x + 17, y + 1, 3, 2, gold); rect(c, x + 18, y + 1, 2, 6, gold);
+    if (earned) rect(c, x + 6, y + 2, 2, 5, 0xfff0b0);
+}
+
+/* the rewards list (Centre in the Fishpedia) */
+static void dex_rewards_view(canvas c, const struct fish *g) {
+    char buf[64], n[12];
+    int top = scroll_top(g->dex_rsel, DEX_REWARDS, DEX_VISIBLE);
+    for (int v = 0; v < DEX_VISIBLE; v++) {
+        int k = top + v, ry = 36 + v * 45, sel = k == g->dex_rsel;
+        if (k >= DEX_REWARDS) break;
+        int have, need, earned = g->dex_claimed >> k & 1;
+        fish_dex_progress(g, k, &have, &need);
+        if (sel) panel(c, 10, ry, WIDTH - 20, 42, earned ? 0x6a5a2a : 0x2f6a94, 0xe8f4ff);
+        else panel_blend(c, 10, ry, WIDTH - 20, 42, 0x000000, 90, earned ? 0x5a4a1e : 0x0a1424);
+        trophy(c, 20, ry + 11, earned);
+        text(c, 50, ry + 6, dex_rewards[k].name, 1, earned ? 0xffe070 : 0xffffff);
+        fish_dex_reward_text(k, buf);
+        text(c, 50, ry + 30, buf, 1, earned ? 0xc8b070 : 0xa8c8e0);
+        int bw = 180, fill = need ? bw * have / need : 0;
+        rect(c, 50, ry + 18, bw, 7, 0x0a1424);
+        rect(c, 51, ry + 19, fill > 2 ? fill - 2 : 0, 5, earned ? 0xffc83a : 0x5ab0e0);
+        buf[0] = 0; fmt_u(n, (unsigned)have); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)need); cat(buf, n);
+        text(c, 238, ry + 18, buf, 1, 0xd8f0ff);
+        if (earned) text(c, WIDTH - 20 - text_w("PAID", 2), ry + 13, "PAID", 2, 0x8ae070);
+    }
+    if (top > 0) text_raw(c, WIDTH / 2 - 2, 30, "^", 1, 0xffe070);
+    if (top + DEX_VISIBLE < DEX_REWARDS) text_raw(c, WIDTH / 2 - 2, 309, "v", 1, 0xffe070);
+}
+
 static void dex_screen(canvas c, const struct fish *g) {
     static const char *shadow_names[10] = { "", "TINY", "SMALL", "MEDIUM", "LARGE", "VERY LARGE", "HUGE", "NARROW", "FIN", "MASSIVE" };
     static const char *rarity_names[6] = { "", "COMMON", "UNCOMMON", "RARE", "LEGENDARY", "MYTHIC" };
@@ -1355,6 +1413,14 @@ static void dex_screen(canvas c, const struct fish *g) {
     text(c, 12, 6, "FISHPEDIA", 2, 0xffe070);
     buf[0] = 0; fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)species_count); cat(buf, n);
     text(c, WIDTH - 12 - text_w(buf, 2), 6, buf, 2, 0xffffff);
+    {   /* rewards paid so far; a crown once the Fishpedia is complete */
+        int paid = 0;
+        for (int k = 0; k < DEX_REWARDS; k++) paid += g->dex_claimed >> k & 1;
+        buf[0] = 0; cat(buf, g->dex_view ? "CENTRE: FISH  " : "CENTRE: REWARDS "); fmt_u(n, (unsigned)paid); cat(buf, n); cat(buf, "/"); fmt_u(n, DEX_REWARDS); cat(buf, n);
+        text(c, 128, 10, buf, 1, 0xffe9a8);
+        if (g->dex_claimed >> (DEX_REWARDS - 1) & 1) crown(c, 112, 8);
+    }
+    if (g->dex_view) { dex_rewards_view(c, g); return; }
     int count = species_count < MAX_SPECIES ? species_count : MAX_SPECIES;
     const int cols = 10, cw = 35, ch = 25, gx = 13, gy = 33;
     int start = (g->dex_sel / 60) * 60;
@@ -1605,5 +1671,6 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
         int w = text_w(m, 1) + 20;
         panel(c, (WIDTH - w) / 2, 26, w, 20, 0x1f4a2a, 0x8ae070);
         text_c(c, WIDTH / 2, 32, m, 1, 0xffffff);
-    } else daily_toast(c, g);
+    } else if (g->dex_toast >= 0 && g->dex_toast_t > 0) dex_toast(c, g);
+    else daily_toast(c, g);
 }

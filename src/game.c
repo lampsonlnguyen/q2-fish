@@ -291,7 +291,7 @@ void fish_init(struct fish *g, unsigned seed) {
     g->hints = 1;
     g->aim = 500;
     g->hooked = -1;
-    g->daily_day = -1; g->day_sec = -1; g->toast = -1; g->today = -1;
+    g->daily_day = -1; g->day_sec = -1; g->toast = -1; g->today = -1; g->dex_toast = -1;
     g->bar_size = 300;
     g->rod_dur = rod_durability[0];
     g->lures[0] = 5;   /* a starter tin of worms */
@@ -415,6 +415,7 @@ static void land_catch(struct fish *g) {
     if (g->catch_new) g->catch_coins += sp->value;
     g->coins = g->coins > 9999999u - (unsigned)g->catch_coins ? 9999999u : g->coins + (unsigned)g->catch_coins;
     fish_daily_catch(g, si, g->catch_mm, g->catch_coins);
+    if (g->catch_new) fish_dex_check(g);
     if (g->total < 9999999u) g->total++;
     g->dirty = 1;
     g->sh[g->hooked].mode = SH_EMPTY;
@@ -705,6 +706,7 @@ void fish_tick(struct fish *g) {
     if (g->state == ST_TRAVEL) g->travel_msg_t++;
     if (g->state == ST_BOX) g->box_msg_t++;
     if (g->music_toast_t > 0) g->music_toast_t--;
+    fish_dex_tick(g);
     if (g->toast_t > 0 && g->state != ST_PAUSE && --g->toast_t == 0) g->toast = -1;
     g->wheel_tick = 0;
 }
@@ -762,7 +764,7 @@ static void travel_to(struct fish *g, int scene) {
 }
 
 static void open_dex(struct fish *g, int back) {
-    g->dex_back = back;
+    g->dex_back = back; g->dex_view = 0;
     g->state = ST_DEX; g->menu_acc = 0;
 }
 
@@ -781,6 +783,7 @@ static void options_activate(struct fish *g) {
         g->lures[0] = 5; g->lure_eq = 0; g->ball_on = 0; g->ball_left = 0;
         g->rod_dur = rod_durability[0];
         g->coins = 0; g->total = 0; g->scene = 0; g->reset_armed = 0; g->dirty = 1;
+        g->dex_claimed = g->dex_pending = 0; g->dex_toast = -1; g->dex_toast_t = 0;
         break;
     default: set_state(g, g->opt_back); break;
     }
@@ -799,7 +802,7 @@ static int cursor(const struct fish *g) {
     case ST_PAUSE: return g->pause_sel;
     case ST_SHOP: return g->shop_sel;
     case ST_TRAVEL: return g->travel_sel;
-    case ST_DEX: return g->dex_sel;
+    case ST_DEX: return g->dex_view ? 1000 + g->dex_rsel : g->dex_sel;
     case ST_BOX: return g->box_sel;
     default: return -1;
     }
@@ -857,7 +860,7 @@ static void press(struct fish *g) {
     case ST_TRAVEL: travel_to(g, g->travel_sel); break;
     case ST_BOX: box_activate(g); break;
     case ST_DAILY: g->state = ST_PAUSE; g->menu_acc = 0; break;
-    case ST_DEX: g->state = g->dex_back; g->menu_acc = 0; break;
+    case ST_DEX: g->dex_view = !g->dex_view; g->menu_acc = 0; break;   /* Centre: rewards list and back */
     default: break;
     }
 }
@@ -876,7 +879,7 @@ static void back(struct fish *g) {
     case ST_PAUSE: g->state = g->back_state; break;
     case ST_SHOP: g->state = g->shop_back; g->menu_acc = 0; break;
     case ST_TRAVEL: if (g->travel_back == ST_TITLE) set_state(g, ST_TITLE); else { g->state = ST_PAUSE; g->menu_acc = 0; } break;
-    case ST_DEX: g->state = g->dex_back; g->menu_acc = 0; break;
+    case ST_DEX: if (g->dex_view) g->dex_view = 0; else g->state = g->dex_back; g->menu_acc = 0; break;
     case ST_BOX: g->state = ST_PAUSE; g->menu_acc = 0; break;
     case ST_DAILY: g->state = ST_PAUSE; g->menu_acc = 0; break;
     case ST_EXIT: break;
@@ -923,6 +926,10 @@ static void wheel(struct fish *g, int cw) {
         if ((steps = menu_step(g, cw))) { g->travel_sel = clampi(g->travel_sel + steps, 0, SCENE_COUNT - 1); g->travel_msg_t = 99; }
         break;
     case ST_DEX: {
+        if (g->dex_view) {
+            if ((steps = menu_step(g, cw))) g->dex_rsel = clampi(g->dex_rsel + steps, 0, DEX_REWARDS - 1);
+            break;
+        }
         int n = species_count < MAX_SPECIES ? species_count : MAX_SPECIES;
         g->menu_acc += cw;
         while (g->menu_acc >= 20) { g->menu_acc -= 20; if (g->dex_sel < n - 1) g->dex_sel++; }

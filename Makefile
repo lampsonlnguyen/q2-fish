@@ -5,8 +5,8 @@ PYTHON ?= python3
 CFLAGS ?= -O2 -Wall -Wextra -Werror
 Q2_FLAGS = --target=mipsel-linux-gnu -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 -mabs=2008 -mno-abicalls -fno-pic -G0 -ffreestanding -fno-builtin -fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables
 HEADERS = src/fish.h src/assets.h src/clock.h src/sfx.h
-SOURCES = src/game.c src/daily.c src/clock.c src/render.c src/sfx_synth.c build/assets.c
-OBJECTS = build/q2/game.o build/q2/daily.o build/q2/clock.o build/q2/render.o build/q2/assets.o build/q2/platform_q2.o
+SOURCES = src/game.c src/daily.c src/dexreward.c src/clock.c src/render.c src/sfx_synth.c build/assets.c
+OBJECTS = build/q2/game.o build/q2/daily.o build/q2/dexreward.o build/q2/clock.o build/q2/render.o build/q2/assets.o build/q2/platform_q2.o
 ART = art/title.png $(wildcard art/title-menu.png) $(wildcard art/scene_*.png) $(wildcard art/fish/*.png)
 CARD = dist/.fish
 

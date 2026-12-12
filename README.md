@@ -275,7 +275,28 @@ Complete 160-entry sprite sheet (refresh with `make sprites`):
 
 ## Fishpedia
 
-All fish in a grid, grouped by location. Fish you've caught show in colour with their longest size, catch count, value and catch line. Fish you haven't caught show as a silhouette with where to look and their shadow size.
+All fish in a grid, grouped by location. Fish you've caught show in colour with their longest size, catch count, value and catch line. Fish you haven't caught show as a silhouette with where to look and their shadow size. Centre opens the [rewards](#fishpedia-rewards) list.
+
+## Fishpedia rewards
+
+Filling in the Fishpedia pays. Press **Centre** in the Fishpedia to see the rewards and how close each one is; Return goes back to the fish. A reward is paid the moment it is earned, with a banner, and a save from before this feature gets what it had already earned when the game starts.
+
+| Reward | Earned by | Pays |
+| --- | --- | --- |
+| Sunset Lake page | every Sunset Lake fish (17) | 1,500 coins, 1 Golden Lure |
+| Lily Pond page | every Lily Pond fish (28) | 2,000 coins, 1 Golden Ball |
+| Pine River page | every Pine River fish (29) | 3,000 coins, 1 Golden Lure, 1 Golden Ball |
+| Cypress Swamp page | every Cypress Swamp fish (20) | 4,000 coins, 2 Golden Lures, 1 Golden Ball |
+| Coral Bay page | every Coral Bay fish (59) | 6,000 coins, 2 Golden Lures, 2 Golden Balls |
+| 25 / 50 / 75 species | species found | 500 / 1,500 (+1 Golden Ball) / 3,000 (+1 Golden Lure, +1 Golden Ball) coins |
+| 100 / 125 / 150 species | species found | 6,000 / 10,000 / 20,000 coins, with Golden Lures and Balls |
+| Complete Fishpedia | all 160 entries, mythics and Nessy included | 50,000 coins, 5 Golden Lures, 5 Golden Balls, and the Master Angler crown in the Fishpedia |
+
+A location's page counts the fish listed under it in the Fishpedia, leaving out its mythic fish and Nessy (they only arrive as special spawns); the complete Fishpedia needs them too.
+
+| Rewards list | Reward banner |
+| --- | --- |
+| ![Fishpedia rewards](docs/screenshots/31-fishpedia-rewards.png) | ![Reward banner](docs/screenshots/32-fishpedia-reward-banner.png) |
 
 ## Tackle shop
 
@@ -363,7 +384,7 @@ How it works: `q2app` has `audio=2`, so the game starts without the sound. In OV
 - [ ] Over-music effects on the jack and USB too (needs a Q2 Pod feature that mixes a game's stream into the player's output)
 - [ ] Ambient loops per location (water, wind, gulls)
 - [x] Time of day and seasons: graded scenes, night/dawn/dusk fish, seasonal fish
-- [ ] Fishpedia completion rewards
+- [x] Fishpedia completion rewards
 
 ## Adding a fish
 
@@ -382,7 +403,7 @@ make check && make   # regenerate C assets, test and build
 3. Extract `q2-fish.zip` to the root of the microSD card. This creates the hidden `.fish/` folder.
 4. Open **Library → Games → Fishing**.
 
-Progress (coins, gear, the Sound setting, rod wear, lures and bait balls, catches, last location, today's challenges) is saved to `.fish/state` (version 8, checksummed, written via temp file + rename). Older saves carry over.
+Progress (coins, gear, the Sound setting, Fishpedia rewards paid, rod wear, lures and bait balls, catches, last location, today's challenges) is saved to `.fish/state` (version 8, checksummed, written via temp file + rename). Older saves carry over.
 
 ## Build from source
 

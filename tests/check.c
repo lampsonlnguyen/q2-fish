@@ -496,6 +496,57 @@ int main(void) {
         }
     }
 
+    /* Fishpedia completion rewards */
+    {
+        struct fish f; fish_init(&f, 21);
+        fish_dex_check(&f); assert(!f.dex_claimed && f.dex_pending == 0);
+        unsigned coins = f.coins;
+        for (int i = 0; i < 25; i++) f.rec[i].count = 1;
+        fish_dex_check(&f);
+        assert(f.dex_claimed == 1u << 5 && f.coins == coins + 500);       /* 25 species */
+        fish_dex_check(&f); assert(f.coins == coins + 500);                 /* paid once */
+        /* the lake page: every lake fish but the mythics and Nessy */
+        for (int i = 0; i < species_count; i++)
+            if (species_table[i].habitat == HABITAT_LAKE && species_table[i].rarity < 5 && species_table[i].weight) f.rec[i].count = 1;
+        int lures = f.lures[LURE_GOLDEN];
+        fish_dex_check(&f);
+        assert(f.dex_claimed & 1u && f.lures[LURE_GOLDEN] == lures + 1);
+        int have, need; fish_dex_progress(&f, 0, &have, &need); assert(have == need && need == 17);
+        fish_dex_progress(&f, DEX_REWARDS - 1, &have, &need); assert(need == species_count && have < need);
+        /* banners one at a time, held while paused */
+        f.state = ST_AIM; f.toast = -1;
+        fish_tick(&f); assert(f.dex_toast >= 0 && f.dex_toast_t > 0);
+        int first = f.dex_toast;
+        for (int i = 0; i < DEX_TOAST_TICKS; i++) fish_tick(&f);
+        fish_tick(&f); assert(f.dex_toast >= 0 && f.dex_toast != first);
+        /* everything: the last prize, and nothing left to pay */
+        for (int i = 0; i < species_count; i++) f.rec[i].count = 1;
+        fish_dex_check(&f); assert(f.dex_claimed == (1u << DEX_REWARDS) - 1);
+        /* a fresh catch pays at once */
+        struct fish h; fish_init(&h, 4);
+        for (int i = 0; i < 24; i++) h.rec[i + 30].count = 1;
+        h.state = ST_AIM; fish_input(&h, "k d 218");
+        unsigned before = h.dex_claimed;
+        for (int t = 0; t < 30 * 60 * 30 && h.dex_claimed == before; t++) {
+            fish_tick(&h);
+            if (h.state == ST_BITE) fish_input(&h, "k d 218");
+            if (h.state == ST_FIGHT) { if (h.fish_pos > h.bar_pos + 60) fish_input(&h, "w -20"); if (h.qte) fish_input(&h, "k d 218"); }
+            if (h.state == ST_CAUGHT || h.state == ST_ESCAPED) fish_input(&h, "k d 218");
+            if (h.state == ST_AIM) fish_input(&h, "k d 218");
+        }
+        assert(h.dex_claimed & 1u << 5);
+        /* Centre opens the rewards list in the Fishpedia; Return closes it first */
+        h.state = ST_AIM; fish_input(&h, "k u 170");
+        h.pause_sel = PAUSE_DEX; fish_input(&h, "k d 218"); assert(h.state == ST_DEX && !h.dex_view);
+        fish_input(&h, "k d 218"); assert(h.dex_view);
+        fish_input(&h, "w -68"); assert(h.dex_rsel == 2);
+        fish_input(&h, "k u 170"); assert(h.state == ST_DEX && !h.dex_view);
+        fish_input(&h, "k u 170"); assert(h.state != ST_DEX);
+        /* reset takes the rewards back */
+        h.state = ST_OPTIONS; h.opt_sel = OPT_RESET; fish_input(&h, "k d 218"); fish_input(&h, "k d 218");
+        assert(!h.dex_claimed && !h.dex_pending);
+    }
+
     puts("Q2 Fishing gameplay and renderer tests passed");
     return 0;
 }

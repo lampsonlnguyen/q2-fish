@@ -164,6 +164,7 @@ static void load(void) {
                 for(int i=0;i<MAX_SPECIES/32;i++) g.caught_today[i]=io.v8.caught_today[i];
             }
             g.sound_mode=io.v8.pad[0]==1?SOUND_OFF:io.v8.pad[0]==2?SOUND_TAKE:SOUND_MIX;
+            g.dex_claimed=(unsigned short)(io.v8.pad[1]|io.v8.pad[2]<<8);
         }
     } else if(n==(long)sizeof io.v5 && io.v5.magic==SAVE_MAGIC_V5 && io.v5.check==fnv(&io.v5,sizeof io.v5-4)) {
         g.coins=io.v5.coins; g.total=io.v5.total;
@@ -220,6 +221,7 @@ static void save(void) {
     io.v8.base.magic=SAVE_MAGIC_V8; io.v8.base.check=fnv(&io.v8.base,sizeof io.v8.base-4);
     io.v8.daily_day=g.daily_day; io.v8.bonus_done=(unsigned char)g.daily_bonus_done;
     io.v8.pad[0]=(unsigned char)(g.sound_mode==SOUND_OFF?1:g.sound_mode==SOUND_TAKE?2:0);   /* 0 over music, 1 off, 2 effects only */
+    io.v8.pad[1]=(unsigned char)(g.dex_claimed&255); io.v8.pad[2]=(unsigned char)(g.dex_claimed>>8);   /* Fishpedia rewards paid */
     for(int i=0;i<DAILY_COUNT;i++) io.v8.daily[i]=g.daily[i];
     for(int i=0;i<MAX_SPECIES/32;i++) io.v8.caught_today[i]=g.caught_today[i];
     io.v8.check=fnv(&io.v8,sizeof io.v8-4);
@@ -409,7 +411,7 @@ int q2_main(int argc, char **argv) {
     u32 *memory=(u32 *)mapped;
     int input=bind_input();
     if(input<0) { sc(SYS_munmap,mapped,(long)fix[5],0,0,0,0); goto fail; }
-    fish_init(&g,millis()); load(); render_init();
+    fish_init(&g,millis()); load(); fish_dex_check(&g); render_init();   /* rewards a save earned before they existed */
     read_timezone(); update_day();
     { static char caps[1024]; read_text("/tmp/q2-addon.caps",caps,sizeof caps); audio_caps=has_word(caps,"audio2");
       int w=(int)sc(SYS_open,(long)SFX_WORKER,O_CLOEXEC,0,0,0,0);

@@ -28,7 +28,12 @@ enum { JUMP_LO = 220, JUMP_HI = 380, JUMP_PERFECT_LO = 265, JUMP_PERFECT_HI = 33
 /* Baits a fish bites on (bits of species_info.bait); see data/species.py. */
 enum bait { BAIT_PLAIN, BAIT_WORM, BAIT_DOUGH, BAIT_SHRIMP, BAIT_SPINNER, BAIT_JIG, BAIT_BIGGAME, BAIT_KINDS };
 /* One-time-use items. A lure is used up when a fish bites; a bait ball when thrown. */
-enum { LURE_KINDS = 7, LURE_GOLDEN = 6, BALL_KINDS = 3, ITEM_MAX = 99 };
+enum { LURE_KINDS = 7, LURE_GOLDEN = 6, BALL_KINDS = 3, BALL_GOLDEN = 2, ITEM_MAX = 99 };
+/* Fishpedia completion rewards (dexreward.c) */
+enum { DEX_REWARDS = 12, DEX_TOAST_TICKS = 130, DEX_VISIBLE = 6 };
+enum { DEXR_PAGE, DEXR_COUNT, DEXR_ALL };
+struct dex_reward { const char *name; unsigned char kind, param; unsigned coins; unsigned char golden_lures, golden_balls; };
+extern const struct dex_reward dex_rewards[DEX_REWARDS];
 struct lure_info {
     const char *name, *effect;
     unsigned price;
@@ -103,6 +108,10 @@ struct fish {
     int scene;             /* current location = habitat */
     int travel_sel, travel_back, travel_msg_t;
     int dex_sel, dex_back;
+    int dex_view, dex_rsel;            /* 1: the rewards list over the Fishpedia */
+    unsigned short dex_claimed;        /* rewards paid (saved) */
+    unsigned short dex_pending;        /* paid, banner not shown yet */
+    int dex_toast, dex_toast_t;
     /* settings */
     int wheel_speed; /* 0 slow, 1 normal, 2 fast */
     int hints;
@@ -182,6 +191,10 @@ void fish_open_shop(struct fish *);
 int fish_scene_needs(int scene);              /* species needed to unlock */
 int fish_scene_unlocked(const struct fish *, int scene);
 int fish_habitat_found(const struct fish *, int habitat, int *total);
+void fish_dex_progress(const struct fish *, int reward, int *have, int *need);
+void fish_dex_check(struct fish *);   /* pay rewards earned */
+void fish_dex_tick(struct fish *);
+void fish_dex_reward_text(int reward, char *out);
 int fish_dex_order(int i);                    /* Fishpedia position -> species */
 float fish_shadow_half(int size);
 int fish_jump_ring(const struct fish *);        /* JUMP ring, 1000 -> 0 */             /* shadow half-length in px */

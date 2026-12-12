@@ -131,7 +131,12 @@ int main(int argc, char **argv) {
       fish_set_day(&q, 20434, 22 * 3600);
       pause_to(&q, PAUSE_DEX);
       for (int i = 0; i < species_count; i++) if (fish_dex_order(i) == 6) q.dex_sel = i;
-      shot(&q, "30-fishpedia-when"); }
+      shot(&q, "30-fishpedia-when");
+      /* Fishpedia rewards: the list, then a banner over the lake */
+      fish_dex_check(&q); q.dex_pending = 0; q.dex_toast = -1; q.dex_toast_t = 0;
+      fish_input(&q, "k d 218"); q.dex_rsel = 3; shot(&q, "31-fishpedia-rewards");
+      q.state = ST_AIM; q.dex_view = 0; fish_set_day(&q, 20434, 12 * 3600);
+      q.dex_toast = 0; q.dex_toast_t = DEX_TOAST_TICKS - 20; shot(&q, "32-fishpedia-reward-banner"); }
     /* one frame per rod for docs/rods.png */
     fish_init(&g, 3);
     fish_input(&g, "k d 218"); fish_input(&g, "k d 218");
