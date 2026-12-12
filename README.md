@@ -6,7 +6,13 @@ A relaxing pixel-art fishing game for the **Shanling Q2** running **Q2 Pod**. Sp
 
 The waiting is modelled on Animal Crossing: you see only shadows, in AC's sizes from tiny to huge, plus narrow eels and fins cutting the surface. You don't know what you've hooked until it leaps out of the water. The reeling is modelled on Stardew Valley's catch meter, driven by the wheel.
 
-![Title](docs/screenshots/01-title.png)
+![Q2 Fishing title screen — Start selected](docs/screenshots/01-title.png)
+
+### Title menu
+
+**Start** is the larger primary button; **Options** is the smaller secondary button. Turn the clickwheel up or down to highlight either and press Centre to select. Start opens Travel; Options opens the existing settings menu. The selected button is highlighted in gold.
+
+The title artwork features a fishing reel shaped like the letter Q, with the Q2 clickwheel on its face and the crank forming the Q's tail. The approved image is stored at `art/title-menu.png` (375 × 320) and compiled into the game. The title preview above uses the same native-resolution artwork. Run `make screenshots` to regenerate the title captures, including the Options-selected state.
 
 ## Controls
 
@@ -14,7 +20,7 @@ Only the clickwheel and the two centre buttons play the game. Play/Pause and the
 
 | Button | Action |
 | --- | --- |
-| Clickwheel | Menus; aim the cast; **reel** on the catch meter (clockwise lifts the bar) |
+| Clickwheel | Move up/down on the title menu; other menus; aim the cast; **reel** on the catch meter (clockwise lifts the bar) |
 | Centre | Start, cast, strike, select, buy |
 | Return | Pause menu (Resume, Tackle Box, Fishpedia, Tackle Shop, Travel, Options, Title screen); back out of a screen; quit from the title |
 | Play/Pause, Previous, Next | Your music (the game never takes them) |

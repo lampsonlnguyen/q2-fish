@@ -7,7 +7,7 @@ Q2_FLAGS = --target=mipsel-linux-gnu -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 
 HEADERS = src/fish.h src/assets.h
 SOURCES = src/game.c src/render.c build/assets.c
 OBJECTS = build/q2/game.o build/q2/render.o build/q2/assets.o build/q2/platform_q2.o
-ART = art/title.png $(wildcard art/scene_*.png) $(wildcard art/fish/*.png)
+ART = art/title.png $(wildcard art/title-menu.png) $(wildcard art/scene_*.png) $(wildcard art/fish/*.png)
 CARD = dist/.fish
 
 all: dist/q2-fish.zip

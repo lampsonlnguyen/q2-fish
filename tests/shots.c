@@ -47,6 +47,8 @@ int main(int argc, char **argv) {
     render_init();
     fish_init(&g, 7);
     ticks(&g, 10); shot(&g, "01-title");
+    fish_input(&g, "w -40"); shot(&g, "01b-title-options");
+    fish_input(&g, "w 40");
     fish_input(&g, "k d 218"); shot(&g, "02-travel");
     fish_input(&g, "k d 218"); fish_input(&g, "w -60"); ticks(&g, 40); shot(&g, "03-aim");
     fish_input(&g, "k d 218"); ticks(&g, 16);

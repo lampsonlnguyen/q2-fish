@@ -30,6 +30,7 @@ struct species_info {
 };
 
 extern const struct image_asset title_image;
+extern const int title_menu_art;
 extern const struct image_asset *const scene_images[];
 extern const struct species_info species_table[];
 extern const int species_count;

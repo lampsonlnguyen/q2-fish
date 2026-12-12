@@ -5,6 +5,7 @@
 #define PI 3.14159265f
 
 static u32 title_fb[WIDTH * HEIGHT];
+static int modern_title;
 static u32 scene_fb[SCENE_COUNT][WIDTH * HEIGHT];
 enum { THUMB_W = 108, THUMB_H = 92 };
 static u32 thumbs[SCENE_COUNT][THUMB_W * THUMB_H];   /* row-major */
@@ -46,6 +47,7 @@ static void decode(const struct image_asset *a, u32 *out) {
 
 void render_init(void) {
     decode(&title_image, title_fb);
+    modern_title = title_menu_art;
     for (int i = 0; i < SCENE_COUNT; i++) {
         decode(scene_images[i], scene_fb[i]);
         for (int y = 0; y < THUMB_H; y++) for (int x = 0; x < THUMB_W; x++) {
@@ -1049,18 +1051,38 @@ static void landing(canvas c, const struct fish *g, float tx, float ty) {
     }
 }
 
+/* Start is intentionally larger than Options. The supplied menu artwork has
+ * Start selected; recolour its gold accents and outline Options on selection. */
 static void title_screen(canvas c, const struct fish *g) {
     blit(c, title_fb);
-    int pulse = 140 + iround(fsin(g->frame * 0.2f) * 100);
-    if (g->title_sel == 0) {
-        for (int k = 0; k < 2; k++) {
-            ring(c, 187.5f, 284, 128 + k, 17 + k, 0xffffff, pulse);
+    if (modern_title) {
+        if (g->title_sel == 0) return;
+        for (int x = 105; x < 270; x++) for (int y = 207; y < 249; y++) {
+            u32 *p = c.p + (unsigned)x * c.stride + HEIGHT - 1 - y;
+            u32 v = *p;
+            unsigned r = (v >> 16) & 255, gr = (v >> 8) & 255, b = v & 255;
+            if (r > 110 && r > b + 35 && gr > b + 12)
+                *p = mixc(v, 0x7295b9, 210);
         }
-        rect_blend(c, 70, 272, 236, 25, 0xffffff, 40 + pulse / 6);
-    } else {
-        rect_blend(c, 70, 272, 236, 25, 0x000000, 90);
-        panel_blend(c, 140, 300, 96, 18, 0xffffff, 60 + pulse / 4, 0xffffff);
+        /* Options button on the approved 375x320 artwork. */
+        const int xx[8] = {142,233,241,241,233,142,134,134};
+        const int yy[8] = {251,251,259,269,277,277,269,259};
+        for (int k = 0; k < 8; k++) {
+            int j = (k + 1) % 8;
+            line(c, xx[k], yy[k], xx[j], yy[j], 0xffdc68, 256);
+            line(c, xx[k], yy[k] + 1, xx[j], yy[j] + 1, 0xffdc68, 256);
+        }
+        return;
     }
+    /* Existing legacy artwork has fixed lettering at the bottom. Replace that
+     * region with a functional two-button menu until the new art is installed. */
+    rect(c, 0, 248, WIDTH, 72, 0x102c4d);
+    panel(c, 101, 252, 173, 32, g->title_sel == 0 ? 0x285b92 : 0x183a5a,
+          g->title_sel == 0 ? 0xffd060 : 0x7795b6);
+    text_c(c, WIDTH / 2, 260, "START", 3, 0xfff4cf);
+    panel(c, 125, 290, 125, 24, g->title_sel == 1 ? 0x285b92 : 0x183a5a,
+          g->title_sel == 1 ? 0xffd060 : 0x7795b6);
+    text_c(c, WIDTH / 2, 296, "OPTIONS", 2, 0xffffff);
 }
 
 static void options_screen(canvas c, const struct fish *g) {
