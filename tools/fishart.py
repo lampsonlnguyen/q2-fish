@@ -701,6 +701,29 @@ TMMMMMMMMMMMMMMMMMMMMMMMTPPPPPPPPPP
 """,
 })
 
+# Long-necked lake monster: head, humps, flippers and tapering tail.
+EXTRA_GRIDS["nessy"] = """
+...TTTTTT
+.TTMMMMMTT
+TEWMMMMMMT
+TMMMMMMMT
+.BBBBBMMT
+......TMMT
+......TMMT
+......TMMT...........TTTTTTTT
+.......TMMT........TTMMMMMMMMTT
+.......TMMT......TTMMMMMMMMMMMMTT
+........TMMTTTTTTMMMMMPMMPMMPMMMMTT............TTTT
+.........TMMMMMMMMMMMMMMMMMMMMMMMMMTTTTTTTTTTTTMMT
+..........TMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMT
+...........TBBBBBBBBBBBBBBBBBBBBBBBBBBBBBMMMMMTT
+.............BBBBBBBBBBBBBBBBBBBBBBBBBTTTTTTTT
+................FF..FFFF......FF..FFFF
+...............FFFFFFFF......FFFFFFFF
+..............FFFFFFF.......FFFFFFF
+"""
+
+
 def from_grid(grid, look):
     cols = {"T": rgb(look["top"]), "M": rgb(look["mid"]), "B": rgb(look["belly"]),
             "F": rgb(look["fin"]), "P": rgb(look["pattern_color"]), "E": (18, 20, 26), "W": (250, 250, 245), "Q": (238, 139, 150)}

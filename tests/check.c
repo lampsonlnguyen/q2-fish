@@ -2,6 +2,7 @@
 #include "fish.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 /* answer a quick-time event the way a decent player would; 1 if one is running */
 static int play_qte(struct fish *g) {
     switch (g->qte) {
@@ -75,6 +76,24 @@ int main(void) {
     }
     assert(species_table[88].habitat_mask & (1u << HABITAT_SWAMP));
     assert(species_table[127].habitat == HABITAT_SEA);
+    assert(!strcmp(species_table[118].id, "NESSY"));
+    assert(!strcmp(species_table[44].id, "TUNA"));
+    assert(species_table[118].rarity == 4 && species_table[118].weight == 1);
+    assert(species_table[118].habitat_mask == (1u << HABITAT_LAKE));
+    assert(species_table[118].shadow == SHADOW_MASSIVE);
+    { struct fish old = {0};
+      old.rec[44] = (struct record){5, 1700};
+      old.rec[118] = (struct record){3, 2100};
+      old.rec[119] = (struct record){1, 600};
+      old.total = 9;
+      fish_migrate_legacy_tuna(&old);
+      assert(old.rec[44].count == 8 && old.rec[44].best_mm == 2100);
+      assert(!old.rec[118].count && !old.rec[118].best_mm);
+      assert(old.rec[119].count == 1 && old.total == 9);
+      old.rec[44].count = 65534; old.rec[118].count = 3;
+      fish_migrate_legacy_tuna(&old);
+      assert(old.rec[44].count == 65535 && !old.rec[118].count);
+    }
     assert(species_table[128].habitat_mask & (1u << HABITAT_POND));
     assert(species_table[131].habitat_mask & (1u << HABITAT_POND));
     assert(species_table[159].habitat == HABITAT_SWAMP);

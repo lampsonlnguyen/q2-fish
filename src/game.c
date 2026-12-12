@@ -134,6 +134,15 @@ int fish_meter_y(int units) {
     return bottom - units * (bottom - top) / 1000;
 }
 
+void fish_migrate_legacy_tuna(struct fish *g) {
+    /* Stable catalogue slots: Tuna #44, retired Yellowfin #118 (now Nessy). */
+    struct record *tuna = &g->rec[44], *old = &g->rec[118];
+    unsigned count = (unsigned)tuna->count + old->count;
+    tuna->count = (unsigned short)(count > 65535u ? 65535u : count);
+    if (old->count && old->best_mm > tuna->best_mm) tuna->best_mm = old->best_mm;
+    *old = (struct record){0, 0};
+}
+
 int fish_species_found(const struct fish *g) {
     int n = 0;
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++) n += g->rec[i].count > 0;

@@ -56,7 +56,7 @@ Winning a challenge moves the catch gauge on (PERFECT moves it further); failing
 
 ## Locations
 
-Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 160 unique catches (156 creatures, kelp and three litter items), with capacity for 256. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. New sprites and scenes are generated automatically at build time. Save v6 preserves the original 128 record slots and reads older saves.
+Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 160 unique catches (156 creatures, kelp and three litter items), with capacity for 256. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. New sprites and scenes are generated automatically at build time. Save v7 reads older saves; any retired Yellowfin Tuna records merge into Tuna, leaving Nessy undiscovered.
 
 Each location has its own painted scene and its own fish.
 
@@ -184,7 +184,7 @@ Shared habitats use a single Fishpedia record. Mammals, reptiles and birds are f
 | Hard Clam | sea | Common | 25 | plain shrimp |
 | Harbor Seal | sea | Rare | 700 | biggame |
 | Little Penguin | sea | Rare | 550 | shrimp jig |
-| Yellowfin Tuna | sea | Rare | 900 | jig biggame |
+| Nessy | lake | Legendary | 2800 | biggame |
 | Sea Otter | sea | Rare | 800 | shrimp jig |
 | Banded Sea Snake | sea | Rare | 500 | jig shrimp |
 | Conger Eel | sea | Rare | 550 | jig biggame |
@@ -232,6 +232,10 @@ Shared habitats use a single Fishpedia record. Mammals, reptiles and birds are f
 | Manta Ray | sea | Legendary | 2300 | biggame |
 | Giant Salamander | river | Legendary | 1200 | worm biggame |
 | Greater Siren | swamp, pond | Rare | 310 | worm shrimp |
+
+### Legendary lake monster
+
+**Nessy** is exclusive to Sunset Lake: a four-star legendary catch with a massive shadow, 4–8 m length, a base reward of 2,800 coins, and Big Game Plug or Golden Lure compatibility. Nessy replaces the redundant Yellowfin Tuna entry; the existing Tuna remains in the catalogue.
 
 ### Mythic fish
 
@@ -327,7 +331,7 @@ make check && make   # regenerate C assets, test and build
 3. Extract `q2-fish.zip` to the root of the microSD card. This creates the hidden `.fish/` folder.
 4. Open **Library → Games → Fishing**.
 
-Progress (coins, gear, rod wear, lures and bait balls, catches, last location) is saved to `.fish/state` (version 6, checksummed, written via temp file + rename). Older saves carry over.
+Progress (coins, gear, rod wear, lures and bait balls, catches, last location) is saved to `.fish/state` (version 7, checksummed, written via temp file + rename). Older saves carry over.
 
 ## Build from source
 

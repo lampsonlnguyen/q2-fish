@@ -51,6 +51,7 @@ static struct fish g;
 #define SAVE_MAGIC_V4 0x46495334u
 #define SAVE_MAGIC_V5 0x46495335u
 #define SAVE_MAGIC_V6 0x46495336u
+#define SAVE_MAGIC_V7 0x46495337u /* same layout as v6, new meaning of slot 118 */
 #define V5_SPECIES 128
 #define OLD_SPECIES 64
 struct saved_v1 { u32 magic, coins, caught, record; };
@@ -112,7 +113,7 @@ static void load(void) {
     if(fd<0) return;
     long n=sc(SYS_read,fd,(long)&io,sizeof io,0,0,0);
     sc(SYS_close,fd,0,0,0,0,0);
-    if(n==(long)sizeof io.v6 && io.v6.magic==SAVE_MAGIC_V6 && io.v6.check==fnv(&io.v6,sizeof io.v6-4)) {
+    if(n==(long)sizeof io.v6 && (io.v6.magic==SAVE_MAGIC_V6 || io.v6.magic==SAVE_MAGIC_V7) && io.v6.check==fnv(&io.v6,sizeof io.v6-4)) {
         g.coins=io.v6.coins; g.total=io.v6.total;
         g.wheel_speed=io.v6.wheel_speed<3?io.v6.wheel_speed:1; g.hints=io.v6.hints!=0;
         g.scene=io.v6.scene<SCENE_COUNT?io.v6.scene:0;
@@ -124,6 +125,7 @@ static void load(void) {
         g.ball_on=io.v6.ball_on<=BALL_KINDS?io.v6.ball_on:0;
         g.ball_left=g.ball_on?io.v6.ball_left:0;
         for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v6.rec[i];
+        if(io.v6.magic==SAVE_MAGIC_V6) { fish_migrate_legacy_tuna(&g); g.dirty=1; }
     } else if(n==(long)sizeof io.v5 && io.v5.magic==SAVE_MAGIC_V5 && io.v5.check==fnv(&io.v5,sizeof io.v5-4)) {
         g.coins=io.v5.coins; g.total=io.v5.total;
         g.wheel_speed=io.v5.wheel_speed<3?io.v5.wheel_speed:1; g.hints=io.v5.hints!=0;
@@ -136,6 +138,7 @@ static void load(void) {
         g.ball_on=io.v5.ball_on<=BALL_KINDS?io.v5.ball_on:0;
         g.ball_left=g.ball_on?io.v5.ball_left:0;
         for(int i=0;i<V5_SPECIES;i++) g.rec[i]=io.v5.rec[i];
+        fish_migrate_legacy_tuna(&g); g.dirty=1;
     } else if(n==(long)sizeof io.v4 && io.v4.magic==SAVE_MAGIC_V4 && io.v4.check==fnv(&io.v4,sizeof io.v4-4)) {
         g.coins=io.v4.coins; g.total=io.v4.total;
         g.wheel_speed=io.v4.wheel_speed<3?io.v4.wheel_speed:1; g.hints=io.v4.hints!=0;
@@ -165,7 +168,7 @@ static void load(void) {
 }
 static void save(void) {
     memset(&io,0,sizeof io);
-    io.v6.magic=SAVE_MAGIC_V6; io.v6.coins=g.coins; io.v6.total=g.total;
+    io.v6.magic=SAVE_MAGIC_V7; io.v6.coins=g.coins; io.v6.total=g.total;
     io.v6.wheel_speed=(unsigned char)g.wheel_speed; io.v6.hints=(unsigned char)g.hints;
     io.v6.scene=(unsigned char)g.scene; io.v6.lure_eq=(unsigned char)g.lure_eq;
     for(int i=0;i<GEAR_LINES;i++) io.v6.gear[i]=g.gear[i];
