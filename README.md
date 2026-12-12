@@ -14,7 +14,7 @@ The loop is modelled on Animal Crossing (shadows, nibbles, strike) and Stardew V
 2. **Wait.** The fish swims over and nibbles. The bobber twitches 0–2 times. **Don't strike yet.**
 3. **Strike.** On the real bite the bobber plunges and a **!** appears. Press **Centre** quickly. Rarer fish give you less time.
 4. **Reel.** A catch meter appears on the right. Turn the wheel **clockwise** to lift the green bar, stop and it sinks, and anticlockwise pulls it down. Keep the fish icon inside the green bar to fill the progress gauge. If the gauge empties, the fish escapes.
-5. **Catch.** Each catch shows its species, size, rarity and coins. First catches are marked **NEW!** and pay double, and bigger fish set a **RECORD!**
+5. **Catch.** The fish leaps out of the water on your line, so you only see what you hooked now. Each catch then shows its species, size, rarity and coins. First catches are marked **NEW!** and pay double, and bigger fish set a **RECORD!**
 6. **Upgrade.** Spend coins in the **Tackle Shop** (pause menu, or tap the red tackle box in the top bar).
 
 ![Tackle shop](docs/screenshots/10-shop.png)

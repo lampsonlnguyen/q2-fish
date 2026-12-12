@@ -242,7 +242,8 @@ static void land_catch(struct fish *g) {
     g->hold = 0;
     if (g->spawn_t < 50) g->spawn_t = 50;
     ripple(g, g->bob_x, g->bob_y, 1);
-    set_state(g, ST_CAUGHT);
+    g->land_x = g->bob_x; g->land_y = g->bob_y;
+    set_state(g, ST_LANDING);   /* reveal the fish before the card */
 }
 
 static void update_shadows(struct fish *g) {
@@ -383,6 +384,10 @@ void fish_tick(struct fish *g) {
         if (g->state_t > g->bite_window) escape(g, ESC_SLOW);
         break;
     case ST_FIGHT: update_fight(g); break;
+    case ST_LANDING:
+        if (g->state_t == 6 || g->state_t == 12) ripple(g, g->land_x + (g->state_t == 6 ? -6 : 7), g->land_y, 0);
+        if (g->state_t >= LAND_TICKS) set_state(g, ST_CAUGHT);
+        break;
     case ST_ESCAPED:
         if (g->state_t > 100) to_aim(g);
         break;
@@ -427,6 +432,9 @@ void fish_press(struct fish *g) {
         else to_aim(g);                            /* nothing biting: reel back in */
         break;
     case ST_BITE: start_fight(g); break;
+    case ST_LANDING:
+        if (g->state_t > LAND_FLY) set_state(g, ST_CAUGHT);   /* skip the hold, not the leap */
+        break;
     case ST_CAUGHT:
         if (g->state_t > 12) to_aim(g);
         break;

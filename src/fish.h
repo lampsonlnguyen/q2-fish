@@ -12,10 +12,12 @@ enum { ROD_BASE_X = -6, ROD_BASE_Y = 330, ROD_TIP_X = 118, ROD_TIP_Y = 92 };
 enum { METER_X = 324, METER_Y = 34, METER_H = 228 };
 /* Tackle shop rows (screen px), shared by renderer and touch. */
 enum { SHOP_TOP = 58, SHOP_ROW = 48 };
+/* Pull-up reveal: the fish leaps from the water to here, then the card shows. */
+enum { LAND_X = 188, LAND_Y = 112, LAND_FLY = 20, LAND_TICKS = 40 };
 
 enum state {
     ST_TITLE, ST_OPTIONS, ST_AIM, ST_CAST, ST_WAIT, ST_BITE, ST_FIGHT,
-    ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_SHOP, ST_EXIT
+    ST_LANDING, ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_SHOP, ST_EXIT
 };
 enum escape_reason { ESC_NONE, ESC_EARLY, ESC_SLOW, ESC_LOST, ESC_RECALL };
 enum shadow_mode { SH_EMPTY, SH_WANDER, SH_APPROACH, SH_NIBBLE, SH_HOOKED, SH_FLEE };
@@ -72,6 +74,7 @@ struct fish {
     int hold;              /* centre or touch held */
     int reel_angle;        /* 0..1023, spins with the wheel */
     float hook_x, hook_y;  /* where the fish was hooked */
+    float land_x, land_y;  /* where it left the water */
     /* result */
     int catch_species, catch_mm, catch_new, catch_record, catch_coins, escape;
     /* progress */

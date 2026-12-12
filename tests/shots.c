@@ -35,7 +35,8 @@ int main(int argc, char **argv) {
     shot(&g, "6-reel");
     g.catch_species = 4; /* show the bass card */
     while (g.state == ST_FIGHT) { if (g.fish_pos > g.bar_pos + 100 || g.bar_vel < -12) fish_input(&g, "w -14"); fish_tick(&g); }
-    if (g.state == ST_CAUGHT) { ticks(&g, 24); shot(&g, "7-caught"); }
+    if (g.state == ST_LANDING) { ticks(&g, 9); shot(&g, "7a-pullup"); ticks(&g, 20); shot(&g, "7b-reveal"); ticks(&g, LAND_TICKS); }
+    if (g.state == ST_CAUGHT) { ticks(&g, 24); shot(&g, "7c-caught"); }
     fish_input(&g, "k d 218"); fish_input(&g, "k u 170"); ticks(&g, 2); shot(&g, "8-pause");
     fish_input(&g, "w -34"); fish_input(&g, "k d 218");
     g.coins = 520; g.gear[GEAR_ROD] = 1; g.gear[GEAR_BOBBER] = 2; fish_input(&g, "w -34"); shot(&g, "10-shop");

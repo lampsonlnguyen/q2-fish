@@ -53,6 +53,11 @@ int main(void) {
         assert(g.state == ST_FIGHT);
         fish_render(&g, frame, HEIGHT);
         autoplay(&g, 30 * 60);
+        if (g.state == ST_LANDING) {
+            fish_render(&g, frame, HEIGHT);
+            fish_input(&g, "k d 218"); assert(g.state == ST_LANDING); /* leap can't be skipped */
+            ticks(&g, LAND_TICKS); assert(g.state == ST_CAUGHT);
+        }
         assert(g.state == ST_CAUGHT || g.state == ST_ESCAPED);
         fish_render(&g, frame, HEIGHT);
         if (g.state == ST_CAUGHT) {

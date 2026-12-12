@@ -248,6 +248,7 @@ static void rod_tip(const struct fish *g, float *tx, float *ty) {
     float bend = 0;
     if (g->state == ST_FIGHT) bend = g->in_bar ? 10 : 16;
     else if (g->state == ST_BITE) bend = 8;
+    else if (g->state == ST_LANDING) bend = g->state_t < LAND_FLY ? 12 - g->state_t / 2 : 3;
     float sway = g->state == ST_FIGHT ? fsin(g->frame * 0.9f) * 2 : 0;
     if (g->state == ST_CAST) {
         float t = g->state_t / 16.0f;
@@ -573,6 +574,42 @@ static void shop_screen(canvas c, const struct fish *g) {
     }
 }
 
+
+/* Fish pulled out of the water: leaps on an arc to LAND_X/LAND_Y, wiggling,
+ * then hangs on the line with a glow until the catch card takes over. */
+static void landing(canvas c, const struct fish *g, float tx, float ty) {
+    const struct sprite_asset *s = species_table[g->catch_species].sprite;
+    int t = g->state_t, scale = s->w > 34 ? 2 : 3;
+    float k = t < LAND_FLY ? (float)t / LAND_FLY : 1;
+    float e = 1 - (1 - k) * (1 - k);                 /* ease out */
+    float x = g->land_x + (LAND_X - g->land_x) * e;
+    float y = g->land_y + (LAND_Y - g->land_y) * e - sin_0pi(PI * k) * 34;
+    if (t >= LAND_FLY) y += fsin((t - LAND_FLY) * 0.35f) * 2;
+    int w = s->w * scale, h = s->h * scale;
+    int flip = t < LAND_FLY ? (t / 3) % 2 : 0;      /* thrashing on the way up */
+    if (t >= LAND_FLY) {
+        int glow = (t - LAND_FLY) * 14; if (glow > 160) glow = 160;
+        sunburst(c, iround(x), iround(y), 46 + (t - LAND_FLY), g->frame, 0xffe9a0, glow);
+        ellipse(c, x, y, w * 0.55f, h * 0.9f, 0xfff4c8, glow / 2);
+    }
+    /* line to the mouth (sprites face left; flipped, the mouth is on the right) */
+    float mx = flip ? x + w / 2.0f - 2 : x - w / 2.0f + 2;
+    draw_line(c, tx, ty, mx, y, 1);
+    sprite(c, s, iround(x - w / 2.0f), iround(y - h / 2.0f), scale, flip);
+    /* drips and spray */
+    for (int i = 0; i < 6; i++) {
+        float age = (float)((t + i * 5) % 18);
+        float dx = x + (float)((i * 37) % (w > 8 ? w : 8)) - w / 2.0f;
+        float dy = y + h / 2.0f + age * age * 0.12f;
+        if (t < LAND_TICKS - 4 && dy < g->land_y + 4) ellipse(c, dx, dy, 1.2f, 1.6f, 0xe8f8ff, 220);
+    }
+    if (t < 8) for (int i = 0; i < 8; i++) {
+        float a = PI * (0.1f + 0.8f * i / 7.0f);
+        float r = 4 + t * 2.2f;
+        ellipse(c, g->land_x + fcos(a) * r * 1.4f, g->land_y - fsin(a) * r + t * 0.6f, 1.5f, 1.5f, 0xffffff, 230 - t * 25);
+    }
+}
+
 static void title_screen(canvas c, const struct fish *g) {
     blit(c, title_fb);
     int pulse = 140 + iround(fsin(g->frame * 0.2f) * 100);
@@ -688,6 +725,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
             text_raw(c, bx - 4, by + 3 - jump, "!", 2, 0xe2463a);
         }
     }
+    if (st == ST_LANDING) landing(c, g, tx, ty);
     draw_rod(c, rs, tx, ty);
     hud(c, g);
     if (st == ST_FIGHT) draw_meter(c, g);
