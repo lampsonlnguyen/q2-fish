@@ -12,7 +12,7 @@ CARD = dist/.fish
 
 all: dist/q2-fish.zip
 
-build/assets.c: tools/gen_assets.py tools/paint_scene.py tools/fishart.py data/species.py $(ART)
+build/assets.c: tools/gen_assets.py tools/paint_scene.py data/species.py $(ART)
 	$(PYTHON) tools/gen_assets.py $@
 
 build/q2/%.o: src/%.c $(HEADERS)
@@ -56,14 +56,12 @@ screenshots: build/shots
 docs: screenshots sprites
 	$(PYTHON) tools/docs.py build/ppm
 
-# Repaint art from the generators. Hand-edited fish PNGs are kept unless sprites-force.
+# Refresh the labelled reference sheet from the committed PNGs; never repaint source art.
 sprites:
-	$(PYTHON) tools/fishart.py art/fish --sheet docs/fish-sheet.png
-sprites-force:
-	$(PYTHON) tools/fishart.py art/fish --force --sheet docs/fish-sheet.png
+	$(PYTHON) tools/sprite_sheet.py
 scenes:
 	$(PYTHON) tools/paint_scene.py art
 
 clean:
 	rm -rf build dist
-.PHONY: all check clean screenshots docs sprites sprites-force scenes
+.PHONY: all check clean screenshots docs sprites scenes
