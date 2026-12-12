@@ -23,7 +23,7 @@ enum behavior { BEHAVE_SMOOTH, BEHAVE_MIXED, BEHAVE_DART, BEHAVE_SINKER, BEHAVE_
 struct species_info {
     const char *id, *name, *quip;
     unsigned char habitat, rarity, weight, shadow, behavior, difficulty;
-    unsigned short min_mm, max_mm;
+    unsigned short min_mm, max_mm, value;
     const struct sprite_asset *sprite;
 };
 

@@ -225,7 +225,7 @@ static void draw_ripples(canvas c, const struct fish *g) {
     }
 }
 
-static void draw_bobber(canvas c, float x, float y, int dip, int frame) {
+static void draw_bobber(canvas c, float x, float y, int dip, int frame, u32 top) {
     int bx = iround(x), by = iround(y);
     if (dip >= 999) { /* pulled under: just a swirl */
         ellipse(c, bx, by + 1, 5, 2, 0x0b3f63, 160);
@@ -237,7 +237,7 @@ static void draw_bobber(canvas c, float x, float y, int dip, int frame) {
     ellipse(c, bx + 0.5f, by + 0.5f, 4.5f, 4.5f, 0x2a1418, 256);
     ellipse(c, bx + 0.5f, by + 0.5f, 3.5f, 3.5f, 0xf2f2ee, 256);
     for (int j = -4; j <= 0; j++) for (int i = -4; i <= 4; i++)
-        if ((i + 0.5f) * (i + 0.5f) + (j + 0.5f) * (j + 0.5f) <= 12.5f) put(c, bx + i, by + j, j == -4 || i == -4 || i == 4 ? 0x2a1418 : 0xe2463a);
+        if ((i + 0.5f) * (i + 0.5f) + (j + 0.5f) * (j + 0.5f) <= 12.5f) put(c, bx + i, by + j, j == -4 || i == -4 || i == 4 ? 0x2a1418 : top);
     put(c, bx - 1, by - 2, 0xffb0a0);
     rect(c, bx, by - 7, 1, 3, 0x2a1418);
     /* waterline: hide the bottom quarter */
@@ -261,6 +261,9 @@ static void rod_tip(const struct fish *g, float *tx, float *ty) {
 
 static void draw_rod(canvas c, const struct fish *g, float tx, float ty) {
     const float bx = ROD_BASE_X, by = ROD_BASE_Y;
+    u32 rodc = g->gear[GEAR_ROD] ? gear_table[GEAR_ROD][g->gear[GEAR_ROD]].color : 0xd87a2a;
+    u32 hl = mixc(rodc, 0xffffff, 110);
+    u32 reelc = gear_table[GEAR_REEL][g->gear[GEAR_REEL]].color;
     /* gentle curve: control point pulled toward the bend */
     float mx = (bx + tx) / 2 - (ty - by) * 0.06f, my = (by + ty) / 2 + (tx - bx) * 0.03f;
     float px = bx, py = by;
@@ -268,10 +271,10 @@ static void draw_rod(canvas c, const struct fish *g, float tx, float ty) {
         float t = i / 24.0f, u = 1 - t;
         float x = u * u * bx + 2 * u * t * mx + t * t * tx, y = u * u * by + 2 * u * t * my + t * t * ty;
         float r = 4.6f - t * 3.6f;
-        u32 col = t < 0.32f ? 0x6a3a20 : 0xd87a2a;
+        u32 col = t < 0.32f ? 0x6a3a20 : rodc;
         thick(c, px, py, x, y, r + 1, 0x2a1810);
         thick(c, px, py, x, y, r, col);
-        if (t >= 0.32f) line(c, iround(px), iround(py - r * 0.5f), iround(x), iround(y - r * 0.5f), 0xf5b060, 256);
+        if (t >= 0.32f) line(c, iround(px), iround(py - r * 0.5f), iround(x), iround(y - r * 0.5f), hl, 256);
         if (i == 13 || i == 18 || i == 22) ellipse(c, x + 1, y + 2, 2, 2, 0xb8c0c8, 256);
         px = x; py = y;
     }
@@ -282,8 +285,8 @@ static void draw_rod(canvas c, const struct fish *g, float tx, float ty) {
     /* reel */
     int rx = 42, ry = 284;
     ellipse(c, rx, ry, 17, 17, 0x1c2430, 256);
-    ellipse(c, rx, ry, 15, 15, 0x9aa4ae, 256);
-    ellipse(c, rx - 2, ry - 2, 11, 11, 0xc8d0d8, 256);
+    ellipse(c, rx, ry, 15, 15, reelc, 256);
+    ellipse(c, rx - 2, ry - 2, 11, 11, mixc(reelc, 0xffffff, 80), 256);
     ellipse(c, rx, ry, 5, 5, 0x5a6470, 256);
     float a = g->reel_angle * (2 * PI / 1024);
     for (int k = 0; k < 3; k++) {
@@ -364,6 +367,9 @@ static void hud(canvas c, const struct fish *g) {
     fmt_u(buf, (unsigned)fish_species_found(g)); cat(sp, buf); cat(sp, "/");
     fmt_u(buf, (unsigned)species_count); cat(sp, buf);
     text(c, 178, 7, sp, 1, 0xd8f0ff);
+    /* shop button: a little tackle box */
+    rect(c, 311, 8, 18, 10, 0x0a1424); rect(c, 312, 9, 16, 8, 0xd8403a); rect(c, 312, 12, 16, 1, 0x7a1e1e);
+    rect(c, 317, 5, 6, 3, 0x0a1424); rect(c, 318, 6, 4, 2, 0xd8403a);
     /* pause button */
     rect(c, 349, 5, 3, 12, 0xffffff); rect(c, 355, 5, 3, 12, 0xffffff);
     if (g->save_failed) text(c, 8, 28, "SAVE ERROR", 1, 0xffa080);
@@ -445,6 +451,128 @@ static void catch_card(canvas c, const struct fish *g) {
     if (g->state_t > 20 && (g->frame / 12) % 2) text(c, x + 12, y + h - 18, "CENTRE >", 1, 0xa8c8e0);
 }
 
+
+/* 28x28 gear icons */
+static void gear_icon(canvas c, int ln, int tier, int x, int y) {
+    u32 col = gear_table[ln][tier].color, dark = 0x14202c;
+    switch (ln) {
+    case GEAR_ROD:
+        thick(c, x + 4, y + 25, x + 25, y + 3, 2.2f, dark);
+        thick(c, x + 4, y + 25, x + 25, y + 3, 1.3f, col);
+        thick(c, x + 3, y + 26, x + 9, y + 19, 2.4f, 0xc89a64);
+        ellipse(c, x + 11, y + 20, 3.5f, 3.5f, dark, 256);
+        ellipse(c, x + 11, y + 20, 2.5f, 2.5f, 0xb8c0c8, 256);
+        break;
+    case GEAR_REEL:
+        ellipse(c, x + 13, y + 14, 11, 11, dark, 256);
+        ellipse(c, x + 13, y + 14, 9.5f, 9.5f, col, 256);
+        ellipse(c, x + 12, y + 13, 6, 6, mixc(col, 0xffffff, 90), 256);
+        ellipse(c, x + 13, y + 14, 2.5f, 2.5f, dark, 256);
+        thick(c, x + 13, y + 14, x + 24, y + 6, 1.4f, dark);
+        ellipse(c, x + 24, y + 6, 3, 3, 0xd87a2a, 256);
+        break;
+    case GEAR_HOOK:
+        thick(c, x + 16, y + 3, x + 16, y + 17, 1.9f, dark);
+        thick(c, x + 16, y + 3, x + 16, y + 17, 1.0f, col);
+        for (int k = 0; k <= 12; k++) {
+            float a = PI * k / 12;
+            float hx = x + 11 + fcos(a) * 5, hy = y + 17 + fsin(a) * 6;
+            ellipse(c, hx, hy, 2, 2, dark, 256);
+        }
+        for (int k = 0; k <= 12; k++) {
+            float a = PI * k / 12;
+            ellipse(c, x + 11 + fcos(a) * 5, y + 17 + fsin(a) * 6, 1, 1, col, 256);
+        }
+        thick(c, x + 6, y + 17, x + 8, y + 12, 1.0f, col);
+        ellipse(c, x + 16, y + 3, 2.5f, 2.5f, dark, 256);
+        if (tier >= 2) { line(c, x + 6, y + 13, x + 9, y + 15, dark, 256); }
+        break;
+    default:
+        rect(c, x + 13, y + 1, 2, 6, dark);
+        ellipse(c, x + 14, y + 16, 10, 10, dark, 256);
+        ellipse(c, x + 14, y + 16, 8.5f, 8.5f, 0xf2f2ee, 256);
+        for (int j = -9; j <= 0; j++) for (int i = -9; i <= 9; i++)
+            if ((i + 0.5f) * (i + 0.5f) + (j + 0.5f) * (j + 0.5f) <= 72) put(c, x + 14 + i, y + 16 + j, col);
+        rect(c, x + 5, y + 16, 19, 1, dark);
+        put(c, x + 10, y + 11, 0xffffff); put(c, x + 11, y + 10, 0xffffff);
+        if (tier == 3) { line(c, x + 14, y + 6, x + 20, y + 0, 0xe8d8ff, 256); line(c, x + 15, y + 6, x + 22, y + 2, 0xa86ae8, 256); }
+        break;
+    }
+}
+
+static void pips(canvas c, int x, int y, int level) {
+    for (int i = 0; i < GEAR_TIERS; i++) {
+        rect(c, x + i * 9, y, 7, 7, 0x0a1424);
+        rect(c, x + i * 9 + 1, y + 1, 5, 5, i <= level ? 0xffc83a : 0x2a4058);
+    }
+}
+
+static void shop_screen(canvas c, const struct fish *g) {
+    char buf[24];
+    blit(c, scene_fb[SCENE_LAKE]);
+    dim(c, 150);
+    panel(c, 14, 8, 347, 304, 0x183a5a, 0x0a1424);
+    rect(c, 18, 12, 339, 38, 0x8a5a2e);
+    rect(c, 18, 48, 339, 2, 0x5a3a1e);
+    for (int x = 18; x < 357; x += 24) rect(c, x, 12, 1, 36, 0x7a4e26);
+    text(c, 30, 20, "TACKLE SHOP", 2, 0xffe070);
+    fmt_u(buf, g->coins);
+    int cw = text_w(buf, 2);
+    coin(c, 340 - cw - 14, 24);
+    text(c, 344 - cw, 20, buf, 2, 0xffd86a);
+    for (int i = 0; i < GEAR_LINES; i++) {
+        int ry = SHOP_TOP + i * SHOP_ROW, lvl = g->gear[i];
+        int maxed = lvl + 1 >= GEAR_TIERS;
+        const struct gear_tier *cur = &gear_table[i][lvl], *next = maxed ? cur : &gear_table[i][lvl + 1];
+        int sel = g->shop_sel == i;
+        if (sel) panel(c, 22, ry, 331, SHOP_ROW - 4, 0x2f6a94, 0xe8f4ff);
+        else panel_blend(c, 22, ry, 331, SHOP_ROW - 4, 0x000000, 70, 0x0a1424);
+        rect(c, 28, ry + 6, 32, 32, 0x0f2438);
+        gear_icon(c, i, lvl, 30, ry + 8);
+        text(c, 68, ry + 6, gear_line_names[i], 1, 0xa8c8e0);
+        pips(c, 68 + text_w(gear_line_names[i], 1) + 8, ry + 6, lvl);
+        text(c, 68, ry + 18, cur->name, 1, 0xffffff);
+        char nx[32] = "NEXT: ";
+        cat(nx, maxed ? "FULLY UPGRADED" : next->name);
+        text(c, 68, ry + 30, nx, 1, sel ? 0xbfe8ff : 0x7fa0b8);
+        if (maxed) text(c, 340 - text_w("MAX", 2), ry + 14, "MAX", 2, 0x8ae070);
+        else {
+            fmt_u(buf, next->price);
+            u32 pc = g->coins >= next->price ? 0xffd86a : 0xe87060;
+            int w = text_w(buf, 2);
+            coin(c, 340 - w - 12, ry + 18);
+            text(c, 342 - w, ry + 14, buf, 2, pc);
+        }
+    }
+    int by = SHOP_TOP + GEAR_LINES * SHOP_ROW;
+    if (g->shop_sel == GEAR_LINES) panel(c, 130, by + 14, 115, 28, 0x2f6a94, 0xe8f4ff);
+    text_c(c, WIDTH / 2, by + 21, "BACK", 2, 0xffffff);
+    if (g->shop_sel < GEAR_LINES) { /* what the next tier does */
+        int i = g->shop_sel, lvl = g->gear[i];
+        char ft[48];
+        if (lvl + 1 >= GEAR_TIERS) { ft[0] = 0; cat(ft, gear_line_names[i]); cat(ft, " IS FULLY UPGRADED"); }
+        else {
+            const struct gear_tier *a = &gear_table[i][lvl], *b = &gear_table[i][lvl + 1];
+            static const char *what[GEAR_LINES] = { "CATCH BAR ", "REEL SPEED ", "STRIKE TIME +", "LURE RANGE " };
+            char n[12];
+            ft[0] = 0; cat(ft, what[i]);
+            if (i == GEAR_HOOK) { fmt_u(n, (unsigned)(b->stat * 1000 / TICK_HZ / 10)); cat(ft, n); cat(ft, "0 MS"); }
+            else { fmt_u(n, (unsigned)a->stat); cat(ft, n); cat(ft, " > "); fmt_u(n, (unsigned)b->stat); cat(ft, n); }
+            if (b->bonus > a->bonus) cat(ft, i == GEAR_HOOK ? ", GRIPS BETTER" : ", RARER FISH");
+        }
+        text_c(c, WIDTH / 2, by + 3, ft, 1, 0xffe9a8);
+    }
+    if (g->shop_msg && g->shop_msg_t < 50) {
+        static const char *msgs[4] = { "", "UPGRADED!", "NOT ENOUGH COINS", "ALREADY MAXED" };
+        u32 mc[4] = { 0, 0x8ae070, 0xffa080, 0xffe070 };
+        int my = 150 - (g->shop_msg_t < 6 ? 6 - g->shop_msg_t : 0);
+        int w = text_w(msgs[g->shop_msg], 2) + 20;
+        panel(c, (WIDTH - w) / 2 - 2, my - 2, w + 4, 34, mc[g->shop_msg], mc[g->shop_msg]);
+        panel(c, (WIDTH - w) / 2, my, w, 30, 0x0a1a2c, 0x0a1a2c);
+        text_c(c, WIDTH / 2, my + 8, msgs[g->shop_msg], 2, mc[g->shop_msg]);
+    }
+}
+
 static void title_screen(canvas c, const struct fish *g) {
     blit(c, title_fb);
     int pulse = 140 + iround(fsin(g->frame * 0.2f) * 100);
@@ -480,13 +608,13 @@ static void options_screen(canvas c, const struct fish *g) {
 
 static void pause_menu(canvas c, const struct fish *g) {
     dim(c, 130);
-    panel(c, 72, 60, 231, 228, 0x183a5a, 0x0a1424);
-    text_c(c, WIDTH / 2, 76, "PAUSED", 2, 0xffe070);
-    static const char *items[4] = { "RESUME", "OPTIONS", "TITLE SCREEN", "QUIT GAME" };
-    for (int i = 0; i < 4; i++) {
-        int ry = 108 + i * 40;
-        if (i == g->pause_sel) panel(c, 84, ry, 207, 34, 0x3a8ab8, 0xe8f4ff);
-        text_c(c, WIDTH / 2, ry + 10, items[i], 2, 0xffffff);
+    panel(c, 72, 50, 231, 248, 0x183a5a, 0x0a1424);
+    text_c(c, WIDTH / 2, 64, "PAUSED", 2, 0xffe070);
+    static const char *items[5] = { "RESUME", "TACKLE SHOP", "OPTIONS", "TITLE SCREEN", "QUIT GAME" };
+    for (int i = 0; i < 5; i++) {
+        int ry = 96 + i * 38;
+        if (i == g->pause_sel) panel(c, 84, ry, 207, 32, 0x3a8ab8, 0xe8f4ff);
+        text_c(c, WIDTH / 2, ry + 9, items[i], 2, 0xffffff);
     }
 }
 
@@ -504,6 +632,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     canvas c = { fb, stride };
     if (g->state == ST_TITLE) { title_screen(c, g); return; }
     if (g->state == ST_OPTIONS) { options_screen(c, g); return; }
+    if (g->state == ST_SHOP) { shop_screen(c, g); return; }
     const struct fish *v = g;
     int st = g->state == ST_PAUSE ? g->back_state : g->state;
 
@@ -537,7 +666,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
         float t = g->state_t / 16.0f;
         float x = tx + (g->cast_x - tx) * t, y = ty + (g->cast_y - ty) * t - sin_0pi(PI * t) * 60;
         draw_line(c, tx, ty, x, y, 1);
-        draw_bobber(c, x, y - 4, 0, 0);
+        draw_bobber(c, x, y - 4, 0, 0, gear_table[GEAR_BOBBER][g->gear[GEAR_BOBBER]].color);
     } else if (line_out) {
         int taut = st == ST_FIGHT || st == ST_BITE;
         draw_line(c, tx, ty, g->bob_x, g->bob_y, taut);
@@ -550,7 +679,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
             }
             ellipse(c, g->bob_x, g->bob_y + 1, 7, 2.5f, 0xffffff, 120);
         } else {
-            draw_bobber(c, g->bob_x, g->bob_y, g->dip, g->frame);
+            draw_bobber(c, g->bob_x, g->bob_y, g->dip, g->frame, gear_table[GEAR_BOBBER][g->gear[GEAR_BOBBER]].color);
         }
         if (st == ST_BITE) {
             int bx = iround(g->bob_x), by = iround(g->bob_y) - 34;

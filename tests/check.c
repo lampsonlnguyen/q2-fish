@@ -60,6 +60,7 @@ int main(void) {
             const struct species_info *sp = &species_table[g.catch_species];
             assert(g.catch_mm >= sp->min_mm && g.catch_mm <= sp->max_mm);
             assert(g.rec[g.catch_species].count >= 1 && g.dirty);
+            assert(g.catch_coins >= sp->value * 6 / 10 - 1 && g.catch_coins <= sp->value * 15 / 10 + sp->value);
             g.dirty = 0;
             ticks(&g, 13);
         } else escaped++, ticks(&g, 9);
@@ -92,13 +93,41 @@ int main(void) {
     fish_input(&g, "k d 218"); assert(g.state == ST_FIGHT);
     /* bad input is ignored */
     fish_input(&g, "w"); fish_input(&g, "w x"); fish_input(&g, "t d 9999 1"); fish_input(&g, "k"); fish_input(&g, "");
+    /* tackle shop: open from pause, buy with the wheel and Centre */
+    fish_input(&g, "k u 170"); fish_input(&g, "w -34"); assert(g.pause_sel == 1);
+    fish_input(&g, "k d 218"); assert(g.state == ST_SHOP && g.shop_back == ST_FIGHT);
+    fish_render(&g, frame, HEIGHT);
+    g.coins = 100;
+    fish_input(&g, "k d 218"); assert(g.shop_msg == 2 && g.gear[GEAR_ROD] == 0 && g.coins == 100); /* rod costs 120 */
+    fish_input(&g, "w -34"); assert(g.shop_sel == GEAR_REEL);
+    fish_input(&g, "k d 218"); assert(g.shop_msg == 1 && g.gear[GEAR_REEL] == 1 && g.coins == 10);
+    g.coins = 999999;
+    for (int i = 0; i < 6; i++) fish_input(&g, "k d 218");
+    assert(g.gear[GEAR_REEL] == GEAR_TIERS - 1 && g.shop_msg == 3);
+    fish_render(&g, frame, HEIGHT);
+    fish_input(&g, "w -300"); assert(g.shop_sel == GEAR_LINES);
+    fish_input(&g, "k d 218"); assert(g.state == ST_FIGHT);
+    /* gear changes the game: rod bar size, hook bite window */
+    assert(fish_buy(&g, GEAR_ROD) == 1 && fish_buy(&g, GEAR_HOOK) == 1);
+    fish_input(&g, "k u 170"); fish_input(&g, "k d 218");
+    for (int n = 0; n < 3000 && g.state == ST_FIGHT; n++) fish_tick(&g);
+    ticks(&g, 120); assert(g.state == ST_AIM);
+    fish_input(&g, "k d 218"); ticks(&g, 16); wait_bite(&g);
+    assert(g.bite_window == 26 - species_table[g.sh[g.hooked].species].difficulty / 9 + gear_table[GEAR_HOOK][1].stat);
+    fish_input(&g, "k d 218"); assert(g.state == ST_FIGHT && g.bar_size == gear_table[GEAR_ROD][1].stat);
+    /* touch: tackle-box button opens the shop outside a fight */
+    for (int n = 0; n < 3000 && g.state == ST_FIGHT; n++) fish_tick(&g);
+    ticks(&g, 120); assert(g.state == ST_AIM);
+    fish_input(&g, "t u 320 12"); assert(g.state == ST_SHOP); fish_input(&g, "k u 170"); assert(g.state == ST_AIM);
+    /* tiers are priced in increasing order */
+    for (int l = 0; l < GEAR_LINES; l++) for (int t = 1; t < GEAR_TIERS; t++) assert(gear_table[l][t].price > gear_table[l][t - 1].price);
     /* reset progress needs two presses */
-    fish_input(&g, "k u 170"); fish_input(&g, "w -34"); fish_input(&g, "k d 218"); assert(g.state == ST_OPTIONS);
+    fish_input(&g, "k u 170"); fish_input(&g, "w -68"); fish_input(&g, "k d 218"); assert(g.state == ST_OPTIONS);
     fish_input(&g, "w -68"); assert(g.opt_sel == 2);
     fish_input(&g, "k d 218"); assert(g.total > 0 && g.reset_armed);
-    fish_input(&g, "k d 218"); assert(g.total == 0 && fish_species_found(&g) == 0);
+    fish_input(&g, "k d 218"); assert(g.total == 0 && fish_species_found(&g) == 0 && g.gear[GEAR_ROD] == 0);
     fish_input(&g, "k u 170"); assert(g.state == ST_PAUSE);
-    fish_input(&g, "w -200"); fish_input(&g, "k d 218"); assert(g.state == ST_EXIT);
+    fish_input(&g, "w -300"); assert(g.pause_sel == 4); fish_input(&g, "k d 218"); assert(g.state == ST_EXIT);
     puts("Q2 Fishing gameplay and renderer tests passed");
     return 0;
 }

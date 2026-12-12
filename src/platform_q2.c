@@ -47,6 +47,7 @@ __asm__(".text\n.set noreorder\n.globl sc\nsc:\n"
 static struct fish g;
 #define SAVE_MAGIC_V1 0x46495331u
 #define SAVE_MAGIC_V2 0x46495332u
+#define SAVE_MAGIC_V3 0x46495333u
 struct saved_v1 { u32 magic, coins, caught, record; };
 struct saved_v2 {
     u32 magic, coins, total;
@@ -54,12 +55,19 @@ struct saved_v2 {
     struct record rec[MAX_SPECIES];
     u32 check;
 };
-static union { struct saved_v1 v1; struct saved_v2 v2; } io;
+struct saved_v3 {
+    u32 magic, coins, total;
+    unsigned char wheel_speed, hints, pad[2];
+    unsigned char gear[8];
+    struct record rec[MAX_SPECIES];
+    u32 check;
+};
+static union { struct saved_v1 v1; struct saved_v2 v2; struct saved_v3 v3; } io;
 void *memset(void *dest, int value, __SIZE_TYPE__ n) { unsigned char *p=dest; while(n--) *p++=(unsigned char)value; return dest; }
 void *memcpy(void *dest, const void *src, __SIZE_TYPE__ n) { unsigned char *p=dest; const unsigned char *s=src; while(n--) *p++=*s++; return dest; }
-static u32 checksum(const struct saved_v2 *s) {
-    const unsigned char *p=(const unsigned char *)s; u32 h=2166136261u;
-    for(unsigned i=0;i<sizeof *s-sizeof s->check;i++) { h^=p[i]; h*=16777619u; }
+static u32 fnv(const void *v, unsigned n) {
+    const unsigned char *p=v; u32 h=2166136261u;
+    for(unsigned i=0;i<n;i++) { h^=p[i]; h*=16777619u; }
     return h;
 }
 static void load(void) {
@@ -67,7 +75,12 @@ static void load(void) {
     if(fd<0) return;
     long n=sc(SYS_read,fd,(long)&io,sizeof io,0,0,0);
     sc(SYS_close,fd,0,0,0,0,0);
-    if(n==(long)sizeof io.v2 && io.v2.magic==SAVE_MAGIC_V2 && io.v2.check==checksum(&io.v2)) {
+    if(n==(long)sizeof io.v3 && io.v3.magic==SAVE_MAGIC_V3 && io.v3.check==fnv(&io.v3,sizeof io.v3-4)) {
+        g.coins=io.v3.coins; g.total=io.v3.total;
+        g.wheel_speed=io.v3.wheel_speed<3?io.v3.wheel_speed:1; g.hints=io.v3.hints!=0;
+        for(int i=0;i<GEAR_LINES;i++) g.gear[i]=io.v3.gear[i]<GEAR_TIERS?io.v3.gear[i]:0;
+        for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v3.rec[i];
+    } else if(n==(long)sizeof io.v2 && io.v2.magic==SAVE_MAGIC_V2 && io.v2.check==fnv(&io.v2,sizeof io.v2-4)) {
         g.coins=io.v2.coins; g.total=io.v2.total;
         g.wheel_speed=io.v2.wheel_speed<3?io.v2.wheel_speed:1; g.hints=io.v2.hints!=0;
         for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v2.rec[i];
@@ -77,13 +90,14 @@ static void load(void) {
 }
 static void save(void) {
     memset(&io,0,sizeof io);
-    io.v2.magic=SAVE_MAGIC_V2; io.v2.coins=g.coins; io.v2.total=g.total;
-    io.v2.wheel_speed=(unsigned char)g.wheel_speed; io.v2.hints=(unsigned char)g.hints;
-    for(int i=0;i<MAX_SPECIES;i++) io.v2.rec[i]=g.rec[i];
-    io.v2.check=checksum(&io.v2);
+    io.v3.magic=SAVE_MAGIC_V3; io.v3.coins=g.coins; io.v3.total=g.total;
+    io.v3.wheel_speed=(unsigned char)g.wheel_speed; io.v3.hints=(unsigned char)g.hints;
+    for(int i=0;i<GEAR_LINES;i++) io.v3.gear[i]=g.gear[i];
+    for(int i=0;i<MAX_SPECIES;i++) io.v3.rec[i]=g.rec[i];
+    io.v3.check=fnv(&io.v3,sizeof io.v3-4);
     int fd=(int)sc(SYS_open,(long)SAVE_TEMP,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0644,0,0,0);
     if(fd<0) { g.save_failed=1; return; }
-    int ok=sc(SYS_write,fd,(long)&io.v2,sizeof io.v2,0,0,0)==(long)sizeof io.v2 && sc(SYS_fsync,fd,0,0,0,0,0)==0;
+    int ok=sc(SYS_write,fd,(long)&io.v3,sizeof io.v3,0,0,0)==(long)sizeof io.v3 && sc(SYS_fsync,fd,0,0,0,0,0)==0;
     if(sc(SYS_close,fd,0,0,0,0,0)) ok=0;
     g.save_failed=!ok || sc(SYS_rename,(long)SAVE_TEMP,(long)SAVE_FILE,0,0,0,0)!=0;
     if(g.save_failed) sc(SYS_unlink,(long)SAVE_TEMP,0,0,0,0,0);

@@ -37,6 +37,9 @@ int main(int argc, char **argv) {
     while (g.state == ST_FIGHT) { if (g.fish_pos > g.bar_pos + 100 || g.bar_vel < -12) fish_input(&g, "w -14"); fish_tick(&g); }
     if (g.state == ST_CAUGHT) { ticks(&g, 24); shot(&g, "7-caught"); }
     fish_input(&g, "k d 218"); fish_input(&g, "k u 170"); ticks(&g, 2); shot(&g, "8-pause");
-    fish_input(&g, "w -34"); fish_input(&g, "k d 218"); shot(&g, "9-options");
+    fish_input(&g, "w -34"); fish_input(&g, "k d 218");
+    g.coins = 520; g.gear[GEAR_ROD] = 1; g.gear[GEAR_BOBBER] = 2; fish_input(&g, "w -34"); shot(&g, "10-shop");
+    fish_input(&g, "k d 218"); ticks(&g, 3); shot(&g, "11-shop-bought");
+    fish_input(&g, "k u 170"); fish_input(&g, "w -34"); fish_input(&g, "k d 218"); shot(&g, "9-options");
     return 0;
 }

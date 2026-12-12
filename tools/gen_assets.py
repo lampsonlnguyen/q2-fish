@@ -96,10 +96,11 @@ def main():
         lo, hi = s["size_cm"]
         assert 1 <= s["rarity"] <= 4 and 0 <= s["difficulty"] <= 100 and 1 <= s["shadow"] <= 4
         assert len(s["quip"]) <= 34, s["quip"]
-        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s}" % (
+        assert 1 <= s["value"] <= 60000
+        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s}" % (
             cstr(s["id"]), cstr(s["name"]), cstr(s["quip"]), HABITATS.index(s["habitat"]),
             s["rarity"], s["weight"], s["shadow"], BEHAVIORS.index(s["behavior"]),
-            s["difficulty"], lo * 10, hi * 10, s["id"]))
+            s["difficulty"], lo * 10, hi * 10, s["value"], s["id"]))
     out.append("const struct species_info species_table[]={\n%s\n};" % ",\n".join(rows))
     out.append(f"const int species_count={len(SPECIES)};")
     assert len(SPECIES) <= 64

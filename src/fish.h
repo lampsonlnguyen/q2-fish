@@ -10,10 +10,12 @@ enum { WATER_X0 = 136, WATER_X1 = 312, WATER_Y0 = 172, WATER_Y1 = 270 };
 enum { ROD_BASE_X = -6, ROD_BASE_Y = 330, ROD_TIP_X = 118, ROD_TIP_Y = 92 };
 /* Catch meter (screen px). */
 enum { METER_X = 324, METER_Y = 34, METER_H = 228 };
+/* Tackle shop rows (screen px), shared by renderer and touch. */
+enum { SHOP_TOP = 58, SHOP_ROW = 48 };
 
 enum state {
     ST_TITLE, ST_OPTIONS, ST_AIM, ST_CAST, ST_WAIT, ST_BITE, ST_FIGHT,
-    ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_EXIT
+    ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_SHOP, ST_EXIT
 };
 enum escape_reason { ESC_NONE, ESC_EARLY, ESC_SLOW, ESC_LOST, ESC_RECALL };
 enum shadow_mode { SH_EMPTY, SH_WANDER, SH_APPROACH, SH_NIBBLE, SH_HOOKED, SH_FLEE };
@@ -28,11 +30,25 @@ struct ripple { float x, y; int age, big; };
 
 struct record { unsigned short count, best_mm; };
 
+/* Tackle shop: four gear lines, five tiers each (tier 0 is the starter kit). */
+enum { GEAR_ROD, GEAR_REEL, GEAR_HOOK, GEAR_BOBBER, GEAR_LINES, GEAR_TIERS = 5 };
+struct gear_tier {
+    const char *name, *effect;
+    unsigned price;
+    int stat;   /* rod: bar size; reel: progress per tick; hook: extra bite ticks;
+                   bobber: notice radius px */
+    int bonus;  /* hook: slower progress loss; bobber: rare-fish boost in % */
+    u32 color;
+};
+extern const struct gear_tier gear_table[GEAR_LINES][GEAR_TIERS];
+extern const char *const gear_line_names[GEAR_LINES];
+
 struct fish {
     int state, back_state, opt_back;
     unsigned rng, frame;
     /* menus */
     int title_sel, opt_sel, pause_sel, reset_armed, menu_acc;
+    int shop_sel, shop_back, shop_msg, shop_msg_t; /* msg: 1 bought, 2 too poor, 3 maxed */
     /* settings */
     int wheel_speed; /* 0 slow, 1 normal, 2 fast */
     int hints;
@@ -60,6 +76,7 @@ struct fish {
     int catch_species, catch_mm, catch_new, catch_record, catch_coins, escape;
     /* progress */
     unsigned coins, total;
+    unsigned char gear[GEAR_LINES];
     struct record rec[MAX_SPECIES];
     int dirty, save_failed;
 };
@@ -72,6 +89,8 @@ void fish_back(struct fish *);
 void fish_wheel(struct fish *, int clockwise_units);
 void fish_touch(struct fish *, int kind, int x, int y);
 int fish_species_found(const struct fish *);
+int fish_buy(struct fish *, int line);   /* 1 bought, 2 too poor, 3 maxed */
+void fish_open_shop(struct fish *);
 void fish_aim_point(int aim, float *x, float *y);
 int fish_meter_y(int units);
 
