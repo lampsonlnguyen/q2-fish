@@ -522,7 +522,7 @@ def cypress_swamp():
     return wetland(True)
 
 
-SCENES = {"lake": sunset_lake, "river": pine_river, "sea": coral_bay, "pond": lily_pond, "swamp": cypress_swamp"}
+SCENES = {"lake": sunset_lake, "river": pine_river, "sea": coral_bay, "pond": lily_pond, "swamp": cypress_swamp}
 
 
 def main():

@@ -67,7 +67,14 @@ int main(void) {
     assert(g.lures[0] == 5 && g.rod_dur == rod_durability[0]);
     for (int i = 0; i < species_count; i++) assert(species_table[i].bait);
     /* Appended catch records must not shift existing save indices. */
-    assert(species_count == 88 && MAX_SPECIES == 128 && SCENE_COUNT == 5);
+    assert(species_count == 128 && MAX_SPECIES == 128 && SCENE_COUNT == 5);
+    for (int i = 88; i < species_count; i++) {
+        assert(species_table[i].sprite->w && species_table[i].sprite->h);
+        assert(species_table[i].habitat_mask & (1u << species_table[i].habitat));
+        assert(species_table[i].min_mm <= species_table[i].max_mm);
+    }
+    assert(species_table[88].habitat_mask & (1u << HABITAT_SWAMP));
+    assert(species_table[127].habitat == HABITAT_SEA);
     assert(species_table[0].habitat_mask & (1u << HABITAT_POND));
     assert(species_table[0].habitat_mask & (1u << HABITAT_SWAMP));
     assert(species_table[54].habitat == HABITAT_SEA && species_table[54].rarity == 2);

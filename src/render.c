@@ -855,7 +855,7 @@ static void row_box(canvas c, int y, int sel) {
 }
 
 static void shop_screen(canvas c, const struct fish *g) {
-    char buf[48], n[12];
+    char buf[96], n[12];
     blit(c, scene_fb[g->scene]);
     dim(c, 150);
     panel(c, 14, 8, 347, 304, 0x183a5a, 0x0a1424);

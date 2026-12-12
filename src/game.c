@@ -551,7 +551,7 @@ static void update_fight(struct fish *g) {
     const struct species_info *sp = &species_table[s->species];
     float d = sp->difficulty;
     if (g->qte_flash > 0) g->qte_flash--;
-    if (g->qte) { update_qte(g, (int)d); goto water; }
+    if (g->qte) { update_qte(g, (int)d); if (g->state != ST_FIGHT) return; goto water; }
     if (--g->next_qte <= 0 && g->progress < 880 && g->grace <= 0) { start_qte(g, sp); goto water; }
     /* player: reel clockwise to lift the catch bar, gravity pulls it down */
     float thrust = g->wheel_tick * 0.55f * wheel_pct[g->wheel_speed] / 100.0f;

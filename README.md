@@ -31,7 +31,7 @@ Touch is not used.
 
 ![A round of fishing](docs/gameplay.png)
 
-1. **Pick a spot.** Start opens **Travel**. Sunset Lake is open; Pine River opens at 6 kinds of fish caught and Coral Bay at 15.
+1. **Pick a spot.** Start opens **Travel**. Sunset Lake and Lily Pond are open; Pine River opens at 6 unique catches, Coral Bay at 15 and Cypress Swamp at 25.
 2. **Aim.** Turn the wheel to move the target and press **Centre** to cast near a shadow. Landing right on top of one scares it off.
 3. **Wait.** The fish swims over and nibbles (the bobber twitches). **Don't strike yet.**
 4. **Strike.** On the real bite the bobber plunges and a **!** appears. Press **Centre** quickly.
@@ -56,7 +56,7 @@ Winning a challenge moves the catch gauge on (PERFECT moves it further); failing
 
 ## Locations
 
-Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 88 unique catches (84 creatures, kelp, three litter items), with room for 128. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. New sprites and scenes are generated automatically at build time. Save v5 preserves the original 64 record slots.
+Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 128 unique catches (including aquatic animals, kelp and three litter items). Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. New sprites and scenes are generated automatically at build time. Save v5 preserves the original 64 record slots.
 
 Each location has its own painted scene and its own fish.
 
@@ -66,7 +66,7 @@ In play:
 
 ![Locations in play](docs/locations.png)
 
-## Catch catalogue (88 unique entries)
+## Catch catalogue (128 unique entries)
 
 Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifish, a fin means a shark or an Ocean Sunfish. Rarer fish favour deeper water (cast farther out). **Every fish only bites on certain baits** (last column): with no lure only common fish bite, and the Golden Lure works on everything. Caught fish show their baits in the Fishpedia.
 
@@ -147,6 +147,54 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 
 Kelp and occasional litter can also be hooked. Trash has a low spawn weight and minimal coin value, and is recorded in the Fishpedia like other catches.
 
+
+### Additional aquatic animals (40 new entries)
+
+Shared habitats use a single Fishpedia record. Mammals, reptiles and birds are fantasy collect-and-release encounters, not realistic angling targets. Values, rarity, size ranges and lure compatibility are game balance settings.
+
+| Catch | Locations | Rarity | Coins | Bait |
+| --- | --- | --- | ---: | --- |
+| Tadpole | pond, swamp | Common | 8 | plain worm |
+| Tree Frog | pond, swamp | Uncommon | 70 | worm |
+| Common Toad | pond, swamp | Common | 32 | plain worm |
+| Pond Snail | pond, lake, swamp | Common | 9 | plain dough |
+| Ramshorn Snail | pond, lake | Uncommon | 30 | dough |
+| Freshwater Shrimp | pond, river, swamp | Common | 22 | plain worm shrimp |
+| Freshwater Clam | pond, river, lake | Common | 18 | plain dough |
+| Freshwater Mussel | river, lake, pond | Uncommon | 55 | dough |
+| Axolotl | pond, lake | Rare | 350 | worm shrimp |
+| Newt | pond, swamp | Uncommon | 85 | worm |
+| Red-eared Slider | pond, lake, swamp | Uncommon | 125 | worm dough |
+| Platypus | river, pond | Legendary | 1200 | shrimp spinner |
+| River Otter | river, lake, swamp | Rare | 600 | spinner shrimp |
+| Nile Crocodile | swamp, river | Legendary | 2500 | biggame |
+| Hippopotamus | swamp, river | Legendary | 3000 | biggame |
+| Spectacled Caiman | swamp, river | Rare | 850 | biggame |
+| Mudpuppy | lake, river, swamp | Uncommon | 115 | worm shrimp |
+| Electric Eel | river, swamp | Legendary | 1800 | biggame spinner |
+| Freshwater Eel | river, lake, swamp | Rare | 300 | worm spinner |
+| Mudskipper | swamp, sea | Uncommon | 110 | worm shrimp |
+| Bottlenose Dolphin | sea | Legendary | 1700 | biggame |
+| Orca | sea | Legendary | 4500 | biggame |
+| Common Octopus | sea | Uncommon | 230 | jig shrimp |
+| Giant Pacific Octopus | sea | Legendary | 2500 | jig biggame |
+| Pink Shrimp | sea | Common | 25 | plain shrimp |
+| American Lobster | sea | Rare | 450 | shrimp jig |
+| Oyster | sea | Uncommon | 65 | plain shrimp |
+| Hard Clam | sea | Common | 25 | plain shrimp |
+| Harbor Seal | sea | Rare | 700 | biggame |
+| Little Penguin | sea | Rare | 550 | shrimp jig |
+| Yellowfin Tuna | sea | Rare | 900 | jig biggame |
+| Sea Otter | sea | Rare | 800 | shrimp jig |
+| Banded Sea Snake | sea | Rare | 500 | jig shrimp |
+| Conger Eel | sea | Rare | 550 | jig biggame |
+| Mantis Shrimp | sea | Rare | 380 | shrimp jig |
+| Scallop | sea | Uncommon | 90 | plain shrimp |
+| Green Sea Turtle | sea | Rare | 600 | shrimp jig |
+| Walrus | sea | Legendary | 2500 | biggame |
+| Manatee | sea, swamp | Legendary | 1900 | biggame |
+| Narwhal | sea | Legendary | 2900 | biggame |
+
 ### Mythic fish
 
 Once in a while a mythic fish shows up: a glinting shadow (Moby Dick even spouts). They're the hardest fights in the game. A Golden Lure and a Golden Ball each make them about three times more likely.
@@ -218,7 +266,7 @@ A catch pays its fish's value, 0.6× for a small one up to 1.5× for a trophy. P
 
 - [x] Core fishing: shadows, nibbles, strike, wheel-reel catch meter, pull-up reveal
 - [x] Gear progression: fish values, tackle shop
-- [x] Catalogue: 64 catches, three locations with unlocks, Fishpedia
+- [x] Catalogue: 128 catches, five locations with unlocks, Fishpedia
 - [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick)
 - [ ] Sound effects. Plan: switch `q2app` to `audio=2` with an in-game **Sound** option. With it off, the game leaves the sound and the music keys to the player (as now); with it on, the game asks for the sound via `/tmp/q2-fish.audio`, the same way q2-arcade's Music in Games works.
 - [ ] Time of day and seasons (fish that only appear at night), Fishpedia completion rewards
