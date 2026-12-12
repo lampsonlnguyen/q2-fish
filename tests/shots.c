@@ -62,5 +62,14 @@ int main(int argc, char **argv) {
     if (g.state == ST_LANDING) { ticks(&g, LAND_TICKS); }
     if (g.state == ST_CAUGHT) { ticks(&g, 24); shot(&g, "17-sea-caught"); }
     fish_input(&g, "k d 218"); fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "w -136"); fish_input(&g, "k d 218"); shot(&g, "18-options");
+    /* one frame per rod for docs/rods.png */
+    fish_init(&g, 3);
+    fish_input(&g, "k d 218"); fish_input(&g, "k d 218");
+    for (int i = 0; i < MAX_SHADOWS; i++) g.sh[i].mode = SH_EMPTY;
+    g.spawn_t = 99999; g.hints = 0;
+    for (int t = 0; t < GEAR_TIERS; t++) {
+        char name[16]; snprintf(name, sizeof name, "rod-%d", t);
+        g.gear[GEAR_ROD] = (unsigned char)t; shot(&g, name);
+    }
     return 0;
 }

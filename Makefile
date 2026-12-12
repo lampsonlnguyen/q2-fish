@@ -52,6 +52,10 @@ screenshots: build/shots
 	./build/shots build/ppm
 	$(PYTHON) tools/ppm2png.py build/ppm docs/screenshots
 
+# README picture sheets (docs/*.png) from the screenshots and art.
+docs: screenshots sprites
+	$(PYTHON) tools/docs.py build/ppm
+
 # Repaint art from the generators. Hand-edited fish PNGs are kept unless sprites-force.
 sprites:
 	$(PYTHON) tools/fishart.py art/fish --sheet docs/fish-sheet.png
@@ -62,4 +66,4 @@ scenes:
 
 clean:
 	rm -rf build dist
-.PHONY: all check clean screenshots sprites sprites-force scenes
+.PHONY: all check clean screenshots docs sprites sprites-force scenes

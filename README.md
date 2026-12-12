@@ -6,8 +6,7 @@ A relaxing pixel-art fishing game for the **Shanling Q2** running **Q2 Pod**. Sp
 
 The waiting is modelled on Animal Crossing: you see only shadows, in AC's sizes from tiny to huge, plus narrow eels and fins cutting the surface. You don't know what you've hooked until it leaps out of the water. The reeling is modelled on Stardew Valley's catch meter, driven by the wheel.
 
-![Title](docs/screenshots/01-title.png) ![Reeling](docs/screenshots/06-reel.png)
-![Coral Bay](docs/screenshots/16-sea.png) ![Fishpedia](docs/screenshots/11-fishpedia.png)
+![Title](docs/screenshots/01-title.png)
 
 ## Controls
 
@@ -24,6 +23,8 @@ Touch is not used.
 
 ## How to play
 
+![A round of fishing](docs/gameplay.png)
+
 1. **Pick a spot.** Start opens **Travel**. Sunset Lake is open; Pine River opens at 6 kinds of fish caught and Coral Bay at 15.
 2. **Aim.** Turn the wheel to move the target and press **Centre** to cast near a shadow. Landing right on top of one scares it off.
 3. **Wait.** The fish swims over and nibbles (the bobber twitches). **Don't strike yet.**
@@ -31,6 +32,16 @@ Touch is not used.
 5. **Reel.** Keep the fish icon inside the green bar by turning the wheel clockwise (stop and the bar sinks). The species stays hidden until you land it.
 6. **Catch.** The fish leaps out on your line, then the card shows its name, size, rarity and coins. **NEW!** catches pay double.
 7. **Upgrade** in the **Tackle Shop** and track your collection in the **Fishpedia**.
+
+## Locations
+
+Each location has its own painted scene and its own fish.
+
+![Location backgrounds](docs/scenes.png)
+
+In play:
+
+![Locations in play](docs/locations.png)
 
 ## Fish (50 species)
 
@@ -101,13 +112,21 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Great White Shark | Fin | 300–600 cm | Legendary | 1500 |
 | Oarfish | Huge | 300–800 cm | Legendary | 900 |
 
+All 50 sprites:
+
 ![Fish sprites](docs/fish-sheet.png)
+
+## Menus
+
+![Title, travel, pause, Fishpedia and shop](docs/menus.png)
 
 ## Fishpedia
 
 All fish in a grid, grouped by location. Fish you've caught show in colour with their longest size, catch count, value and catch line. Fish you haven't caught show as a silhouette with where to look and their shadow size.
 
 ## Tackle shop
+
+![The five rods](docs/rods.png)
 
 | Gear | Upgrade effect | Tiers (price) |
 | --- | --- | --- |
@@ -155,6 +174,7 @@ sudo apt-get install -y git clang lld gcc make python3 python3-pil zip unzip fil
 make check         # host gameplay tests
 make               # dist/q2-fish.zip
 make screenshots   # docs/screenshots/*.png from the host renderer
+make docs          # README sheets: docs/gameplay.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
 ```
 
 ## Technical notes
