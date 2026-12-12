@@ -87,7 +87,7 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Crucian Carp | Small | 15–35 cm | Common | 16 | no lure, dough, worm |
 | Killifish | Tiny | 2–5 cm | Uncommon | 30 | no lure, worm |
 | Giant Snakehead | Very large | 50–100 cm | Rare | 550 | spinner |
-| Balloon Fish | Large | 35–65 cm | Legendary | 1800 | dough |
+| Magical Carp | Large | 35–65 cm | Legendary | 1800 | dough |
 | Pond Turtle | Medium | 15–35 cm | Uncommon | 130 | worm, dough |
 | Old Boot | Small | 15–30 cm | Common | 1 | no lure, worm, dough |
 
@@ -232,6 +232,8 @@ Shared habitats use a single Fishpedia record. Mammals, reptiles and birds are f
 | Manta Ray | sea | Legendary | 2300 | biggame |
 | Giant Salamander | river | Legendary | 1200 | worm biggame |
 | Greater Siren | swamp, pond | Rare | 310 | worm shrimp |
+
+Magical Carp replaces Balloon Fish at the same save index, retaining catch counts and size records. Its shimmering violet scales and golden flowing fins distinguish it from Golden Koi.
 
 ### Legendary lake monster
 

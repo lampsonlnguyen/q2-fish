@@ -125,6 +125,10 @@ int main(void) {
     assert(species_table[54].habitat == HABITAT_SEA && species_table[54].rarity == 2);
     assert(species_table[55].habitat == HABITAT_LAKE && species_table[55].rarity == 4);
     assert(species_table[55].weight == 1);
+    assert(!strcmp(species_table[55].id, "MAGICALCARP"));
+    assert(!strcmp(species_table[55].name, "MAGICAL CARP"));
+    assert(species_table[55].habitat_mask == (1u << HABITAT_LAKE));
+    assert(species_table[55].value == 1800);
     for (int i = 54; i < 64; i++) {
         assert(species_table[i].sprite->w && species_table[i].sprite->h);
         assert(species_table[i].weight > 0);
