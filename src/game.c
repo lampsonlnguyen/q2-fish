@@ -214,6 +214,18 @@ static int pick_mythic(struct fish *g) {
     return n ? pick[range(g, 0, n - 1)] : -1;
 }
 
+/* Nessy is Legendary, but uses a separate ultra-rare encounter roll.
+ * Never enters the ordinary weighted pool (catalogue weight = 0).
+ * Same boosts as mythics, but 40 times lower base roll than Ghost Koi. */
+static int pick_nessy(struct fish *g, int must_accept) {
+    enum { NESSY = 118 }; /* stable Fishpedia/save index */
+    if (g->scene != SCENE_LAKE) return -1;
+    if (must_accept && !fish_accepts(g, NESSY)) return -1;
+    for (int i = 0; i < MAX_SHADOWS; i++)
+        if (g->sh[i].mode != SH_EMPTY && g->sh[i].species == NESSY) return -1;
+    return range(g, 0, 9999) < mythic_mul(g) ? NESSY : -1;
+}
+
 static void new_wander_target(struct fish *g, struct shadow *s) {
     s->tx = (float)range(g, WATER_X0 + 6, WATER_X1 - 6);
     s->ty = (float)range(g, WATER_Y0 + 4, WATER_Y1 - 4);
@@ -226,6 +238,7 @@ static void spawn_shadow_ex(struct fish *g, struct shadow *s, int must_accept) {
     s->x = (float)range(g, WATER_X0 + 10, WATER_X1 - 10);
     s->y = (float)range(g, WATER_Y0 + 6, WATER_Y1 - 6);
     int m = pick_mythic(g);
+    if (m < 0) m = pick_nessy(g, must_accept);
     s->species = m >= 0 ? m : pick_species(g, s->y, must_accept);
     s->size = species_table[s->species].shadow;
     s->speed = 0.25f + (float)range(g, 0, 20) / 100.0f;

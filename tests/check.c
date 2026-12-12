@@ -78,9 +78,32 @@ int main(void) {
     assert(species_table[127].habitat == HABITAT_SEA);
     assert(!strcmp(species_table[118].id, "NESSY"));
     assert(!strcmp(species_table[44].id, "TUNA"));
-    assert(species_table[118].rarity == 4 && species_table[118].weight == 1);
+    assert(species_table[118].rarity == 4 && species_table[118].weight == 0);
     assert(species_table[118].habitat_mask == (1u << HABITAT_LAKE));
     assert(species_table[118].shadow == SHADOW_MASSIVE);
+    /* Sample unboosted lake spawns with deterministic, dispersed seeds.
+       Nessy must occur but less often than every other eligible lake catch. */
+    {
+        unsigned seed = 13579u, counts[MAX_SPECIES] = {0};
+        struct fish sample;
+        for (int k = 0; k < 50000; k++) {
+            seed = seed * 1664525u + 1013904223u;
+            fish_init(&sample, seed);
+            int nessy = 0;
+            for (int j = 0; j < MAX_SHADOWS; j++) {
+                if (sample.sh[j].mode == SH_EMPTY) continue;
+                int si = sample.sh[j].species;
+                counts[si]++;
+                nessy += si == 118;
+            }
+            assert(nessy <= 1);
+        }
+        assert(counts[118] > 0);
+        for (int i = 0; i < species_count; i++)
+            if (i != 118 && (species_table[i].habitat_mask & (1u << HABITAT_LAKE)))
+                assert(counts[118] < counts[i]);
+        printf("Nessy: %u of 150000 initial lake shadows\n", counts[118]);
+    }
     { struct fish old = {0};
       old.rec[44] = (struct record){5, 1700};
       old.rec[118] = (struct record){3, 2100};

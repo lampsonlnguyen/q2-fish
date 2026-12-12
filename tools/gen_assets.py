@@ -106,7 +106,7 @@ def main():
         assert 1 <= s["rarity"] <= 5 and 0 <= s["difficulty"] <= 100 and 1 <= s["shadow"] <= 9
         assert len(s["quip"]) <= 34, s["quip"]
         assert 0 < lo <= hi <= 6553, s["id"]
-        assert 1 <= s["value"] <= 60000 and (s["weight"] > 0) == (s["rarity"] < 5)
+        assert 1 <= s["value"] <= 60000 and (s["weight"] > 0) == (s["rarity"] < 5 and s["id"] != "nessy")
         mask = 0
         for b in s["bait"].split():
             mask |= 1 << BAITS.index(b)

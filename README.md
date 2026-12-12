@@ -235,7 +235,7 @@ Shared habitats use a single Fishpedia record. Mammals, reptiles and birds are f
 
 ### Legendary lake monster
 
-**Nessy** is exclusive to Sunset Lake: a four-star legendary catch with a massive shadow, 4–8 m length, a base reward of 2,800 coins, and Big Game Plug or Golden Lure compatibility. Nessy replaces the redundant Yellowfin Tuna entry; the existing Tuna remains in the catalogue.
+**Nessy** is exclusive to Sunset Lake: a four-star legendary catch with a massive shadow, 4–8 m length, a base reward of 2,800 coins, and Big Game Plug or Golden Lure compatibility. Nessy is the rarest encounter in Sunset Lake, despite its four-star Legendary label: its special roll is 1 in 10,000 eligible spawn attempts (0.01%), after the normal mythic roll, versus Ghost Koi's 4 in 1,000 base roll (0.4%). Mythic-boosting lures and bait balls also multiply Nessy's special roll, up to 9 in 10,000 (0.09%). Only one Nessy shadow may exist at a time. Nessy replaces the redundant Yellowfin Tuna entry; the existing Tuna remains in the catalogue.
 
 ### Mythic fish
 
@@ -315,7 +315,7 @@ A catch pays its fish's value, 0.6× for a small one up to 1.5× for a trophy. P
 
 ## Adding a fish
 
-Every species lives in [`data/species.py`](data/species.py): name, location, rarity, spawn weight, size range, shadow class, meter behaviour, difficulty, value, the baits it bites on, catch line and sprite look (body shape, colours, fins, pattern). Mythic fish have rarity 5 and weight 0 (they only arrive as special spawns). Append new fish at the end: saves store records by position.
+Every species lives in [`data/species.py`](data/species.py): name, location, rarity, spawn weight, size range, shadow class, meter behaviour, difficulty, value, the baits it bites on, catch line and sprite look (body shape, colours, fins, pattern). Mythic fish have rarity 5 and weight 0 (they only arrive as special spawns). Nessy is a special exception: rarity 4 and weight 0, with its own rarer spawn roll. Append new fish at the end: saves store records by position.
 
 ```sh
 make sprites         # paint art/fish/<id>.png for new entries (keeps hand-edited PNGs)
