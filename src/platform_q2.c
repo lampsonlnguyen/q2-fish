@@ -30,6 +30,13 @@ __asm__(".text\n.set noreorder\n.globl sc\nsc:\n"
 #define SYS_socket 4183
 #define SYS_poll 4188
 #define SYS_clock_gettime 4263
+#define SYS_exit_group 4246
+#define SYS_fork 4002
+#define SYS_execve 4011
+#define SYS_kill 4037
+#define SYS_wait4 4114
+#define SYS_send 4178
+#define SYS_socketpair 4184
 
 #define FBIOGET_VSCREENINFO 0x4600
 #define FBIOGET_FSCREENINFO 0x4602
@@ -156,6 +163,7 @@ static void load(void) {
                 for(int i=0;i<DAILY_COUNT;i++) g.daily[i]=io.v8.daily[i];
                 for(int i=0;i<MAX_SPECIES/32;i++) g.caught_today[i]=io.v8.caught_today[i];
             }
+            g.sfx_off=io.v8.pad[0]==1;   /* kept even if the challenges were stale */
         }
     } else if(n==(long)sizeof io.v5 && io.v5.magic==SAVE_MAGIC_V5 && io.v5.check==fnv(&io.v5,sizeof io.v5-4)) {
         g.coins=io.v5.coins; g.total=io.v5.total;
@@ -211,6 +219,7 @@ static void save(void) {
     io.v6.check=fnv(&io.v6,sizeof io.v6-4);
     io.v8.base.magic=SAVE_MAGIC_V8; io.v8.base.check=fnv(&io.v8.base,sizeof io.v8.base-4);
     io.v8.daily_day=g.daily_day; io.v8.bonus_done=(unsigned char)g.daily_bonus_done;
+    io.v8.pad[0]=(unsigned char)(g.sfx_off!=0);
     for(int i=0;i<DAILY_COUNT;i++) io.v8.daily[i]=g.daily[i];
     for(int i=0;i<MAX_SPECIES/32;i++) io.v8.caught_today[i]=g.caught_today[i];
     io.v8.check=fnv(&io.v8,sizeof io.v8-4);
@@ -251,7 +260,123 @@ static void update_day(void) {
     clock_local_day(tz_index,(long long)(unsigned long)now[0],&day,&sec);
     fish_set_day(&g,day,sec);
 }
-int q2_main(void) {
+/* ---- sound ----
+ * q2app says audio=2: the game starts with the music player keeping the sound
+ * and asks for it in /tmp/q2-fish.audio. Q2 Pod (with the "audio2" capability)
+ * answers by replacing the file with the output device and, on Bluetooth or
+ * USB, the volume; "music" gives the sound back (internals.md, "A game that
+ * switches the sound"). While the game has it, q2-fish-sfx, a small program
+ * linked against the Q2's alsa-lib, plays the effects the game queues. */
+#define AUDIO_FILE "/tmp/q2-fish.audio"
+#define AUDIO_TEMP "/tmp/q2-fish.audio.new"
+#define SFX_WORKER "/mnt/mmc/.fish/q2-fish-sfx"
+static char **env_vars;
+static int audio_caps, sfx_fd=-1, sfx_pid=-1, asked_ms;
+static unsigned read_text(const char *path,char *out,unsigned size) {
+    int fd=(int)sc(SYS_open,(long)path,O_CLOEXEC,0,0,0,0);
+    if(fd<0) return 0;
+    long n=sc(SYS_read,fd,(long)out,size-1,0,0,0);
+    sc(SYS_close,fd,0,0,0,0,0);
+    unsigned used=n>0?(unsigned)n:0;
+    out[used]=0;
+    return used;
+}
+static int has_word(const char *text,const char *word) {
+    for(const char *p=text;*p;p++) {
+        if(p!=text && p[-1]!=' ' && p[-1]!='\n' && p[-1]!='\t') continue;
+        int i=0;
+        while(word[i] && p[i]==word[i]) i++;
+        if(!word[i] && (!p[i]||p[i]==' '||p[i]=='\n'||p[i]=='\t')) return 1;
+    }
+    return 0;
+}
+static void audio_request(const char *what) {
+    int fd=(int)sc(SYS_open,(long)AUDIO_TEMP,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0644,0,0,0);
+    if(fd<0) return;
+    unsigned n=0; while(what[n]) n++;
+    sc(SYS_write,fd,(long)what,n,0,0,0);
+    sc(SYS_close,fd,0,0,0,0,0);
+    sc(SYS_rename,(long)AUDIO_TEMP,(long)AUDIO_FILE,0,0,0,0);
+}
+static void sfx_stop(void) {
+    if(sfx_fd>=0) { sc(SYS_close,sfx_fd,0,0,0,0,0); sfx_fd=-1; }   /* the worker ends when this closes */
+    if(sfx_pid>0) {
+        long status=0;
+        for(int i=0;i<40;i++) {                                     /* up to 200 ms, then make sure */
+            if(sc(SYS_wait4,sfx_pid,(long)&status,1,0,0,0)==sfx_pid) { sfx_pid=-1; return; }
+            struct { int fd; short events,revents; } none={-1,0,0};
+            sc(SYS_poll,(long)&none,1,5,0,0,0);
+        }
+        sc(SYS_kill,sfx_pid,9,0,0,0,0);
+        sc(SYS_wait4,sfx_pid,(long)&status,0,0,0,0);
+        sfx_pid=-1;
+    }
+}
+/* answer: "DEVICE" or "DEVICE VOLUME" */
+static int sfx_start(char *answer) {
+    char *dev=answer,*vol=0;
+    for(char *p=answer;*p;p++) {
+        if(*p=='\n'||*p=='\r') { *p=0; break; }
+        if(*p==' ' && !vol) { *p=0; vol=p+1; }
+    }
+    if(!*dev) return 0;
+    int fd[2];
+    if(sc(SYS_socketpair,1,1,0,(long)fd,0,0)) return 0;        /* AF_UNIX, SOCK_STREAM */
+    long pid=sc(SYS_fork,0,0,0,0,0,0);
+    if(pid==0) {
+        sc(SYS_close,fd[0],0,0,0,0,0);
+        char digits[12]; unsigned n=(unsigned)fd[1],i=sizeof digits-1;
+        digits[i]=0; do { digits[--i]=(char)('0'+n%10); n/=10; } while(n);
+        const char *argv[]={SFX_WORKER,digits+i,dev,vol,0};
+        sc(SYS_execve,(long)SFX_WORKER,(long)argv,(long)env_vars,0,0,0);
+        sc(SYS_exit_group,127,0,0,0,0,0);
+        for(;;) {}
+    }
+    sc(SYS_close,fd[1],0,0,0,0,0);
+    if(pid<0) { sc(SYS_close,fd[0],0,0,0,0,0); return 0; }
+    sfx_fd=fd[0]; sfx_pid=(int)pid;
+    return 1;
+}
+static void sound_update(u32 now) {
+    int want=!g.sfx_off;
+    switch(g.audio_status) {
+    case AUDIO_OLD_FIRMWARE: break;
+    case AUDIO_FAILED: if(!want) g.audio_status=AUDIO_MUSIC; break;      /* tried; a toggle tries again */
+    case AUDIO_MUSIC:
+        if(!want) break;
+        if(!audio_caps) { g.audio_status=AUDIO_OLD_FIRMWARE; break; }
+        audio_request("game\n"); asked_ms=(int)now; g.audio_status=AUDIO_ASKING;
+        break;
+    case AUDIO_ASKING: {
+        char answer[96];
+        unsigned n=read_text(AUDIO_FILE,answer,sizeof answer);
+        if(n && !(answer[0]=='g'&&answer[1]=='a'&&answer[2]=='m'&&answer[3]=='e')) {
+            if(want && sfx_start(answer)) g.audio_status=AUDIO_EFFECTS;
+            else { audio_request("music\n"); g.audio_status=want?AUDIO_FAILED:AUDIO_MUSIC; }
+        } else if(now-(u32)asked_ms>3000u) {                 /* no answer: leave the music alone */
+            sc(SYS_unlink,(long)AUDIO_FILE,0,0,0,0,0);
+            g.audio_status=AUDIO_FAILED;
+        }
+        break;
+    }
+    case AUDIO_EFFECTS: {
+        long status=0;
+        int dead=sfx_pid<=0 || sc(SYS_wait4,sfx_pid,(long)&status,1,0,0,0)==sfx_pid;
+        if(dead) sfx_pid=-1;
+        if(!want || dead) {
+            sfx_stop();
+            audio_request("music\n");
+            g.audio_status=dead&&want?AUDIO_FAILED:AUDIO_MUSIC;
+        }
+        break;
+    }
+    }
+    if(g.sfx_n && sfx_fd>=0 && g.audio_status==AUDIO_EFFECTS)
+        sc(SYS_send,sfx_fd,(long)g.sfx_q,g.sfx_n,0x4040,0,0);  /* MSG_DONTWAIT|MSG_NOSIGNAL */
+    g.sfx_n=0;
+}
+int q2_main(int argc, char **argv) {
+    env_vars=argv+argc+1;
     unsigned var[40]={0}, fix[17]={0};
     int fb=(int)sc(SYS_open,(long)"/dev/fb0",O_RDWR|O_CLOEXEC,0,0,0,0);
     if(fb<0) return 1;
@@ -267,6 +392,10 @@ int q2_main(void) {
     if(input<0) { sc(SYS_munmap,mapped,(long)fix[5],0,0,0,0); goto fail; }
     fish_init(&g,millis()); load(); render_init();
     read_timezone(); update_day();
+    { static char caps[1024]; read_text("/tmp/q2-addon.caps",caps,sizeof caps); audio_caps=has_word(caps,"audio2");
+      int w=(int)sc(SYS_open,(long)SFX_WORKER,O_CLOEXEC,0,0,0,0);
+      if(w<0) audio_caps=0; else sc(SYS_close,w,0,0,0,0,0); }
+    sc(SYS_unlink,(long)AUDIO_FILE,0,0,0,0,0);
     u32 last_clock=millis(), last_zone=last_clock;
     unsigned visible=front; int pan=rows>=2*WIDTH&&(front==0||front==WIDTH);
     struct { int fd; short events,revents; } p={input,1,0};
@@ -278,6 +407,7 @@ int q2_main(void) {
         while(accum>=1000) { fish_tick(&g); accum-=1000; }
         if(now-last_zone>=600000u) { read_timezone(); last_zone=now; }   /* the zone may change in Settings */
         if(now-last_clock>=1000u) { update_day(); last_clock=now; }
+        sound_update(now);
         if(g.dirty) { save(); g.dirty=0; }
         if(pan) {
             unsigned back=visible?0:WIDTH;
@@ -298,6 +428,7 @@ int q2_main(void) {
             }
         }
     }
+    sfx_stop();   /* Q2 Pod gives the music its sound back when the game ends */
     if(g.dirty) save();
     if(visible!=front) { var[5]=front; sc(SYS_ioctl,fb,FBIOPAN_DISPLAY,(long)var,0,0,0); }
     sc(SYS_close,input,0,0,0,0,0); sc(SYS_unlink,(long)INPUT_SOCKET,0,0,0,0,0);

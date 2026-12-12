@@ -1091,17 +1091,27 @@ static void options_screen(canvas c, const struct fish *g) {
     panel(c, 34, 42, 307, 262, 0x183a5a, 0x0a1424);
     text_c(c, WIDTH / 2, 56, "OPTIONS", 2, 0xffe070);
     static const char *speed[3] = { "SLOW", "NORMAL", "FAST" };
-    const char *labels[4] = { "WHEEL SPEED", "HINTS", g->reset_armed ? "PRESS AGAIN TO ERASE" : "RESET PROGRESS", "BACK" };
-    for (int i = 0; i < 4; i++) {
-        int ry = 92 + i * 44;
+    const char *labels[OPT_ROWS] = { "WHEEL SPEED", "SOUND", "HINTS", g->reset_armed ? "PRESS AGAIN TO ERASE" : "RESET PROGRESS", "BACK" };
+    for (int i = 0; i < OPT_ROWS; i++) {
+        int ry = 80 + i * 38;
         if (i == g->opt_sel) {
-            panel(c, 46, ry, 283, 38, g->reset_armed && i == 2 ? 0xb83a30 : 0x3a8ab8, 0xe8f4ff);
-        } else panel_blend(c, 46, ry, 283, 38, 0x000000, 70, 0x0a1424);
-        text(c, 60, ry + 12, labels[i], 2, 0xffffff);
-        if (i == 0) { const char *v = speed[g->wheel_speed]; text(c, 316 - text_w(v, 2), ry + 12, v, 2, 0xffe070); }
-        if (i == 1) { const char *v = g->hints ? "ON" : "OFF"; text(c, 316 - text_w(v, 2), ry + 12, v, 2, 0xffe070); }
+            panel(c, 46, ry, 283, 34, g->reset_armed && i == OPT_RESET ? 0xb83a30 : 0x3a8ab8, 0xe8f4ff);
+        } else panel_blend(c, 46, ry, 283, 34, 0x000000, 70, 0x0a1424);
+        text(c, 60, ry + 10, labels[i], 2, 0xffffff);
+        const char *v = 0;
+        if (i == OPT_WHEEL) v = speed[g->wheel_speed];
+        if (i == OPT_SOUND) v = g->sfx_off ? "MUSIC" : "EFFECTS";
+        if (i == OPT_HINTS) v = g->hints ? "ON" : "OFF";
+        if (v) text(c, 316 - text_w(v, 2), ry + 10, v, 2, 0xffe070);
     }
-    text_c(c, WIDTH / 2, 284, "WHEEL: MOVE   CENTRE: CHANGE", 1, 0xa8c8e0);
+    /* what the sound setting means right now */
+    const char *note = g->opt_sel == OPT_SOUND || g->audio_status >= AUDIO_OLD_FIRMWARE ? (
+        g->sfx_off ? "YOUR MUSIC PLAYS. PLAY/PAUSE AND SKIP WORK."
+        : g->audio_status == AUDIO_OLD_FIRMWARE ? "SOUND EFFECTS NEED A NEWER Q2 POD"
+        : g->audio_status == AUDIO_FAILED ? "COULDN'T OPEN THE SOUND. MUSIC KEEPS PLAYING."
+        : "MUSIC PAUSES. PLAY/PAUSE BRINGS IT BACK.") : 0;
+    if (note) text_c(c, WIDTH / 2, 274, note, 1, g->audio_status >= AUDIO_OLD_FIRMWARE && !g->sfx_off ? 0xffa080 : 0xbfe8ff);
+    text_c(c, WIDTH / 2, 288, "WHEEL: MOVE   CENTRE: CHANGE", 1, 0xa8c8e0);
 }
 
 static void pause_menu(canvas c, const struct fish *g) {
@@ -1496,5 +1506,10 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     default: break;
     }
     if (g->state == ST_PAUSE) pause_menu(c, g);
-    else daily_toast(c, g);
+    else if (g->music_toast_t > 0) {
+        const char *m = "MUSIC IS BACK - SOUND EFFECTS ARE IN OPTIONS";
+        int w = text_w(m, 1) + 20;
+        panel(c, (WIDTH - w) / 2, 26, w, 20, 0x1f4a2a, 0x8ae070);
+        text_c(c, WIDTH / 2, 32, m, 1, 0xffffff);
+    } else daily_toast(c, g);
 }

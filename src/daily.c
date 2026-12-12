@@ -138,6 +138,7 @@ static void complete(struct fish *g, int k) {
     c->have = c->need;
     grant(g, c);
     g->toast = k; g->toast_t = DAILY_TOAST_TICKS;
+    fish_sfx(g, SFX_DAILY);
     int all = 1;
     for (int i = 0; i < DAILY_COUNT; i++) all &= g->daily[i].done;
     if (all && !g->daily_bonus_done) {

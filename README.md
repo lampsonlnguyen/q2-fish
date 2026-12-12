@@ -16,14 +16,14 @@ The title artwork features a fishing reel shaped like the letter Q, with the Q2 
 
 ## Controls
 
-Only the clickwheel and the two centre buttons play the game. Play/Pause and the side buttons stay with the music player, so your music keeps playing and you can skip tracks while you fish.
+Only the clickwheel and the two centre buttons play the game. Play/Pause and the side buttons belong to your music (see [Sound](#sound)).
 
 | Button | Action |
 | --- | --- |
 | Clickwheel | Move up/down on the title menu; other menus; aim the cast; **reel** on the catch meter (clockwise lifts the bar) |
 | Centre | Start, cast, strike, select, buy |
 | Return | Pause menu (Resume, Daily Challenges, Tackle Box, Fishpedia, Tackle Shop, Travel, Options, Title screen); back out of a screen; quit from the title |
-| Play/Pause, Previous, Next | Your music (the game never takes them) |
+| Play/Pause, Previous, Next | Your music. With sound effects on, the music is paused while you fish; Play/Pause turns the effects off and gives the music back |
 
 Touch is not used.
 
@@ -326,6 +326,21 @@ New challenges arrive at your local midnight. The Q2's clock runs in UTC and Q2 
 
 ![Daily challenges](docs/daily.png)
 
+## Sound
+
+Fishing has 21 sound effects, all synthesised in code (no sample files): cast whoosh, bobber plop, nibble ticks, the bite and strike, a reel ratchet that clicks as you turn the wheel, QTE prompts and Perfect/Good/Miss stings, jump splash, line snap, the escape, catch, new-entry and mythic jingles, coin, menu move/select/back, and the daily-challenge fanfare. Listen to all of them: [docs/sfx/all-effects.wav](docs/sfx/all-effects.wav).
+
+The Q2's audio output can only belong to one program at a time, so it is either your music or the game's effects:
+
+| Options → Sound | What happens |
+| --- | --- |
+| **EFFECTS** (default) | The game asks Q2 Pod for the sound. Your music pauses and the effects play on whatever you were listening on (jack, Bluetooth or USB DAC, at your volume). Pressing **Play/Pause** switches to MUSIC and the music comes back. |
+| **MUSIC** | The game leaves the sound alone: your music keeps playing and Play/Pause/Prev/Next control it. |
+
+Leaving the game always gives the sound back. On a Q2 Pod build without the `audio2` capability the setting shows that effects need a newer Q2 Pod, and the game stays silent with your music playing.
+
+How it works: `q2app` has `audio=2`. The game writes `game` to `/tmp/q2-fish.audio`; Q2 Pod pauses the music and answers with the output device (and the volume on Bluetooth/USB). The game then starts `.fish/q2-fish-sfx`, a small worker linked against the Q2's own glibc and alsa-lib, and sends it one byte per effect over a socket. The worker renders every effect into memory once at startup, mixes up to six at a time, and exits when the game closes the socket; the game then writes `music`. The worker and its synth are written from scratch against Q2 Pod's documented contract (`docs/internals.md`), so the project stays MIT.
+
 ## Roadmap
 
 - [x] Core fishing: shadows, nibbles, strike, wheel-reel catch meter, pull-up reveal
@@ -333,7 +348,8 @@ New challenges arrive at your local midnight. The Q2's clock runs in UTC and Q2 
 - [x] Catalogue: 160 catches, five locations with unlocks, Fishpedia
 - [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick)
 - [x] Daily challenges with coin and item rewards, local-midnight reset
-- [ ] Sound effects. Plan: switch `q2app` to `audio=2` with an in-game **Sound** option. With it off, the game leaves the sound and the music keys to the player (as now); with it on, the game asks for the sound via `/tmp/q2-fish.audio`, the same way q2-arcade's Music in Games works.
+- [x] Sound effects (synthesised, through Q2 Pod's `audio=2` hand-over)
+- [ ] Ambient loops per location (water, wind, gulls)
 - [ ] Time of day and seasons (fish that only appear at night), Fishpedia completion rewards
 
 ## Adding a fish
@@ -353,17 +369,20 @@ make check && make   # regenerate C assets, test and build
 3. Extract `q2-fish.zip` to the root of the microSD card. This creates the hidden `.fish/` folder.
 4. Open **Library → Games → Fishing**.
 
-Progress (coins, gear, rod wear, lures and bait balls, catches, last location, today's challenges) is saved to `.fish/state` (version 8, checksummed, written via temp file + rename). Older saves carry over.
+Progress (coins, gear, the Sound setting, rod wear, lures and bait balls, catches, last location, today's challenges) is saved to `.fish/state` (version 8, checksummed, written via temp file + rename). Older saves carry over.
 
 ## Build from source
 
 ```sh
 sudo apt-get install -y git clang lld gcc make python3 python3-pil zip unzip file
 make check         # host gameplay tests
-make               # dist/q2-fish.zip
+make               # dist/q2-fish.zip (game + sound worker when a Q2 sysroot is present)
+make sfx-preview   # docs/sfx/all-effects.wav
 make screenshots   # docs/screenshots/*.png from the host renderer
 make docs          # README sheets: docs/gameplay.png, challenges.png, daily.png, items.png, mythic*.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
 ```
+
+The sound worker links the Q2's glibc and alsa-lib, so it needs a sysroot made from the firmware's rootfs at `~/.cache/q2/sysroot` (override with `SYSROOT=`). CI builds one from the pinned V1.36 firmware with q2-rockbox's `tools/shanlingq2/mksysroot.sh`; see `.github/workflows/build.yml`. Without it `make` packages the game alone, which then keeps the music.
 
 ## Technical notes
 
@@ -372,7 +391,8 @@ make docs          # README sheets: docs/gameplay.png, challenges.png, daily.png
 | Language | C11, freestanding MIPS32r2 static executable (no libc) |
 | Display | 375 × 320 logical, rotated 32-bit framebuffer, page-flipped when available |
 | Simulation | Fixed 30 Hz tick |
-| Input | Q2 Pod datagrams on `/tmp/q2-fish.input.sock`: wheel, Centre (218), Return (170) |
+| Input | Q2 Pod datagrams on `/tmp/q2-fish.input.sock`: wheel, Centre (218), Return (170); Play (171) while the game has the sound |
+| Sound | `audio=2` hand-over; `q2-fish-sfx` worker (dynamic, Q2 glibc + alsa-lib), 44.1 kHz stereo, 6-voice mixer, effects synthesised in `src/sfx_synth.c` |
 | Art | PNGs converted at build time by `tools/gen_assets.py` (palette + RLE for full screens) |
 
 ```text
@@ -381,7 +401,10 @@ art/                title, scenes, fish sprites (PNG)
 tools/              sprite sheet, scene painter, asset converter, icons
 src/game.c          rules: menus, shadows, bites, catch meter, shop, travel, records
 src/render.c        renderer, pixel font, UI
-src/platform_q2.c   startup, framebuffer, input socket, saves
+src/platform_q2.c   startup, framebuffer, input socket, saves, sound hand-over
+src/sfx_synth.c     the 21 effects, synthesised (no libm)
+src/sfx_worker.c    q2-fish-sfx: ALSA output and mixer
+src/sfx_crt.c       q2-fish-sfx program entry
 tests/              host gameplay tests and screenshot renderer
 ```
 

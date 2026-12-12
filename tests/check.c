@@ -325,7 +325,7 @@ int main(void) {
     /* reset progress needs two presses, and sends you back to the lake */
     fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); fish_input(&g, "w -204"); assert(g.pause_sel == PAUSE_OPTIONS);
     fish_input(&g, "k d 218"); assert(g.state == ST_OPTIONS);
-    fish_input(&g, "w -68"); assert(g.opt_sel == 2);
+    fish_input(&g, "w -102"); assert(g.opt_sel == OPT_RESET);
     fish_input(&g, "k d 218"); assert(g.total > 0 && g.reset_armed);
     fish_input(&g, "k d 218"); assert(g.total == 0 && fish_species_found(&g) == 0 && g.gear[GEAR_ROD] == 0 && g.scene == 0 && g.lures[0] == 5);
     fish_input(&g, "k u 170"); assert(g.state == ST_PAUSE);
@@ -426,6 +426,30 @@ int main(void) {
         assert(a.pause_sel == PAUSE_DAILY); fish_input(&a, "k d 218"); assert(a.state == ST_DAILY);
         fish_input(&a, "k u 170"); assert(a.state == ST_PAUSE);
     }
+    /* sound effects: queue, Options toggle, Play hands the sound back */
+    {
+        struct fish f; fish_init(&f, 7);
+        assert(!f.sfx_off && f.sfx_n == 0);
+        fish_sfx(&f, SFX_CAST); fish_sfx(&f, SFX_NONE); fish_sfx(&f, SFX_COUNT);
+        assert(f.sfx_n == 1 && f.sfx_q[0] == SFX_CAST);
+        for (int i = 0; i < 40; i++) fish_sfx(&f, SFX_MOVE);
+        assert(f.sfx_n == (int)sizeof f.sfx_q);                  /* full queue drops, never overruns */
+        f.sfx_n = 0;
+        fish_input(&f, "k u 171");
+        assert(f.sfx_off && f.music_toast_t > 0);
+        fish_sfx(&f, SFX_CAST); assert(f.sfx_n == 0);             /* off: nothing queued */
+        fish_input(&f, "k u 171"); assert(f.sfx_off);            /* Play again: still the music's */
+        f.sfx_off = 0;
+        for (int id = SFX_NONE + 1; id < SFX_COUNT; id++) {
+            static short pcm[SFX_RATE * 3];
+            int n = sfx_render(id, pcm, SFX_RATE * 3);
+            assert(n > SFX_RATE / 100 && n < SFX_RATE * 3);
+            int peak = 0;
+            for (int i = 0; i < n; i++) { int v = pcm[i] < 0 ? -pcm[i] : pcm[i]; if (v > peak) peak = v; }
+            assert(peak > 3000 && peak < 32000);
+        }
+    }
+
     puts("Q2 Fishing gameplay and renderer tests passed");
     return 0;
 }

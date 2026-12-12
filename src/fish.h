@@ -1,5 +1,6 @@
 #pragma once
 #include "assets.h"
+#include "sfx.h"
 
 enum { WIDTH = 375, HEIGHT = 320, TICK_HZ = 30, MAX_SPECIES = 256, MAX_SHADOWS = 6, MAX_RIPPLES = 10 };
 enum { KEY_CENTRE = 218, KEY_RETURN = 170 };
@@ -58,6 +59,10 @@ struct shadow {
 };
 
 struct ripple { float x, y; int age, big; };
+
+enum audio_status { AUDIO_MUSIC, AUDIO_ASKING, AUDIO_EFFECTS, AUDIO_OLD_FIRMWARE, AUDIO_FAILED };
+enum { KEY_PLAY = 171, KEY_PREV = 222, KEY_NEXT = 223 };
+enum { OPT_WHEEL, OPT_SOUND, OPT_HINTS, OPT_RESET, OPT_BACK, OPT_ROWS };
 
 /* Daily challenges: three a day from the local date (see daily.c). */
 enum { DAILY_COUNT = 3, DAILY_TOAST_TICKS = 110 };
@@ -138,6 +143,11 @@ struct fish {
     int daily_bonus_done, daily_back, bite_lure;
     u32 caught_today[MAX_SPECIES / 32];
     int toast, toast_t;                /* finished challenge (0-2, 3 = bonus) to announce */
+    /* sound: effects queued for the platform, which sends them to the worker */
+    int sfx_off;                       /* 1: leave the sound to the music player */
+    int audio_status;                  /* set by the platform: enum audio_status */
+    unsigned char sfx_q[16];
+    int sfx_n, reel_click, music_toast_t;
     int dirty, save_failed;
 };
 
@@ -165,6 +175,7 @@ void fish_aim_point(int aim, float *x, float *y);
 int fish_meter_y(int units);
 
 /* daily.c */
+void fish_sfx(struct fish *, int id);   /* queue a sound effect */
 void fish_set_day(struct fish *, int day, int sec_of_day);
 void fish_daily_catch(struct fish *, int species, int mm, int coins);
 void fish_daily_perfect(struct fish *);
