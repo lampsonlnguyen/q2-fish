@@ -469,7 +469,60 @@ def coral_bay():
     return cv.im
 
 
-SCENES = {"lake": sunset_lake, "river": pine_river, "sea": coral_bay}
+def wetland(swamp):
+    cv = Canvas()
+    sky = ("6c928c", "b6c9ac", "e4d6a5") if swamp else ("6cbdde", "c8ebd7", "fff1bf")
+    posterized_gradient(cv, 0, HORIZON, [rgb(h) for h in sky], 9)
+    cv.ellipse(240 if swamp else 216, 53, 15, 15, rgb("fff1c6"))
+    rnd = random.Random(421 if swamp else 83)
+    for x in range(0, W, 22):
+        cv.ellipse(x, 130, 30, 29, rgb("627d5a" if swamp else "7fa36a"))
+        cv.ellipse(x, 140, 22, 16, rgb("465e40" if swamp else "4d804e"))
+    if swamp:
+        for x in (12,58,101,150,273,320,367):
+            h = rnd.randint(66,105)
+            cv.d.polygon([(x-10,155),(x-3,136),(x-2,155-h),(x+5,155-h),(x+6,138),(x+15,155)],fill=rgb("625441"))
+            for dx,dy in ((-17,0),(12,-9),(0,-21)):
+                cv.ellipse(x+dx,155-h+dy,29,14,rgb("415d3f"))
+                cv.ellipse(x+dx,151-h+dy,22,9,rgb("688052"))
+                for k in range(4):
+                    cv.rect(x+dx+rnd.randint(-14,14),161-h+dy,2,rnd.randint(9,23),rgb("a0ae81"))
+    else:
+        for x,y,w in ((26,35,54),(265,70,63)):
+            cloud(cv,x,y,w,rgb("fff9e7"),rgb("c8e0d7"))
+    surface = ("869e75","718b6d","657e61") if swamp else ("a8c9a0","85bba0","67aa94")
+    deep = ("758f6c","617d61","4c6655","394d47") if swamp else ("8ac7ab","66b49a","4a998b","327b79")
+    water(cv,[rgb(h) for h in surface],[rgb(h) for h in deep])
+    streaks(cv,160,300,80,rgb("a0af88" if swamp else "a5d4b8"),85)
+    for x,y in ((26,170),(80,190),(105,244),(331,188),(353,223),(338,279),(182,158)):
+        cv.ellipse(x,y,11,5,rgb("427e49"))
+        cv.ellipse(x,y-1,10,4,rgb("76ad58"))
+        cv.d.polygon([(x,y),(x+12,y-4),(x+12,y+1)],fill=rgb(surface[1]))
+        if not swamp and rnd.randrange(2):
+            for dx,dy in ((-3,0),(3,0),(0,-3)):
+                cv.ellipse(x+dx,y-4+dy,4,3,rgb("ef9db9"))
+            cv.ellipse(x,y-4,2,2,rgb("ffe6a3"))
+    for x in range(0,W):
+        edge=289+int(8*math.sin(x/26))
+        cv.rect(x,edge,1,H-edge,rgb("4e623b" if swamp else "668e45"))
+        if swamp and rnd.randrange(5)==0:
+            cv.d.line([(x,edge+5),(x+rnd.randint(-6,6),edge-rnd.randint(3,13))],fill=rgb("a0a55f"),width=1)
+    if not swamp:
+        grass(cv)
+    cattails(cv,12,1,82)
+    cattails(cv,365,-1,87)
+    return cv.im
+
+
+def lily_pond():
+    return wetland(False)
+
+
+def cypress_swamp():
+    return wetland(True)
+
+
+SCENES = {"lake": sunset_lake, "river": pine_river, "sea": coral_bay, "pond": lily_pond, "swamp": cypress_swamp}
 
 
 def main():

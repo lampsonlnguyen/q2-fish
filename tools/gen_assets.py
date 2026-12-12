@@ -12,10 +12,11 @@ from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "data"))
-from species import SPECIES, BEHAVIORS, BAITS  # noqa: E402
+from species import SPECIES, BEHAVIORS, BAITS, HABITATS  # noqa: E402
 
-HABITATS = ["lake", "river", "sea"]  # order must match enum habitat in src/assets.h
-SCENES = ["lake", "river", "sea"]    # order must match enum scene in src/assets.h
+SCENES = HABITATS
+from paint_scene import SCENES as PAINTERS
+from fishart import paint
 
 
 def c_bytes(data):
@@ -85,31 +86,38 @@ def main():
     out.append(f"const int title_menu_art={int(menu.is_file())};")
     names = []
     for s in SCENES:
-        full_image(out, f"scene_{s}", ROOT / f"art/scene_{s}.png")
+        path = ROOT / f"art/scene_{s}.png"
+        if not path.exists():
+            PAINTERS[s]().save(path)
+        full_image(out, f"scene_{s}", path)
         names.append(f"&scene_{s}")
     out.append("const struct image_asset *const scene_images[]={%s};" % ",".join(names))
     ids = set()
-    for s in SPECIES:
+    for i, s in enumerate(SPECIES):
         assert s["id"] not in ids, s["id"]
         ids.add(s["id"])
-        sprite(out, f"spr_{s['id']}", ROOT / f"art/fish/{s['id']}.png")
+        path = ROOT / f"art/fish/{s['id']}.png"
+        if not path.exists():
+            paint(s["look"], 1000 + i).save(path)
+        sprite(out, f"spr_{s['id']}", path)
     rows = []
     for s in SPECIES:
         lo, hi = s["size_cm"]
         assert 1 <= s["rarity"] <= 5 and 0 <= s["difficulty"] <= 100 and 1 <= s["shadow"] <= 9
         assert len(s["quip"]) <= 34, s["quip"]
+        assert 0 < lo <= hi <= 6553, s["id"]
         assert 1 <= s["value"] <= 60000 and (s["weight"] > 0) == (s["rarity"] < 5)
         mask = 0
         for b in s["bait"].split():
             mask |= 1 << BAITS.index(b)
         assert mask, s["id"]
-        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s}" % (
-            cstr(s["id"]), cstr(s["name"]), cstr(s["quip"]), HABITATS.index(s["habitat"]),
+        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s}" % (
+            cstr(s["id"]), cstr(s["name"]), cstr(s["quip"]), HABITATS.index(s["habitat"]), sum(1 << HABITATS.index(h) for h in set(s["habitats"])),
             s["rarity"], s["weight"], s["shadow"], BEHAVIORS.index(s["behavior"]),
             s["difficulty"], lo * 10, hi * 10, s["value"], mask, s["id"]))
     out.append("const struct species_info species_table[]={\n%s\n};" % ",\n".join(rows))
     out.append(f"const int species_count={len(SPECIES)};")
-    assert len(SPECIES) <= 64
+    assert len(SPECIES) <= 256
     pathlib.Path(sys.argv[1]).parent.mkdir(parents=True, exist_ok=True)
     pathlib.Path(sys.argv[1]).write_text("\n".join(out) + "\n")
 

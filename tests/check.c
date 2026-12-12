@@ -2,6 +2,7 @@
 #include "fish.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 /* answer a quick-time event the way a decent player would; 1 if one is running */
 static int play_qte(struct fish *g) {
     switch (g->qte) {
@@ -38,7 +39,7 @@ static int fish_once(struct fish *g) {
     fish_input(g, "k d 218"); assert(g->state == ST_CAST);
     ticks(g, 16); assert(g->state == ST_WAIT);
     wait_bite(g);
-    assert(species_table[g->sh[g->hooked].species].habitat == g->scene);
+    assert((species_table[g->sh[g->hooked].species].habitat_mask & (1u << g->scene)));
     fish_input(g, "k d 218"); fish_input(g, "k u 218"); assert(g->state == ST_FIGHT);
     render(g);
     autoplay(g, 30 * 90);
@@ -48,7 +49,7 @@ static int fish_once(struct fish *g) {
         ticks(g, LAND_TICKS); assert(g->state == ST_CAUGHT);
         render(g);
         const struct species_info *sp = &species_table[g->catch_species];
-        assert(sp->habitat == g->scene);
+        assert((sp->habitat_mask & (1u << g->scene)));
         assert(g->catch_mm >= sp->min_mm && g->catch_mm <= sp->max_mm);
         assert(g->catch_coins >= sp->value * 6 / 10 - 1 && g->catch_coins <= sp->value * 15 / 10 + sp->value);
         ticks(g, 13); fish_input(g, "k d 218"); assert(g->state == ST_AIM);
@@ -67,11 +68,41 @@ int main(void) {
     assert(g.lures[0] == 5 && g.rod_dur == rod_durability[0]);
     for (int i = 0; i < species_count; i++) assert(species_table[i].bait);
     /* Appended catch records must not shift existing save indices. */
-    assert(species_count == 64);
+    assert(species_count == 160 && MAX_SPECIES == 256 && SCENE_COUNT == 5);
+    for (int i = 88; i < species_count; i++) {
+        assert(species_table[i].sprite->w && species_table[i].sprite->h);
+        assert(species_table[i].habitat_mask & (1u << species_table[i].habitat));
+        assert(species_table[i].min_mm <= species_table[i].max_mm);
+    }
+    assert(species_table[88].habitat_mask & (1u << HABITAT_SWAMP));
+    assert(species_table[127].habitat == HABITAT_SEA);
+    assert(!strcmp(species_table[118].id, "NESSY"));
+    assert(!strcmp(species_table[44].id, "TUNA"));
+    assert(species_table[118].rarity == 4 && species_table[118].weight == 1);
+    assert(species_table[118].habitat_mask == (1u << HABITAT_LAKE));
+    assert(species_table[118].shadow == SHADOW_MASSIVE);
+    { struct fish old = {0};
+      old.rec[44] = (struct record){5, 1700};
+      old.rec[118] = (struct record){3, 2100};
+      old.rec[119] = (struct record){1, 600};
+      old.total = 9;
+      fish_migrate_legacy_tuna(&old);
+      assert(old.rec[44].count == 8 && old.rec[44].best_mm == 2100);
+      assert(!old.rec[118].count && !old.rec[118].best_mm);
+      assert(old.rec[119].count == 1 && old.total == 9);
+      old.rec[44].count = 65534; old.rec[118].count = 3;
+      fish_migrate_legacy_tuna(&old);
+      assert(old.rec[44].count == 65535 && !old.rec[118].count);
+    }
+    assert(species_table[128].habitat_mask & (1u << HABITAT_POND));
+    assert(species_table[131].habitat_mask & (1u << HABITAT_POND));
+    assert(species_table[159].habitat == HABITAT_SWAMP);
+    assert(species_table[0].habitat_mask & (1u << HABITAT_POND));
+    assert(species_table[0].habitat_mask & (1u << HABITAT_SWAMP));
     assert(species_table[54].habitat == HABITAT_SEA && species_table[54].rarity == 2);
     assert(species_table[55].habitat == HABITAT_LAKE && species_table[55].rarity == 4);
     assert(species_table[55].weight == 1);
-    for (int i = 54; i < species_count; i++) {
+    for (int i = 54; i < 64; i++) {
         assert(species_table[i].sprite->w && species_table[i].sprite->h);
         assert(species_table[i].weight > 0);
     }
@@ -81,16 +112,16 @@ int main(void) {
     }
     for (int h = 0; h < HABITAT_COUNT; h++) {   /* every spot has fish that take a plain hook, and one mythic */
         int plain = 0, myth = 0;
-        for (int i = 0; i < species_count; i++) if (species_table[i].habitat == h) { plain += species_table[i].bait & 1; myth += species_table[i].rarity == 5; }
+        for (int i = 0; i < species_count; i++) if ((species_table[i].habitat_mask & (1u << h))) { plain += species_table[i].bait & 1; myth += species_table[i].rarity == 5; }
         assert(plain >= 3 && myth >= 1);
     }
     /* catalogue sanity: every location has fish of several shadow sizes */
     for (int h = 0; h < HABITAT_COUNT; h++) {
-        int total, sizes = 0, seen[9] = {0};
+        int total, sizes = 0, seen[10] = {0};
         fish_habitat_found(&g, h, &total);
         assert(total >= 12);
         for (int i = 0; i < species_count; i++)
-            if (species_table[i].habitat == h && !seen[species_table[i].shadow]++) sizes++;
+            if ((species_table[i].habitat_mask & (1u << h)) && !seen[species_table[i].shadow]++) sizes++;
         assert(sizes >= 5);
     }
     for (int i = 0; i < species_count; i++) {      /* Fishpedia lists every fish once */
@@ -247,11 +278,20 @@ int main(void) {
     for (int i = 0; i < species_count && !fish_scene_unlocked(&g, SCENE_SEA); i++) if (species_table[i].habitat != HABITAT_SEA) g.rec[i].count = 1;
     assert(fish_scene_unlocked(&g, SCENE_SEA));
     fish_input(&g, "k u 170"); fish_input(&g, "w 1020"); for (int i = 0; i < PAUSE_TRAVEL; i++) fish_input(&g, "w -34");
-    fish_input(&g, "k d 218"); fish_input(&g, "w -200"); assert(g.travel_sel == SCENE_SEA);
+    fish_input(&g, "k d 218"); fish_input(&g, "w -34"); assert(g.travel_sel == SCENE_SEA);
     render(&g);
     fish_input(&g, "k d 218"); assert(g.scene == SCENE_SEA && g.state == ST_AIM);
     render(&g);
     for (int i = 0; i < 4; i++) fish_once(&g);
+    for (int i = 0; i < 30; i++) g.rec[i].count = 1;
+    for (int h = SCENE_POND; h <= SCENE_SWAMP; h++) {
+        assert(fish_scene_unlocked(&g, h));
+        g.state = ST_TRAVEL; g.travel_sel = h; render(&g);
+        fish_input(&g, "k d 218"); assert(g.scene == h && g.state == ST_AIM);
+        render(&g);
+        for (int i = 0; i < MAX_SHADOWS; i++) if (g.sh[i].mode != SH_EMPTY)
+            assert(species_table[g.sh[i].species].habitat_mask & (1u << h));
+    }
     /* bad input is ignored */
     fish_input(&g, "w"); fish_input(&g, "w x"); fish_input(&g, "k"); fish_input(&g, ""); fish_input(&g, "k d"); fish_input(&g, "q d 218");
     /* reset progress needs two presses, and sends you back to the lake */

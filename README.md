@@ -2,7 +2,7 @@
 
 ![Build](https://github.com/lampsonlnguyen/q2-fish/actions/workflows/build.yml/badge.svg)
 
-A relaxing pixel-art fishing game for the **Shanling Q2** running **Q2 Pod**. Spot fish shadows, cast in front of them, wait out the nibbles, strike on the real bite, then **turn the clickwheel like a fishing reel** to land your catch. Fill the **Fishpedia** across three locations and upgrade your tackle with the coins you earn.
+A relaxing pixel-art fishing game for the **Shanling Q2** running **Q2 Pod**. Spot fish shadows, cast in front of them, wait out the nibbles, strike on the real bite, then **turn the clickwheel like a fishing reel** to land your catch. Fill the **Fishpedia** across five locations and upgrade your tackle with the coins you earn.
 
 The waiting is modelled on Animal Crossing: you see only shadows, in AC's sizes from tiny to huge, plus narrow eels and fins cutting the surface. You don't know what you've hooked until it leaps out of the water. The reeling is modelled on Stardew Valley's catch meter, driven by the wheel.
 
@@ -31,7 +31,7 @@ Touch is not used.
 
 ![A round of fishing](docs/gameplay.png)
 
-1. **Pick a spot.** Start opens **Travel**. Sunset Lake is open; Pine River opens at 6 kinds of fish caught and Coral Bay at 15.
+1. **Pick a spot.** Start opens **Travel**. Sunset Lake and Lily Pond are open; Pine River opens at 6 unique catches, Coral Bay at 15 and Cypress Swamp at 25.
 2. **Aim.** Turn the wheel to move the target and press **Centre** to cast near a shadow. Landing right on top of one scares it off.
 3. **Wait.** The fish swims over and nibbles (the bobber twitches). **Don't strike yet.**
 4. **Strike.** On the real bite the bobber plunges and a **!** appears. Press **Centre** quickly.
@@ -56,6 +56,8 @@ Winning a challenge moves the catch gauge on (PERFECT moves it further); failing
 
 ## Locations
 
+Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 160 unique catches (156 creatures, kelp and three litter items), with capacity for 256. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. New sprites and scenes are generated automatically at build time. Save v7 reads older saves; any retired Yellowfin Tuna records merge into Tuna, leaving Nessy undiscovered.
+
 Each location has its own painted scene and its own fish.
 
 ![Location backgrounds](docs/scenes.png)
@@ -64,7 +66,7 @@ In play:
 
 ![Locations in play](docs/locations.png)
 
-## Catch catalogue (64 entries)
+## Catch catalogue (160 unique entries)
 
 Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifish, a fin means a shark or an Ocean Sunfish. Rarer fish favour deeper water (cast farther out). **Every fish only bites on certain baits** (last column): with no lure only common fish bite, and the Golden Lure works on everything. Caught fish show their baits in the Fishpedia.
 
@@ -145,6 +147,96 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 
 Kelp and occasional litter can also be hooked. Trash has a low spawn weight and minimal coin value, and is recorded in the Fishpedia like other catches.
 
+
+### Additional aquatic animals (40 new entries)
+
+Shared habitats use a single Fishpedia record. Mammals, reptiles and birds are fantasy collect-and-release encounters, not realistic angling targets. Values, rarity, size ranges and lure compatibility are game balance settings.
+
+| Catch | Locations | Rarity | Coins | Bait |
+| --- | --- | --- | ---: | --- |
+| Tadpole | pond, swamp | Common | 8 | plain worm |
+| Tree Frog | pond, swamp | Uncommon | 70 | worm |
+| Common Toad | pond, swamp | Common | 32 | plain worm |
+| Pond Snail | pond, lake, swamp | Common | 9 | plain dough |
+| Ramshorn Snail | pond, lake | Uncommon | 30 | dough |
+| Freshwater Shrimp | pond, river, swamp | Common | 22 | plain worm shrimp |
+| Freshwater Clam | pond, river, lake | Common | 18 | plain dough |
+| Freshwater Mussel | river, lake, pond | Uncommon | 55 | dough |
+| Axolotl | pond, lake | Rare | 350 | worm shrimp |
+| Newt | pond, swamp | Uncommon | 85 | worm |
+| Red-eared Slider | pond, lake, swamp | Uncommon | 125 | worm dough |
+| Platypus | river, pond | Legendary | 1200 | shrimp spinner |
+| River Otter | river, lake, swamp | Rare | 600 | spinner shrimp |
+| Nile Crocodile | swamp, river | Legendary | 2500 | biggame |
+| Hippopotamus | swamp, river | Legendary | 3000 | biggame |
+| Spectacled Caiman | swamp, river | Rare | 850 | biggame |
+| Mudpuppy | lake, river, swamp | Uncommon | 115 | worm shrimp |
+| Electric Eel | river, swamp | Legendary | 1800 | biggame spinner |
+| Freshwater Eel | river, lake, swamp | Rare | 300 | worm spinner |
+| Mudskipper | swamp, sea | Uncommon | 110 | worm shrimp |
+| Bottlenose Dolphin | sea | Legendary | 1700 | biggame |
+| Orca | sea | Legendary | 4500 | biggame |
+| Common Octopus | sea | Uncommon | 230 | jig shrimp |
+| Giant Pacific Octopus | sea | Legendary | 2500 | jig biggame |
+| Pink Shrimp | sea | Common | 25 | plain shrimp |
+| American Lobster | sea | Rare | 450 | shrimp jig |
+| Oyster | sea | Uncommon | 65 | plain shrimp |
+| Hard Clam | sea | Common | 25 | plain shrimp |
+| Harbor Seal | sea | Rare | 700 | biggame |
+| Little Penguin | sea | Rare | 550 | shrimp jig |
+| Nessy | lake | Legendary | 2800 | biggame |
+| Sea Otter | sea | Rare | 800 | shrimp jig |
+| Banded Sea Snake | sea | Rare | 500 | jig shrimp |
+| Conger Eel | sea | Rare | 550 | jig biggame |
+| Mantis Shrimp | sea | Rare | 380 | shrimp jig |
+| Scallop | sea | Uncommon | 90 | plain shrimp |
+| Green Sea Turtle | sea | Rare | 600 | shrimp jig |
+| Walrus | sea | Legendary | 2500 | biggame |
+| Manatee | sea, swamp | Legendary | 1900 | biggame |
+| Narwhal | sea | Legendary | 2900 | biggame |
+
+
+### Freshwater and marine expansion (32 new entries)
+
+| Catch | Locations | Rarity | Coins | Bait |
+| --- | --- | --- | ---: | --- |
+| Red Swamp Crawfish | swamp, pond, river | Uncommon | 70 | worm shrimp |
+| Signal Crayfish | river, lake | Uncommon | 75 | worm shrimp |
+| Blue Crayfish | swamp, pond | Rare | 250 | worm shrimp |
+| Fathead Minnow | pond, lake, river | Common | 10 | plain worm |
+| White Cloud Minnow | pond, river | Uncommon | 35 | plain worm |
+| Cherry Barb | pond | Uncommon | 40 | worm |
+| Harlequin Rasbora | pond, swamp | Uncommon | 40 | worm |
+| Japanese Ricefish | pond, swamp | Common | 12 | plain worm |
+| Glass Catfish | pond, river | Rare | 160 | worm shrimp |
+| Hillstream Loach | river | Uncommon | 85 | worm dough |
+| Mud Crab | swamp, sea | Rare | 240 | shrimp jig |
+| Fiddler Crab | swamp, sea | Common | 22 | plain shrimp |
+| Blue Crab | river, swamp, sea | Uncommon | 120 | shrimp jig |
+| Hermit Crab | sea | Common | 30 | plain shrimp |
+| Red King Crab | sea | Legendary | 1800 | jig biggame |
+| Spiny Lobster | sea | Rare | 400 | shrimp jig |
+| Horseshoe Crab | sea | Rare | 320 | shrimp jig |
+| Krill | sea | Common | 9 | plain shrimp |
+| Cherry Shrimp | pond | Uncommon | 35 | plain worm |
+| Bamboo Shrimp | river, pond | Uncommon | 65 | worm shrimp |
+| Sea Cucumber | sea | Common | 32 | plain shrimp |
+| Sea Urchin | sea | Uncommon | 95 | shrimp jig |
+| Sand Dollar | sea | Common | 15 | plain shrimp |
+| Sea Slug | sea | Rare | 180 | shrimp |
+| Abalone | sea | Rare | 230 | shrimp jig |
+| Queen Conch | sea | Uncommon | 110 | shrimp |
+| Cuttlefish | sea | Rare | 300 | jig shrimp |
+| Chambered Nautilus | sea | Legendary | 850 | jig shrimp |
+| Stingray | sea, river | Rare | 540 | shrimp jig |
+| Manta Ray | sea | Legendary | 2300 | biggame |
+| Giant Salamander | river | Legendary | 1200 | worm biggame |
+| Greater Siren | swamp, pond | Rare | 310 | worm shrimp |
+
+### Legendary lake monster
+
+**Nessy** is exclusive to Sunset Lake: a four-star legendary catch with a massive shadow, 4–8 m length, a base reward of 2,800 coins, and Big Game Plug or Golden Lure compatibility. Nessy replaces the redundant Yellowfin Tuna entry; the existing Tuna remains in the catalogue.
+
 ### Mythic fish
 
 Once in a while a mythic fish shows up: a glinting shadow (Moby Dick even spouts). They're the hardest fights in the game. A Golden Lure and a Golden Ball each make them about three times more likely.
@@ -216,7 +308,7 @@ A catch pays its fish's value, 0.6× for a small one up to 1.5× for a trophy. P
 
 - [x] Core fishing: shadows, nibbles, strike, wheel-reel catch meter, pull-up reveal
 - [x] Gear progression: fish values, tackle shop
-- [x] Catalogue: 64 catches, three locations with unlocks, Fishpedia
+- [x] Catalogue: 160 catches, five locations with unlocks, Fishpedia
 - [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick)
 - [ ] Sound effects. Plan: switch `q2app` to `audio=2` with an in-game **Sound** option. With it off, the game leaves the sound and the music keys to the player (as now); with it on, the game asks for the sound via `/tmp/q2-fish.audio`, the same way q2-arcade's Music in Games works.
 - [ ] Time of day and seasons (fish that only appear at night), Fishpedia completion rewards
@@ -239,7 +331,7 @@ make check && make   # regenerate C assets, test and build
 3. Extract `q2-fish.zip` to the root of the microSD card. This creates the hidden `.fish/` folder.
 4. Open **Library → Games → Fishing**.
 
-Progress (coins, gear, rod wear, lures and bait balls, catches, last location) is saved to `.fish/state` (version 4, checksummed, written via temp file + rename). Older saves carry over.
+Progress (coins, gear, rod wear, lures and bait balls, catches, last location) is saved to `.fish/state` (version 7, checksummed, written via temp file + rename). Older saves carry over.
 
 ## Build from source
 

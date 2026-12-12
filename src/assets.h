@@ -17,13 +17,13 @@ struct sprite_asset {
 };
 
 /* One scene per habitat, same order. */
-enum habitat { HABITAT_LAKE, HABITAT_RIVER, HABITAT_SEA, HABITAT_COUNT };
-enum scene { SCENE_LAKE, SCENE_RIVER, SCENE_SEA, SCENE_COUNT };
+enum habitat { HABITAT_LAKE, HABITAT_RIVER, HABITAT_SEA, HABITAT_POND, HABITAT_SWAMP, HABITAT_COUNT };
+enum scene { SCENE_LAKE, SCENE_RIVER, SCENE_SEA, SCENE_POND, SCENE_SWAMP, SCENE_COUNT };
 enum behavior { BEHAVE_SMOOTH, BEHAVE_MIXED, BEHAVE_DART, BEHAVE_SINKER, BEHAVE_FLOATER };
 
 struct species_info {
     const char *id, *name, *quip;
-    unsigned char habitat, rarity, weight, shadow, behavior, difficulty;
+    unsigned char habitat, habitat_mask, rarity, weight, shadow, behavior, difficulty;
     unsigned short min_mm, max_mm, value;
     unsigned char bait;          /* bit mask of enum bait the fish bites on */
     const struct sprite_asset *sprite;

@@ -1,7 +1,7 @@
 #pragma once
 #include "assets.h"
 
-enum { WIDTH = 375, HEIGHT = 320, TICK_HZ = 30, MAX_SPECIES = 64, MAX_SHADOWS = 6, MAX_RIPPLES = 10 };
+enum { WIDTH = 375, HEIGHT = 320, TICK_HZ = 30, MAX_SPECIES = 256, MAX_SHADOWS = 6, MAX_RIPPLES = 10 };
 enum { KEY_CENTRE = 218, KEY_RETURN = 170 };
 
 /* Water area that fish shadows swim in and the bobber can land in. */
@@ -131,6 +131,8 @@ void fish_press(struct fish *);
 void fish_back(struct fish *);
 void fish_wheel(struct fish *, int clockwise_units);
 int fish_species_found(const struct fish *);
+/* v5/v6 migration: combine retired Yellowfin Tuna into the existing Tuna. */
+void fish_migrate_legacy_tuna(struct fish *);
 int fish_buy(struct fish *, int line);   /* 1 bought, 2 too poor, 3 maxed */
 int fish_shop_activate(struct fish *, int row);
 int fish_accepts(const struct fish *, int species);   /* bites on the equipped lure? */

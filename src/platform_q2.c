@@ -49,18 +49,23 @@ static struct fish g;
 #define SAVE_MAGIC_V2 0x46495332u
 #define SAVE_MAGIC_V3 0x46495333u
 #define SAVE_MAGIC_V4 0x46495334u
+#define SAVE_MAGIC_V5 0x46495335u
+#define SAVE_MAGIC_V6 0x46495336u
+#define SAVE_MAGIC_V7 0x46495337u /* same layout as v6, new meaning of slot 118 */
+#define V5_SPECIES 128
+#define OLD_SPECIES 64
 struct saved_v1 { u32 magic, coins, caught, record; };
 struct saved_v2 {
     u32 magic, coins, total;
     unsigned char wheel_speed, hints, pad[2];
-    struct record rec[MAX_SPECIES];
+    struct record rec[OLD_SPECIES];
     u32 check;
 };
 struct saved_v3 {
     u32 magic, coins, total;
     unsigned char wheel_speed, hints, pad[2];
     unsigned char gear[8];
-    struct record rec[MAX_SPECIES];
+    struct record rec[OLD_SPECIES];
     u32 check;
 };
 struct saved_v4 {
@@ -70,10 +75,32 @@ struct saved_v4 {
     unsigned short rod_dur, ball_left;
     unsigned char ball_on, pad[3];
     unsigned char lures[16], balls[8];
+    struct record rec[OLD_SPECIES];
+    u32 check;
+};
+struct saved_v5 {
+    u32 magic, coins, total;
+    unsigned char wheel_speed, hints, scene, lure_eq;
+    unsigned char gear[8];
+    unsigned short rod_dur, ball_left;
+    unsigned char ball_on, pad[3];
+    unsigned char lures[16], balls[8];
+    struct record rec[V5_SPECIES];
+    u32 check;
+};
+struct saved_v6 {
+    u32 magic, coins, total;
+    unsigned char wheel_speed, hints, scene, lure_eq;
+    unsigned char gear[8];
+    unsigned short rod_dur, ball_left;
+    unsigned char ball_on, pad[3];
+    unsigned char lures[16], balls[8];
     struct record rec[MAX_SPECIES];
     u32 check;
 };
-static union { struct saved_v1 v1; struct saved_v2 v2; struct saved_v3 v3; struct saved_v4 v4; } io;
+_Static_assert(sizeof(struct saved_v5) == 572, "v5 save layout changed");
+_Static_assert(sizeof(struct saved_v6) == 1084, "v6 save layout changed");
+static union { struct saved_v1 v1; struct saved_v2 v2; struct saved_v3 v3; struct saved_v4 v4; struct saved_v5 v5; struct saved_v6 v6; } io;
 void *memset(void *dest, int value, __SIZE_TYPE__ n) { unsigned char *p=dest; while(n--) *p++=(unsigned char)value; return dest; }
 void *memcpy(void *dest, const void *src, __SIZE_TYPE__ n) { unsigned char *p=dest; const unsigned char *s=src; while(n--) *p++=*s++; return dest; }
 static u32 fnv(const void *v, unsigned n) {
@@ -86,7 +113,33 @@ static void load(void) {
     if(fd<0) return;
     long n=sc(SYS_read,fd,(long)&io,sizeof io,0,0,0);
     sc(SYS_close,fd,0,0,0,0,0);
-    if(n==(long)sizeof io.v4 && io.v4.magic==SAVE_MAGIC_V4 && io.v4.check==fnv(&io.v4,sizeof io.v4-4)) {
+    if(n==(long)sizeof io.v6 && (io.v6.magic==SAVE_MAGIC_V6 || io.v6.magic==SAVE_MAGIC_V7) && io.v6.check==fnv(&io.v6,sizeof io.v6-4)) {
+        g.coins=io.v6.coins; g.total=io.v6.total;
+        g.wheel_speed=io.v6.wheel_speed<3?io.v6.wheel_speed:1; g.hints=io.v6.hints!=0;
+        g.scene=io.v6.scene<SCENE_COUNT?io.v6.scene:0;
+        for(int i=0;i<GEAR_LINES;i++) g.gear[i]=io.v6.gear[i]<GEAR_TIERS?io.v6.gear[i]:0;
+        g.rod_dur=io.v6.rod_dur<=fish_rod_max(&g)?io.v6.rod_dur:fish_rod_max(&g);
+        for(int i=0;i<LURE_KINDS;i++) g.lures[i]=io.v6.lures[i]<=ITEM_MAX?io.v6.lures[i]:ITEM_MAX;
+        for(int i=0;i<BALL_KINDS;i++) g.balls[i]=io.v6.balls[i]<=ITEM_MAX?io.v6.balls[i]:ITEM_MAX;
+        g.lure_eq=io.v6.lure_eq<=LURE_KINDS&&(io.v6.lure_eq==0||g.lures[io.v6.lure_eq-1])?io.v6.lure_eq:0;
+        g.ball_on=io.v6.ball_on<=BALL_KINDS?io.v6.ball_on:0;
+        g.ball_left=g.ball_on?io.v6.ball_left:0;
+        for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v6.rec[i];
+        if(io.v6.magic==SAVE_MAGIC_V6) { fish_migrate_legacy_tuna(&g); g.dirty=1; }
+    } else if(n==(long)sizeof io.v5 && io.v5.magic==SAVE_MAGIC_V5 && io.v5.check==fnv(&io.v5,sizeof io.v5-4)) {
+        g.coins=io.v5.coins; g.total=io.v5.total;
+        g.wheel_speed=io.v5.wheel_speed<3?io.v5.wheel_speed:1; g.hints=io.v5.hints!=0;
+        g.scene=io.v5.scene<SCENE_COUNT?io.v5.scene:0;
+        for(int i=0;i<GEAR_LINES;i++) g.gear[i]=io.v5.gear[i]<GEAR_TIERS?io.v5.gear[i]:0;
+        g.rod_dur=io.v5.rod_dur<=fish_rod_max(&g)?io.v5.rod_dur:fish_rod_max(&g);
+        for(int i=0;i<LURE_KINDS;i++) g.lures[i]=io.v5.lures[i]<=ITEM_MAX?io.v5.lures[i]:ITEM_MAX;
+        for(int i=0;i<BALL_KINDS;i++) g.balls[i]=io.v5.balls[i]<=ITEM_MAX?io.v5.balls[i]:ITEM_MAX;
+        g.lure_eq=io.v5.lure_eq<=LURE_KINDS&&(io.v5.lure_eq==0||g.lures[io.v5.lure_eq-1])?io.v5.lure_eq:0;
+        g.ball_on=io.v5.ball_on<=BALL_KINDS?io.v5.ball_on:0;
+        g.ball_left=g.ball_on?io.v5.ball_left:0;
+        for(int i=0;i<V5_SPECIES;i++) g.rec[i]=io.v5.rec[i];
+        fish_migrate_legacy_tuna(&g); g.dirty=1;
+    } else if(n==(long)sizeof io.v4 && io.v4.magic==SAVE_MAGIC_V4 && io.v4.check==fnv(&io.v4,sizeof io.v4-4)) {
         g.coins=io.v4.coins; g.total=io.v4.total;
         g.wheel_speed=io.v4.wheel_speed<3?io.v4.wheel_speed:1; g.hints=io.v4.hints!=0;
         g.scene=io.v4.scene<SCENE_COUNT?io.v4.scene:0;
@@ -97,37 +150,37 @@ static void load(void) {
         g.lure_eq=io.v4.lure_eq<=LURE_KINDS&&(io.v4.lure_eq==0||g.lures[io.v4.lure_eq-1])?io.v4.lure_eq:0;
         g.ball_on=io.v4.ball_on<=BALL_KINDS?io.v4.ball_on:0;
         g.ball_left=g.ball_on?io.v4.ball_left:0;
-        for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v4.rec[i];
+        for(int i=0;i<OLD_SPECIES;i++) g.rec[i]=io.v4.rec[i];
     } else if(n==(long)sizeof io.v3 && io.v3.magic==SAVE_MAGIC_V3 && io.v3.check==fnv(&io.v3,sizeof io.v3-4)) {
         g.coins=io.v3.coins; g.total=io.v3.total;
         g.wheel_speed=io.v3.wheel_speed<3?io.v3.wheel_speed:1; g.hints=io.v3.hints!=0;
         for(int i=0;i<GEAR_LINES;i++) g.gear[i]=io.v3.gear[i]<GEAR_TIERS?io.v3.gear[i]:0;
         g.scene=io.v3.pad[0]<SCENE_COUNT?io.v3.pad[0]:0;   /* pad[0]: last location */
         g.rod_dur=fish_rod_max(&g);
-        for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v3.rec[i];
+        for(int i=0;i<OLD_SPECIES;i++) g.rec[i]=io.v3.rec[i];
     } else if(n==(long)sizeof io.v2 && io.v2.magic==SAVE_MAGIC_V2 && io.v2.check==fnv(&io.v2,sizeof io.v2-4)) {
         g.coins=io.v2.coins; g.total=io.v2.total;
         g.wheel_speed=io.v2.wheel_speed<3?io.v2.wheel_speed:1; g.hints=io.v2.hints!=0;
-        for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v2.rec[i];
+        for(int i=0;i<OLD_SPECIES;i++) g.rec[i]=io.v2.rec[i];
     } else if(n==(long)sizeof io.v1 && io.v1.magic==SAVE_MAGIC_V1 && io.v1.coins<=999999u && io.v1.caught<=999999u) {
         g.coins=io.v1.coins; g.total=io.v1.caught;   /* prototype save: totals only */
     }
 }
 static void save(void) {
     memset(&io,0,sizeof io);
-    io.v4.magic=SAVE_MAGIC_V4; io.v4.coins=g.coins; io.v4.total=g.total;
-    io.v4.wheel_speed=(unsigned char)g.wheel_speed; io.v4.hints=(unsigned char)g.hints;
-    io.v4.scene=(unsigned char)g.scene; io.v4.lure_eq=(unsigned char)g.lure_eq;
-    for(int i=0;i<GEAR_LINES;i++) io.v4.gear[i]=g.gear[i];
-    io.v4.rod_dur=(unsigned short)g.rod_dur; io.v4.ball_on=(unsigned char)g.ball_on;
-    io.v4.ball_left=(unsigned short)(g.ball_left>0?g.ball_left:0);
-    for(int i=0;i<LURE_KINDS;i++) io.v4.lures[i]=g.lures[i];
-    for(int i=0;i<BALL_KINDS;i++) io.v4.balls[i]=g.balls[i];
-    for(int i=0;i<MAX_SPECIES;i++) io.v4.rec[i]=g.rec[i];
-    io.v4.check=fnv(&io.v4,sizeof io.v4-4);
+    io.v6.magic=SAVE_MAGIC_V7; io.v6.coins=g.coins; io.v6.total=g.total;
+    io.v6.wheel_speed=(unsigned char)g.wheel_speed; io.v6.hints=(unsigned char)g.hints;
+    io.v6.scene=(unsigned char)g.scene; io.v6.lure_eq=(unsigned char)g.lure_eq;
+    for(int i=0;i<GEAR_LINES;i++) io.v6.gear[i]=g.gear[i];
+    io.v6.rod_dur=(unsigned short)g.rod_dur; io.v6.ball_on=(unsigned char)g.ball_on;
+    io.v6.ball_left=(unsigned short)(g.ball_left>0?g.ball_left:0);
+    for(int i=0;i<LURE_KINDS;i++) io.v6.lures[i]=g.lures[i];
+    for(int i=0;i<BALL_KINDS;i++) io.v6.balls[i]=g.balls[i];
+    for(int i=0;i<MAX_SPECIES;i++) io.v6.rec[i]=g.rec[i];
+    io.v6.check=fnv(&io.v6,sizeof io.v6-4);
     int fd=(int)sc(SYS_open,(long)SAVE_TEMP,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0644,0,0,0);
     if(fd<0) { g.save_failed=1; return; }
-    int ok=sc(SYS_write,fd,(long)&io.v4,sizeof io.v4,0,0,0)==(long)sizeof io.v4 && sc(SYS_fsync,fd,0,0,0,0,0)==0;
+    int ok=sc(SYS_write,fd,(long)&io.v6,sizeof io.v6,0,0,0)==(long)sizeof io.v6 && sc(SYS_fsync,fd,0,0,0,0,0)==0;
     if(sc(SYS_close,fd,0,0,0,0,0)) ok=0;
     g.save_failed=!ok || sc(SYS_rename,(long)SAVE_TEMP,(long)SAVE_FILE,0,0,0,0)!=0;
     if(g.save_failed) sc(SYS_unlink,(long)SAVE_TEMP,0,0,0,0,0);
