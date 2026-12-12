@@ -2,139 +2,106 @@
 
 ![Build](https://github.com/lampsonlnguyen/q2-fish/actions/workflows/build.yml/badge.svg)
 
-A relaxing, original pixel-art fishing game for the **Shanling Q2** running **Q2 Pod**. Cast your line, wait for a bite, and use the clickwheel like a fishing reel. Keep the line tension under control to land your catch, earn coins and discover rarer fish.
+A relaxing pixel-art fishing game for the **Shanling Q2** running **Q2 Pod**. Spot fish shadows, cast in front of them, wait out the nibbles, strike on the real bite, then **turn the clickwheel like a fishing reel** to land your catch.
 
-Written in native C for the Q2, with no emulator, internet connection or additional firmware modifications intended.
+The loop is modelled on Animal Crossing (shadows, nibbles, strike) and Stardew Valley (catch meter), with the clickwheel as the reel.
 
-## Features
-
-- Animated lakeside scenery, swimming fish, water ripples and bobber.
-- Clickwheel-controlled casting, hooking and reeling.
-- Line tension and reeling progress meters.
-- Four fish species with variable weights and encounter probabilities.
-- Coins, lifetime catch count and personal weight record.
-- Persistent progress saved to the microSD card.
-- Pause menu with Resume, New Cast and Exit.
-- Touchscreen controls and Q2 Pod application artwork.
-
-## Title screen
-
-Fishing starts at a dedicated title screen. Press Centre to start, or turn the wheel down to Options and press Centre to view the controls, weight record, Back and Exit. Touch the corresponding on-screen button to select it. Return on the title screen exits the application.
-
-The supplied artwork is loaded from `.fish/title.rgb565` when present. The build automatically converts `assets/title.jpg` to the device-native asset (375 × 320, little-endian RGB565, 240,000 bytes) and packages it. The conversion preserves the original 4:3 aspect ratio with narrow horizontal bars. If the asset is missing or invalid, the game uses its built-in title screen. **The original JPEG must be added to `assets/title.jpg` before the custom artwork is included in automated builds.**
+![Title](docs/screenshots/1-title.png) ![Reeling](docs/screenshots/6-reel.png)
 
 ## How to play
 
-1. Press Centre on the title screen, then turn the wheel to choose a casting position, then press Centre to cast.
-2. Wait for **BITE!** and press Centre before the fish escapes.
-3. Turn clockwise to reel in. Turn counterclockwise to reduce tension.
-4. Keep the line from reaching maximum tension and complete the reeling meter before the fight timer expires.
-5. Collect your reward, then press Centre to fish again.
+1. **Aim.** Turn the wheel to move the target across the lake and press **Centre** to cast. Watch for fish shadows: a fish notices a bobber that lands near it. Landing right on top of one scares it off.
+2. **Wait.** The fish swims over and nibbles. The bobber twitches 0–2 times. **Don't strike yet.**
+3. **Strike.** On the real bite the bobber plunges and a **!** appears. Press **Centre** quickly. Rarer fish give you less time.
+4. **Reel.** A catch meter appears on the right. Turn the wheel **clockwise** to lift the green bar, stop and it sinks, and anticlockwise pulls it down. Keep the fish icon inside the green bar to fill the progress gauge. If the gauge empties, the fish escapes.
+5. **Catch.** Each catch shows its species, size, rarity and coins. First catches are marked **NEW!** and bigger fish set a **RECORD!**
 
 | Control | Action |
 | --- | --- |
-| Clickwheel | Aim before casting; reel or release tension during a fight |
-| Centre | Cast, hook a fish, acknowledge a result or confirm a menu item |
-| Return / Back | Pause or resume |
-| Touch water | Choose casting position and cast |
-| Tap left / right during reeling | Release tension / reel |
-| Tap Menu | Open the pause menu |
+| Clickwheel | Menus; aim the cast; **reel** on the catch meter |
+| Centre | Start, cast, strike; hold it on the meter to reel without the wheel |
+| Return | Pause (title screen: quit) |
+| Touch | Tap the water to cast, tap to strike, hold anywhere to reel, tap ❚❚ to pause |
 
-## Fish
+Options: wheel speed (slow / normal / fast), hints on/off, and reset progress (press twice).
 
-| Species | Encounter probability | Weight range |
-| --- | ---: | ---: |
-| Bluegill | 50% | 150–599 g |
-| Bass | 28% | 450–899 g |
-| Trout | 18% | 750–1,199 g |
-| Golden Koi | 4% | 1,050–1,499 g |
+## Fish (Sunset Lake)
 
-Higher-tier fish generally put more strain on the line and award more coins.
+| Species | Rarity | Size | Meter behaviour |
+| --- | --- | --- | --- |
+| Bluegill | Common | 10–24 cm | smooth |
+| Yellow Perch | Common | 12–30 cm | mixed |
+| Crappie | Common | 15–32 cm | floater |
+| Common Carp | Common | 35–80 cm | smooth |
+| Largemouth Bass | Uncommon | 25–60 cm | mixed |
+| Rainbow Trout | Uncommon | 25–65 cm | dart |
+| Channel Catfish | Uncommon | 40–95 cm | sinker |
+| Northern Pike | Rare | 50–120 cm | dart |
+| Golden Koi | Legendary | 40–90 cm | floater |
+
+![Fish sprites](docs/fish-sheet.png)
+
+Rarer fish tend to hang out in deeper water (the far side of the lake). Behaviours: *smooth* drifts, *mixed* wanders, *dart* jumps around the meter, *sinker* hugs the bottom, *floater* hugs the top.
+
+## Roadmap
+
+- [x] **Milestone 1: core fishing.** Title screen, shadows, cast, nibbles, strike, wheel-reel catch meter, catch card, coins, saves, options, touch.
+- [ ] **Milestone 2: catalogue and locations.** Many more breeds with sprites, several backgrounds (river, ocean, night, …), habitat-specific fish and a location picker.
+- [ ] **Milestone 3: Fish Dex.** A Pokédex-style collection screen (silhouettes for unseen fish, best size, catch count, completion %), with rewards for finishing it.
+- [ ] Later: tackle shop for coins (rods change the bar size), sound effects and music, day/night cycle.
+
+## Adding a fish
+
+Every species lives in [`data/species.py`](data/species.py): name, habitat, rarity, spawn weight, size range, shadow size, meter behaviour, difficulty, catch quip and sprite look.
+
+```sh
+make sprites         # paint art/fish/<id>.png for new entries (keeps hand-edited PNGs)
+make sprites-force   # repaint every sprite from its parameters
+make check && make   # regenerate C assets, test and build
+```
+
+Sprites face left, use transparency, and are drawn at 2–3× scale. You can hand-edit any PNG in `art/fish/`; the build picks it up. Scenes are painted by `tools/paint_scene.py` (`make scenes`). The title art is `art/title.png`.
 
 ## Install
 
 1. Use a Q2 running Q2 Pod with SD-card game support.
-2. Open [GitHub Actions](https://github.com/lampsonlnguyen/q2-fish/actions/workflows/build.yml) and select a successful build.
-3. Download the `q2-fish-card-app` artifact and extract it to obtain `q2-fish.zip`.
-4. Extract the inner ZIP directly to the root of your microSD card.
-5. Safely eject the card, insert it into your Q2 and reopen **Library → Games** to find Fishing.
+2. Download `q2-fish-card-app` from a successful [GitHub Actions](https://github.com/lampsonlnguyen/q2-fish/actions/workflows/build.yml) run and extract `q2-fish.zip`.
+3. Extract `q2-fish.zip` to the root of the microSD card. This creates the hidden `.fish/` folder.
+4. Open **Library → Games → Fishing**.
 
-The hidden app folder should look like this:
-
-```text
-microSD/
-└── .fish/
-    ├── q2app
-    ├── q2-fish
-    ├── icon.png
-    ├── icon-40.png
-    ├── pane.png
-    └── LICENSE.txt
-```
-
-The game creates its own `.fish/state` save file after catches. Keep this file when updating the game to preserve your coins and statistics. On Windows, enable hidden items if you cannot see the app folder.
+Progress is saved to `.fish/state` (version 2, checksummed, written via temp file + rename). Saves from the prototype carry over their coin and catch totals.
 
 ## Build from source
 
-On Ubuntu or WSL:
-
 ```sh
-sudo apt-get update
 sudo apt-get install -y git clang lld gcc make python3 python3-pil zip unzip file
-git clone https://github.com/lampsonlnguyen/q2-fish.git
-cd q2-fish
-make check
-make
+make check         # host gameplay tests
+make               # dist/q2-fish.zip
+make screenshots   # docs/screenshots/*.png from the host renderer
 ```
 
-The installable archive is `dist/q2-fish.zip`. GitHub Actions runs the host tests, builds the MIPS executable and checks the ZIP on pushes to main and pull requests.
-
-## Technical architecture
+## Technical notes
 
 | Component | Implementation |
 | --- | --- |
-| Language | C11 |
-| Target | MIPS32r2 little-endian, freestanding Linux executable |
-| Display | 375 × 320 logical pixels, rotated 32-bit framebuffer |
-| Simulation | Fixed 20 Hz update step |
-| Input | Q2 Pod Unix datagram input socket |
-| Graphics | Procedural pixel-art renderer |
-| Persistence | Versioned save file with temporary-file rename |
-| Network | Not required for gameplay |
+| Language | C11, freestanding MIPS32r2 static executable (no libc) |
+| Display | 375 × 320 logical, rotated 32-bit framebuffer, page-flipped when available |
+| Simulation | Fixed 30 Hz tick |
+| Input | Q2 Pod datagrams on `/tmp/q2-fish.input.sock` (keys, wheel, touch) |
+| Art | PNGs converted at build time by `tools/gen_assets.py` (palette + RLE for full screens) |
 
 ```text
-src/
-  fish.h          Shared state and interfaces
-  fish.c          Fishing rules, simulation and input
-  render.c        Pixel-art scene, sprites and HUD
-  platform_q2.c   Q2 startup, framebuffer, input and persistence
-tests/check.c    Host gameplay and renderer smoke tests
-tools/icons.py   Application icon generator
+data/species.py     species table (single source of truth)
+art/                title, scenes, fish sprites (PNG)
+tools/              sprite painter, scene painter, asset converter, icons
+src/game.c          rules: menus, shadows, bites, catch meter, records
+src/render.c        renderer, pixel font, UI
+src/platform_q2.c   startup, framebuffer, input socket, saves
+tests/              host gameplay tests and screenshot renderer
 ```
 
-## Development roadmap
-
-- [x] Core fishing mechanics and clickwheel interaction
-- [x] Basic animated lakeside scene
-- [x] Fish species, rewards and persistent progress
-- [x] Application packaging and automated build
-- [x] Title-screen navigation and custom artwork loader
-- [ ] Commit the supplied title artwork to `assets/title.jpg`
-- [ ] Refined layered pixel artwork, character sprites and animations
-- [ ] Fish collection and personal records screen
-- [ ] Rod, line and bait upgrades with a tackle shop
-- [ ] Ambient audio, splashes and reel sound effects
-- [ ] Additional lakes, rivers and ocean locations
-- [ ] Day/night cycle and weather
-- [ ] Firmware-configurable wheel sensitivity
-- [ ] Physical Q2 validation and performance tuning
-
-## Development status
-
-This is an early playable prototype. The original prototype commit passed its GitHub Actions build. Physical-device behavior, input sensitivity, battery use and measured frame rate are not yet verified. The current procedural artwork is not the final visual concept. Audio, the equipment shop and additional locations are planned, not implemented.
+**Status:** builds and passes host tests; not yet validated on a physical Q2. Wheel feel (reel strength, gravity) and difficulty need tuning on hardware.
 
 ## Credits and license
 
-The Q2 MIPS startup and syscall trampoline are adapted from Diamond Bond's MIT-licensed Buddy platform. See [LICENSE.txt](LICENSE.txt) for its notice.
-
-Built for the Q2 Pod community.
+Q2 MIPS startup and syscall trampoline adapted from Diamond Bond's MIT-licensed Buddy platform; see [LICENSE.txt](LICENSE.txt). Title art supplied by the author.

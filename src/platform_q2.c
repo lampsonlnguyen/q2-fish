@@ -45,39 +45,45 @@ __asm__(".text\n.set noreorder\n.globl sc\nsc:\n"
 #define SAVE_FILE "/mnt/mmc/.fish/state"
 #define SAVE_TEMP "/mnt/mmc/.fish/state.new"
 static struct fish g;
-static unsigned short title_pixels[WIDTH*HEIGHT];
-static void load_title(void) {
-    int fd=(int)sc(SYS_open,(long)"/mnt/mmc/.fish/title.rgb565",O_CLOEXEC,0,0,0,0);
-    if(fd<0) return;
-    unsigned char *p=(unsigned char *)title_pixels; unsigned done=0;
-    while(done<sizeof title_pixels) {
-        long n=sc(SYS_read,fd,(long)(p+done),sizeof title_pixels-done,0,0,0);
-        if(n==-4) continue;
-        if(n<=0) break;
-        done+=(unsigned)n;
-    }
-    unsigned char extra; long end=sc(SYS_read,fd,(long)&extra,1,0,0,0);
-    sc(SYS_close,fd,0,0,0,0,0);
-    if(done==sizeof title_pixels&&end==0) fish_set_title(title_pixels);
-}
-struct saved { u32 magic, coins, caught, record; };
+#define SAVE_MAGIC_V1 0x46495331u
+#define SAVE_MAGIC_V2 0x46495332u
+struct saved_v1 { u32 magic, coins, caught, record; };
+struct saved_v2 {
+    u32 magic, coins, total;
+    unsigned char wheel_speed, hints, pad[2];
+    struct record rec[MAX_SPECIES];
+    u32 check;
+};
+static union { struct saved_v1 v1; struct saved_v2 v2; } io;
 void *memset(void *dest, int value, __SIZE_TYPE__ n) { unsigned char *p=dest; while(n--) *p++=(unsigned char)value; return dest; }
 void *memcpy(void *dest, const void *src, __SIZE_TYPE__ n) { unsigned char *p=dest; const unsigned char *s=src; while(n--) *p++=*s++; return dest; }
+static u32 checksum(const struct saved_v2 *s) {
+    const unsigned char *p=(const unsigned char *)s; u32 h=2166136261u;
+    for(unsigned i=0;i<sizeof *s-sizeof s->check;i++) { h^=p[i]; h*=16777619u; }
+    return h;
+}
 static void load(void) {
-    struct saved s;
     int fd=(int)sc(SYS_open,(long)SAVE_FILE,O_CLOEXEC,0,0,0,0);
     if(fd<0) return;
-    long n=sc(SYS_read,fd,(long)&s,sizeof s,0,0,0);
+    long n=sc(SYS_read,fd,(long)&io,sizeof io,0,0,0);
     sc(SYS_close,fd,0,0,0,0,0);
-    if(n==(long)sizeof s && s.magic==0x46495331u && s.coins<=999999u && s.caught<=999999u && s.record<=9999u) {
-        g.coins=s.coins; g.caught=s.caught; g.record=s.record;
+    if(n==(long)sizeof io.v2 && io.v2.magic==SAVE_MAGIC_V2 && io.v2.check==checksum(&io.v2)) {
+        g.coins=io.v2.coins; g.total=io.v2.total;
+        g.wheel_speed=io.v2.wheel_speed<3?io.v2.wheel_speed:1; g.hints=io.v2.hints!=0;
+        for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v2.rec[i];
+    } else if(n==(long)sizeof io.v1 && io.v1.magic==SAVE_MAGIC_V1 && io.v1.coins<=999999u && io.v1.caught<=999999u) {
+        g.coins=io.v1.coins; g.total=io.v1.caught;   /* prototype save: totals only */
     }
 }
 static void save(void) {
-    struct saved s={0x46495331u,g.coins,g.caught,g.record};
+    memset(&io,0,sizeof io);
+    io.v2.magic=SAVE_MAGIC_V2; io.v2.coins=g.coins; io.v2.total=g.total;
+    io.v2.wheel_speed=(unsigned char)g.wheel_speed; io.v2.hints=(unsigned char)g.hints;
+    for(int i=0;i<MAX_SPECIES;i++) io.v2.rec[i]=g.rec[i];
+    io.v2.check=checksum(&io.v2);
     int fd=(int)sc(SYS_open,(long)SAVE_TEMP,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0644,0,0,0);
     if(fd<0) { g.save_failed=1; return; }
-    int ok=sc(SYS_write,fd,(long)&s,sizeof s,0,0,0)==(long)sizeof s && sc(SYS_fsync,fd,0,0,0,0,0)==0;
+    int ok=sc(SYS_write,fd,(long)&io.v2,sizeof io.v2,0,0,0)==(long)sizeof io.v2 && sc(SYS_fsync,fd,0,0,0,0,0)==0;
     if(sc(SYS_close,fd,0,0,0,0,0)) ok=0;
     g.save_failed=!ok || sc(SYS_rename,(long)SAVE_TEMP,(long)SAVE_FILE,0,0,0,0)!=0;
     if(g.save_failed) sc(SYS_unlink,(long)SAVE_TEMP,0,0,0,0,0);
@@ -109,15 +115,15 @@ int q2_main(void) {
     u32 *memory=(u32 *)mapped;
     int input=bind_input();
     if(input<0) { sc(SYS_munmap,mapped,(long)fix[5],0,0,0,0); goto fail; }
-    fish_init(&g,millis()); load(); load_title();
+    fish_init(&g,millis()); load(); render_init();
     unsigned visible=front; int pan=rows>=2*WIDTH&&(front==0||front==WIDTH);
     struct { int fd; short events,revents; } p={input,1,0};
-    u32 last=millis(); unsigned accum=0;
-    while(g.phase!=EXIT) {
+    u32 last=millis(); unsigned accum=0; /* in ms*TICK_HZ */
+    while(g.state!=ST_EXIT) {
         u32 now=millis(), elapsed=now-last; last=now;
         if(elapsed>200) elapsed=200;
-        accum+=elapsed;
-        while(accum>=50) { fish_tick(&g); accum-=50; }
+        accum+=elapsed*TICK_HZ;
+        while(accum>=1000) { fish_tick(&g); accum-=1000; }
         if(g.dirty) { save(); g.dirty=0; }
         if(pan) {
             unsigned back=visible?0:WIDTH;
@@ -127,14 +133,14 @@ int q2_main(void) {
             else pan=0;
         }
         if(!pan) fish_render(&g,memory+visible*stride,stride);
-        long ready=sc(SYS_poll,(long)&p,1,(g.phase==TITLE||g.phase==TITLE_OPTIONS)?-1:50-(long)accum,0,0,0);
+        long ready=sc(SYS_poll,(long)&p,1,(long)((1000-accum)/TICK_HZ),0,0,0);
         if(ready<0 && ready!=-4) break;
         if(ready>0 && (p.revents&1)) {
             for(int i=0;i<16;i++) {
                 char msg[64]; long n=sc(SYS_recv,input,(long)msg,sizeof msg-1,MSG_DONTWAIT,0,0);
                 if(n<=0) break;
                 msg[n]=0; fish_input(&g,msg);
-                if(g.phase==EXIT) break;
+                if(g.state==ST_EXIT) break;
             }
         }
     }
@@ -142,7 +148,7 @@ int q2_main(void) {
     if(visible!=front) { var[5]=front; sc(SYS_ioctl,fb,FBIOPAN_DISPLAY,(long)var,0,0,0); }
     sc(SYS_close,input,0,0,0,0,0); sc(SYS_unlink,(long)INPUT_SOCKET,0,0,0,0,0);
     sc(SYS_munmap,mapped,(long)fix[5],0,0,0,0); sc(SYS_close,fb,0,0,0,0,0);
-    return g.phase==EXIT?0:1;
+    return g.state==ST_EXIT?0:1;
 fail:
     sc(SYS_close,fb,0,0,0,0,0); return 1;
 }

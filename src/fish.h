@@ -1,18 +1,79 @@
 #pragma once
-typedef unsigned int u32;
-enum { WIDTH=375, HEIGHT=320 };
-enum phase { AIM, WAIT, BITE, REEL, CAUGHT, LOST, PAUSE, TITLE, TITLE_OPTIONS, EXIT };
-struct fish {
-    enum phase phase, previous;
-    u32 rng, coins, caught, record, frame;
-    int target, timer, tension, progress, species, weight, wheel, choice, dirty, save_failed;
+#include "assets.h"
+
+enum { WIDTH = 375, HEIGHT = 320, TICK_HZ = 30, MAX_SPECIES = 64, MAX_SHADOWS = 4, MAX_RIPPLES = 10 };
+enum { KEY_CENTRE = 218, KEY_RETURN = 170 };
+
+/* Water area that fish shadows swim in and the bobber can land in. */
+enum { WATER_X0 = 136, WATER_X1 = 312, WATER_Y0 = 172, WATER_Y1 = 270 };
+/* Rod geometry (screen px). */
+enum { ROD_BASE_X = -6, ROD_BASE_Y = 330, ROD_TIP_X = 118, ROD_TIP_Y = 92 };
+/* Catch meter (screen px). */
+enum { METER_X = 324, METER_Y = 34, METER_H = 228 };
+
+enum state {
+    ST_TITLE, ST_OPTIONS, ST_AIM, ST_CAST, ST_WAIT, ST_BITE, ST_FIGHT,
+    ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_EXIT
 };
-void fish_init(struct fish *,u32);
+enum escape_reason { ESC_NONE, ESC_EARLY, ESC_SLOW, ESC_LOST, ESC_RECALL };
+enum shadow_mode { SH_EMPTY, SH_WANDER, SH_APPROACH, SH_NIBBLE, SH_HOOKED, SH_FLEE };
+
+struct shadow {
+    int mode, species, size, timer, alpha;
+    float x, y, tx, ty, speed;
+    int facing; /* -1 left, +1 right */
+};
+
+struct ripple { float x, y; int age, big; };
+
+struct record { unsigned short count, best_mm; };
+
+struct fish {
+    int state, back_state, opt_back;
+    unsigned rng, frame;
+    /* menus */
+    int title_sel, opt_sel, pause_sel, reset_armed, menu_acc;
+    /* settings */
+    int wheel_speed; /* 0 slow, 1 normal, 2 fast */
+    int hints;
+    /* aim + cast */
+    int aim;               /* 0..1000 along the casting arc */
+    int state_t;           /* ticks in current state */
+    float bob_x, bob_y, cast_x, cast_y;
+    int dip;               /* bobber dip animation ticks */
+    int wait_t, nibbles, next_nibble, bite_window;
+    struct shadow sh[MAX_SHADOWS];
+    int hooked;            /* shadow index or -1 */
+    int spawn_t;
+    struct ripple rip[MAX_RIPPLES];
+    /* fight (meter units 0..1000, 0 is the bottom) */
+    float fish_pos, fish_vel, fish_target;
+    float bar_pos, bar_vel;
+    int bar_size;
+    int progress;          /* 0..1000 */
+    int in_bar, grace;
+    int wheel_tick;        /* clockwise wheel units received this tick */
+    int hold;              /* centre or touch held */
+    int reel_angle;        /* 0..1023, spins with the wheel */
+    float hook_x, hook_y;  /* where the fish was hooked */
+    /* result */
+    int catch_species, catch_mm, catch_new, catch_record, catch_coins, escape;
+    /* progress */
+    unsigned coins, total;
+    struct record rec[MAX_SPECIES];
+    int dirty, save_failed;
+};
+
+void fish_init(struct fish *, unsigned seed);
 void fish_tick(struct fish *);
-void fish_center(struct fish *);
+void fish_input(struct fish *, const char *msg);
+void fish_press(struct fish *);
 void fish_back(struct fish *);
-void fish_turn(struct fish *,int);
-void fish_input(struct fish *,const char *);
-void fish_set_title(const unsigned short *);
-void fish_render(const struct fish *,u32 *,unsigned);
-const char *fish_name(int);
+void fish_wheel(struct fish *, int clockwise_units);
+void fish_touch(struct fish *, int kind, int x, int y);
+int fish_species_found(const struct fish *);
+void fish_aim_point(int aim, float *x, float *y);
+int fish_meter_y(int units);
+
+void render_init(void);
+void fish_render(const struct fish *, u32 *fb, unsigned stride);

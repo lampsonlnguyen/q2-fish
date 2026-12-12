@@ -16,7 +16,6 @@ jobs:
       - run: |
           unzip -t dist/q2-fish.zip
           unzip -p dist/q2-fish.zip .fish/q2app | grep -Fx 'game=1'
-          if test -f assets/title.jpg; then test "$(unzip -p dist/q2-fish.zip .fish/title.rgb565 | wc -c)" -eq 240000; fi
           file dist/.fish/q2-fish | grep -E 'ELF 32-bit LSB.*MIPS'
       - uses: actions/upload-artifact@v6
         with:

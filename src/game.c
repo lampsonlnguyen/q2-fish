@@ -1,0 +1,520 @@
+/* Q2 Fishing game rules: menus, casting, fish shadows, bites and the
+ * wheel-driven catch meter.  Pure logic, no platform calls, so it builds
+ * and runs in the host tests. */
+#include "fish.h"
+
+#define PI 3.14159265f
+
+static int clampi(int n, int lo, int hi) { return n < lo ? lo : n > hi ? hi : n; }
+static float clampf(float n, float lo, float hi) { return n < lo ? lo : n > hi ? hi : n; }
+static float absf(float n) { return n < 0 ? -n : n; }
+static unsigned rnd(struct fish *g) { unsigned x = g->rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return g->rng = x; }
+static int range(struct fish *g, int lo, int hi) { return lo + (int)(rnd(g) % (unsigned)(hi - lo + 1)); }
+static float dist2(float ax, float ay, float bx, float by) { return (ax - bx) * (ax - bx) + (ay - by) * (ay - by); }
+
+/* sin on [0,pi] (Bhaskara I), enough for arcs and wobble */
+static float sin_0pi(float x) { return 16 * x * (PI - x) / (5 * PI * PI - 4 * x * (PI - x)); }
+static float fsin(float x) {
+    while (x < 0) x += 2 * PI;
+    while (x >= 2 * PI) x -= 2 * PI;
+    return x < PI ? sin_0pi(x) : -sin_0pi(x - PI);
+}
+
+static const int wheel_pct[3] = { 65, 100, 150 };
+
+void fish_aim_point(int aim, float *x, float *y) {
+    float t = aim / 1000.0f;
+    *x = 150 + t * 150;
+    *y = 258 - 76 * sin_0pi(PI * (0.08f + 0.84f * t));
+}
+
+int fish_meter_y(int units) {
+    int top = METER_Y + 8, bottom = METER_Y + METER_H - 8;
+    return bottom - units * (bottom - top) / 1000;
+}
+
+int fish_species_found(const struct fish *g) {
+    int n = 0;
+    for (int i = 0; i < species_count && i < MAX_SPECIES; i++) n += g->rec[i].count > 0;
+    return n;
+}
+
+static void ripple(struct fish *g, float x, float y, int big) {
+    int oldest = 0;
+    for (int i = 0; i < MAX_RIPPLES; i++) {
+        if (g->rip[i].age == 0) { oldest = i; break; }
+        if (g->rip[i].age > g->rip[oldest].age) oldest = i;
+    }
+    g->rip[oldest] = (struct ripple){ x, y, 1, big };
+}
+
+static int pick_species(struct fish *g, float y) {
+    int total = 0, w[MAX_SPECIES];
+    for (int i = 0; i < species_count && i < MAX_SPECIES; i++) {
+        const struct species_info *s = &species_table[i];
+        w[i] = s->habitat == HABITAT_LAKE ? s->weight : 0;
+        if (s->rarity >= 3 && y < 205) w[i] *= 2;          /* rarer fish out deep */
+        if (s->rarity == 1 && y > 240) w[i] += w[i] / 2;   /* small fry near shore */
+        total += w[i];
+    }
+    int r = (int)(rnd(g) % (unsigned)(total ? total : 1));
+    for (int i = 0; i < species_count && i < MAX_SPECIES; i++) { if (r < w[i]) return i; r -= w[i]; }
+    return 0;
+}
+
+static void new_wander_target(struct fish *g, struct shadow *s) {
+    s->tx = (float)range(g, WATER_X0 + 6, WATER_X1 - 6);
+    s->ty = (float)range(g, WATER_Y0 + 4, WATER_Y1 - 4);
+    s->timer = range(g, 60, 200);
+}
+
+static void spawn_shadow(struct fish *g, struct shadow *s) {
+    *s = (struct shadow){0};
+    s->mode = SH_WANDER;
+    s->x = (float)range(g, WATER_X0 + 10, WATER_X1 - 10);
+    s->y = (float)range(g, WATER_Y0 + 6, WATER_Y1 - 6);
+    s->species = pick_species(g, s->y);
+    s->size = species_table[s->species].shadow;
+    s->speed = 0.25f + (float)range(g, 0, 20) / 100.0f;
+    s->facing = rnd(g) & 1 ? 1 : -1;
+    s->alpha = 0;
+    new_wander_target(g, s);
+}
+
+static void spawn_all(struct fish *g) {
+    for (int i = 0; i < MAX_SHADOWS; i++) g->sh[i].mode = SH_EMPTY;
+    for (int i = 0; i < 3; i++) { spawn_shadow(g, &g->sh[i]); g->sh[i].alpha = 255; }
+    g->spawn_t = 90;
+}
+
+void fish_init(struct fish *g, unsigned seed) {
+    *g = (struct fish){0};
+    g->rng = seed ? seed : 1;
+    g->state = ST_TITLE;
+    g->wheel_speed = 1;
+    g->hints = 1;
+    g->aim = 500;
+    g->hooked = -1;
+    g->bar_size = 300;
+    fish_aim_point(g->aim, &g->bob_x, &g->bob_y);
+    spawn_all(g);
+}
+
+static void set_state(struct fish *g, int st) { g->state = st; g->state_t = 0; g->menu_acc = 0; }
+
+static void flee(struct fish *g, int i) {
+    if (i < 0) return;
+    struct shadow *s = &g->sh[i];
+    if (s->mode == SH_EMPTY) return;
+    s->mode = SH_FLEE;
+    float dx = s->x - g->bob_x, dy = s->y - g->bob_y;
+    float d = absf(dx) + absf(dy) + 0.01f;
+    s->tx = s->x + dx / d * 120; s->ty = s->y + dy / d * 60;
+    s->speed = 2.6f;
+    s->facing = dx < 0 ? -1 : 1;
+}
+
+static void escape(struct fish *g, int why) {
+    flee(g, g->hooked);
+    g->hooked = -1;
+    g->escape = why;
+    g->dip = 0;
+    g->hold = 0;
+    if (g->spawn_t < 40) g->spawn_t = 40;
+    set_state(g, ST_ESCAPED);
+}
+
+static void to_aim(struct fish *g) {
+    if (g->hooked >= 0 && g->sh[g->hooked].mode != SH_EMPTY) g->sh[g->hooked].mode = SH_WANDER;
+    g->hooked = -1;
+    g->dip = 0;
+    g->hold = 0;
+    set_state(g, ST_AIM);
+}
+
+static void cast(struct fish *g) {
+    fish_aim_point(g->aim, &g->cast_x, &g->cast_y);
+    set_state(g, ST_CAST);
+}
+
+static void land(struct fish *g) {
+    g->bob_x = g->cast_x; g->bob_y = g->cast_y;
+    ripple(g, g->bob_x, g->bob_y, 1);
+    for (int i = 0; i < MAX_SHADOWS; i++)   /* plopping right on a fish spooks it */
+        if (g->sh[i].mode == SH_WANDER && dist2(g->sh[i].x, g->sh[i].y, g->bob_x, g->bob_y) < 14 * 14) flee(g, i);
+    g->hooked = -1;
+    g->wait_t = 0;
+    set_state(g, ST_WAIT);
+}
+
+static void approach(struct fish *g, int i) {
+    struct shadow *s = &g->sh[i];
+    const struct species_info *sp = &species_table[s->species];
+    g->hooked = i;
+    s->mode = SH_APPROACH;
+    s->facing = g->bob_x < s->x ? -1 : 1;
+    float half = 5.0f + s->size * 3.0f;     /* mouth meets the bobber */
+    s->tx = g->bob_x - s->facing * half;
+    s->ty = g->bob_y + 2;
+    s->speed = 0.35f + sp->rarity * 0.05f;
+    g->nibbles = range(g, 0, 1 + sp->rarity / 2);
+    g->next_nibble = range(g, 20, 40);
+}
+
+static void start_fight(struct fish *g) {
+    const struct species_info *sp = &species_table[g->sh[g->hooked].species];
+    g->sh[g->hooked].mode = SH_HOOKED;
+    g->hook_x = g->sh[g->hooked].x; g->hook_y = g->sh[g->hooked].y;
+    g->bar_size = 300;
+    g->bar_pos = 0; g->bar_vel = 0;
+    g->fish_pos = 180; g->fish_vel = 0;
+    g->fish_target = (float)range(g, 150, 600);
+    (void)sp;
+    g->progress = 300;
+    g->grace = 30;
+    g->dip = 0;
+    ripple(g, g->bob_x, g->bob_y, 1);
+    set_state(g, ST_FIGHT);
+}
+
+static void land_catch(struct fish *g) {
+    int si = g->sh[g->hooked].species;
+    const struct species_info *sp = &species_table[si];
+    int r = range(g, 0, 1000);
+    int t = r * r / 1000;                       /* most fish are on the small side */
+    if (range(g, 0, 99) < 6) t = range(g, 800, 1000); /* the odd trophy */
+    g->catch_species = si;
+    g->catch_mm = sp->min_mm + (sp->max_mm - sp->min_mm) * t / 1000;
+    struct record *rec = &g->rec[si];
+    g->catch_new = rec->count == 0;
+    g->catch_record = !g->catch_new && g->catch_mm > rec->best_mm;
+    if (rec->count < 65535) rec->count++;
+    if (g->catch_mm > rec->best_mm) rec->best_mm = (unsigned short)g->catch_mm;
+    static const int base[5] = { 0, 4, 10, 30, 100 };
+    g->catch_coins = base[sp->rarity] + base[sp->rarity] * t / 1000 + (g->catch_new ? 10 : 0);
+    g->coins = g->coins > 9999999u - (unsigned)g->catch_coins ? 9999999u : g->coins + (unsigned)g->catch_coins;
+    if (g->total < 9999999u) g->total++;
+    g->dirty = 1;
+    g->sh[g->hooked].mode = SH_EMPTY;
+    g->hooked = -1;
+    g->hold = 0;
+    if (g->spawn_t < 50) g->spawn_t = 50;
+    ripple(g, g->bob_x, g->bob_y, 1);
+    set_state(g, ST_CAUGHT);
+}
+
+static void update_shadows(struct fish *g) {
+    int alive = 0;
+    for (int i = 0; i < MAX_SHADOWS; i++) {
+        struct shadow *s = &g->sh[i];
+        if (s->mode == SH_EMPTY) continue;
+        alive++;
+        if (s->mode != SH_FLEE && s->alpha < 255) s->alpha = clampi(s->alpha + 8, 0, 255);
+        if (s->mode == SH_HOOKED) continue;
+        float dx = s->tx - s->x, dy = s->ty - s->y;
+        float d = absf(dx) + absf(dy);
+        if (s->mode == SH_NIBBLE) {
+            s->x = s->tx + fsin(g->frame * 0.5f) * 0.6f;
+            continue;
+        }
+        if (d > 0.5f) {
+            float step = s->speed / d;
+            if (step > 1) step = 1;
+            s->x += dx * step; s->y += dy * step;
+            if (absf(dx) > 1.5f) s->facing = dx < 0 ? -1 : 1;
+        }
+        if (s->mode == SH_WANDER) {
+            if (d < 2 || --s->timer <= 0) new_wander_target(g, s);
+        } else if (s->mode == SH_APPROACH) {
+            if (d < 1.2f) { s->mode = SH_NIBBLE; s->x = s->tx; s->y = s->ty; }
+        } else if (s->mode == SH_FLEE) {
+            s->alpha -= 14;
+            if (s->alpha <= 0 || d < 2) { s->mode = SH_EMPTY; s->alpha = 0; alive--; }
+        }
+    }
+    if (alive < 3 && --g->spawn_t <= 0) {
+        for (int i = 0; i < MAX_SHADOWS; i++)
+            if (g->sh[i].mode == SH_EMPTY) { spawn_shadow(g, &g->sh[i]); break; }
+        g->spawn_t = range(g, 70, 160);
+    }
+}
+
+static void update_wait(struct fish *g) {
+    g->wait_t++;
+    if (g->hooked < 0) {
+        int best = -1; float bd = 1e9f;
+        for (int i = 0; i < MAX_SHADOWS; i++) {
+            struct shadow *s = &g->sh[i];
+            if (s->mode != SH_WANDER || s->alpha < 200) continue;
+            float d = dist2(s->x, s->y, g->bob_x, g->bob_y);
+            if (d < bd) { bd = d; best = i; }
+            if (d < 80 * 80 && g->wait_t > 12 && range(g, 0, 99) < 4) { approach(g, i); return; }
+        }
+        if (g->wait_t > 150 && best >= 0) approach(g, best);
+        else if (g->wait_t > 150 && best < 0) g->spawn_t = 0;
+        return;
+    }
+    struct shadow *s = &g->sh[g->hooked];
+    if (s->mode != SH_NIBBLE) return;
+    if (--g->next_nibble > 0) return;
+    const struct species_info *sp = &species_table[s->species];
+    if (g->nibbles > 0) {
+        g->nibbles--;
+        g->dip = 6;
+        ripple(g, g->bob_x, g->bob_y, 0);
+        g->next_nibble = range(g, 24, 54);
+    } else {
+        g->dip = 999;
+        ripple(g, g->bob_x, g->bob_y, 1);
+        g->bite_window = 26 - sp->difficulty / 9;
+        set_state(g, ST_BITE);
+    }
+}
+
+static void update_fight(struct fish *g) {
+    struct shadow *s = &g->sh[g->hooked];
+    const struct species_info *sp = &species_table[s->species];
+    float d = sp->difficulty;
+    /* player: reel clockwise to lift the catch bar, gravity pulls it down */
+    float thrust = g->wheel_tick * 0.55f * wheel_pct[g->wheel_speed] / 100.0f;
+    thrust = clampf(thrust, -6, 7);
+    if (g->hold) thrust += 3.0f;
+    g->bar_vel += thrust - 1.76f;
+    g->bar_vel = clampf(g->bar_vel, -34, 34);
+    g->bar_pos += g->bar_vel;
+    if (g->bar_pos < 0) { g->bar_pos = 0; g->bar_vel = g->bar_vel < -4 ? -g->bar_vel * 0.4f : 0; }
+    if (g->bar_pos > 1000 - g->bar_size) { g->bar_pos = (float)(1000 - g->bar_size); if (g->bar_vel > 0) g->bar_vel = 0; }
+    /* fish */
+    int change = 2 + (int)d / 25;
+    float k = 0.0015f + d * 0.00005f;
+    switch (sp->behavior) {
+    case BEHAVE_SMOOTH: change = 1 + (int)d / 40; k *= 0.7f; break;
+    case BEHAVE_DART: change = 4 + (int)d / 15; k *= 1.6f; break;
+    default: break;
+    }
+    if (range(g, 0, 199) < change) {
+        int r = range(g, 0, 1000);
+        float t = (float)r;
+        if (sp->behavior == BEHAVE_SINKER) t = (float)(r * r / 1000) * 0.8f;
+        else if (sp->behavior == BEHAVE_FLOATER) t = 1000 - (float)(r * r / 1000) * 0.8f;
+        else if (sp->behavior == BEHAVE_DART && absf(t - g->fish_pos) < 300) t = g->fish_pos < 500 ? g->fish_pos + 350 : g->fish_pos - 350;
+        g->fish_target = clampf(t, 20, 980);
+    }
+    g->fish_vel = g->fish_vel * 0.8f + (g->fish_target - g->fish_pos) * k;
+    g->fish_vel += (float)range(g, -(int)d / 20, (int)d / 20) * 0.3f;
+    g->fish_pos = clampf(g->fish_pos + g->fish_vel, 0, 1000);
+    g->in_bar = g->fish_pos >= g->bar_pos - 10 && g->fish_pos <= g->bar_pos + g->bar_size + 10;
+    if (g->in_bar) g->progress += 4;
+    else if (g->grace <= 0) g->progress -= 4 + (int)d / 25;
+    if (g->grace > 0) g->grace--;
+    /* the fish thrashes on the water and is dragged toward the dock */
+    float p = g->progress / 1000.0f;
+    float px = g->hook_x + (148 - g->hook_x) * p * 0.85f;
+    float py = g->hook_y + (262 - g->hook_y) * p * 0.85f;
+    s->x = px + (g->fish_pos - 500) * 0.05f + fsin(g->frame * 0.7f) * 2;
+    s->y = py + fsin(g->frame * 0.43f) * 1.5f;
+    s->facing = g->fish_vel > 0.5f ? 1 : g->fish_vel < -0.5f ? -1 : s->facing;
+    g->bob_x = s->x; g->bob_y = s->y;
+    if (g->frame % 7 == 0) ripple(g, s->x, s->y, g->in_bar ? 0 : 1);
+    if (g->progress >= 1000) land_catch(g);
+    else if (g->progress <= 0) escape(g, ESC_LOST);
+}
+
+void fish_tick(struct fish *g) {
+    g->frame++;
+    int playing = g->state >= ST_AIM && g->state <= ST_ESCAPED;
+    if (playing) g->state_t++;
+    else if (g->state == ST_TITLE) g->state_t++;
+    if (playing) {
+        for (int i = 0; i < MAX_RIPPLES; i++)
+            if (g->rip[i].age && ++g->rip[i].age > (g->rip[i].big ? 40 : 26)) g->rip[i].age = 0;
+        update_shadows(g);
+        if (g->dip > 0 && g->dip < 999) g->dip--;
+    }
+    switch (g->state) {
+    case ST_CAST:
+        if (g->state_t >= 16) land(g);
+        break;
+    case ST_WAIT: update_wait(g); break;
+    case ST_BITE:
+        if (g->state_t > g->bite_window) escape(g, ESC_SLOW);
+        break;
+    case ST_FIGHT: update_fight(g); break;
+    case ST_ESCAPED:
+        if (g->state_t > 100) to_aim(g);
+        break;
+    default: break;
+    }
+    if (g->state == ST_FIGHT || g->hold) g->reel_angle = (g->reel_angle + (g->hold ? 40 : 0)) & 1023;
+    g->wheel_tick = 0;
+}
+
+static void options_activate(struct fish *g) {
+    switch (g->opt_sel) {
+    case 0: g->wheel_speed = (g->wheel_speed + 1) % 3; g->dirty = 1; break;
+    case 1: g->hints = !g->hints; g->dirty = 1; break;
+    case 2:
+        if (!g->reset_armed) { g->reset_armed = 1; break; }
+        for (int i = 0; i < MAX_SPECIES; i++) g->rec[i] = (struct record){0, 0};
+        g->coins = 0; g->total = 0; g->reset_armed = 0; g->dirty = 1;
+        break;
+    default: set_state(g, g->opt_back); break;
+    }
+}
+
+void fish_press(struct fish *g) {
+    switch (g->state) {
+    case ST_TITLE:
+        if (g->title_sel == 0) to_aim(g);
+        else { g->opt_back = ST_TITLE; g->opt_sel = 0; g->reset_armed = 0; set_state(g, ST_OPTIONS); }
+        break;
+    case ST_OPTIONS: options_activate(g); break;
+    case ST_AIM: cast(g); break;
+    case ST_WAIT:
+        if (g->hooked >= 0) escape(g, ESC_EARLY);   /* yanked during a nibble */
+        else to_aim(g);                            /* nothing biting: reel back in */
+        break;
+    case ST_BITE: start_fight(g); break;
+    case ST_CAUGHT:
+        if (g->state_t > 12) to_aim(g);
+        break;
+    case ST_ESCAPED:
+        if (g->state_t > 8) to_aim(g);
+        break;
+    case ST_PAUSE:
+        if (g->pause_sel == 0) g->state = g->back_state;
+        else if (g->pause_sel == 1) { g->opt_back = ST_PAUSE; g->opt_sel = 0; g->reset_armed = 0; set_state(g, ST_OPTIONS); }
+        else if (g->pause_sel == 2) { g->hooked = -1; spawn_all(g); g->title_sel = 0; set_state(g, ST_TITLE); }
+        else g->state = ST_EXIT;
+        break;
+    default: break;
+    }
+}
+
+void fish_back(struct fish *g) {
+    switch (g->state) {
+    case ST_TITLE: g->state = ST_EXIT; break;
+    case ST_OPTIONS: set_state(g, g->opt_back); break;
+    case ST_PAUSE: g->state = g->back_state; break;
+    case ST_EXIT: break;
+    default:
+        g->back_state = g->state;
+        g->pause_sel = 0;
+        g->hold = 0;
+        g->state = ST_PAUSE;
+        g->menu_acc = 0;
+        break;
+    }
+}
+
+static int menu_step(struct fish *g, int units) {
+    g->menu_acc += units;
+    int steps = 0;
+    while (g->menu_acc >= 34) { g->menu_acc -= 34; steps++; }
+    while (g->menu_acc <= -34) { g->menu_acc += 34; steps--; }
+    return steps;
+}
+
+void fish_wheel(struct fish *g, int cw) {
+    int steps;
+    switch (g->state) {
+    case ST_TITLE:
+        if ((steps = menu_step(g, cw))) g->title_sel = clampi(g->title_sel + steps, 0, 1);
+        break;
+    case ST_OPTIONS:
+        if ((steps = menu_step(g, cw))) { g->opt_sel = clampi(g->opt_sel + steps, 0, 3); g->reset_armed = 0; }
+        break;
+    case ST_PAUSE:
+        if ((steps = menu_step(g, cw))) g->pause_sel = clampi(g->pause_sel + steps, 0, 3);
+        break;
+    case ST_AIM:
+        g->aim = clampi(g->aim + cw * 3 * wheel_pct[g->wheel_speed] / 100, 0, 1000);
+        break;
+    case ST_FIGHT:
+        g->wheel_tick += cw;
+        g->reel_angle = (g->reel_angle + cw * 4) & 1023;
+        break;
+    default:
+        if (g->state >= ST_CAST && g->state <= ST_ESCAPED) g->reel_angle = (g->reel_angle + cw * 4) & 1023;
+        break;
+    }
+}
+
+static int in_box(int x, int y, int x0, int y0, int x1, int y1) { return x >= x0 && x < x1 && y >= y0 && y < y1; }
+
+/* Shared by renderer and touch: menu row rectangles. */
+static int row_hit(int y, int top, int h, int n) { return y < top ? -1 : (y - top) / h < n ? (y - top) / h : -1; }
+
+void fish_touch(struct fish *g, int kind, int x, int y) {
+    int playing = g->state >= ST_AIM && g->state <= ST_ESCAPED;
+    if (kind == 'u' && playing && in_box(x, y, 330, 0, WIDTH, 30)) { fish_back(g); return; }
+    switch (g->state) {
+    case ST_TITLE:
+        if (kind != 'u') break;
+        if (in_box(x, y, 55, 264, 320, 300)) { g->title_sel = 0; fish_press(g); }
+        else if (in_box(x, y, 130, 300, 245, HEIGHT)) { g->title_sel = 1; fish_press(g); }
+        break;
+    case ST_OPTIONS: {
+        int r = row_hit(y, 92, 44, 4);
+        if (kind == 'u' && r >= 0 && in_box(x, y, 40, 0, 335, HEIGHT)) { if (r != g->opt_sel) g->reset_armed = 0; g->opt_sel = r; fish_press(g); }
+        break;
+    }
+    case ST_PAUSE: {
+        int r = row_hit(y, 108, 40, 4);
+        if (kind == 'u' && r >= 0 && in_box(x, y, 80, 0, 295, HEIGHT)) { g->pause_sel = r; fish_press(g); }
+        break;
+    }
+    case ST_AIM:
+        if (in_box(x, y, WATER_X0 - 20, WATER_Y0 - 20, WATER_X1 + 20, WATER_Y1 + 10)) {
+            g->aim = clampi((x - 150) * 1000 / 150, 0, 1000);
+            if (kind == 'u') cast(g);
+        }
+        break;
+    case ST_FIGHT:
+        g->hold = kind != 'u';
+        break;
+    case ST_WAIT: case ST_BITE:
+        if (kind == 'd') fish_press(g);
+        break;
+    default:
+        if (kind == 'u') fish_press(g);
+        break;
+    }
+}
+
+static int parse_int(const char **s, int *out) {
+    const char *p = *s;
+    while (*p == ' ') p++;
+    int sign = 1, n = 0, digits = 0;
+    if (*p == '-') { sign = -1; p++; }
+    else if (*p == '+') p++;
+    while (*p >= '0' && *p <= '9') { if (n > 99999) return 0; n = n * 10 + (*p++ - '0'); digits++; }
+    if (!digits) return 0;
+    *out = n * sign; *s = p;
+    return 1;
+}
+
+void fish_input(struct fish *g, const char *s) {
+    if (!s[0] || s[1] != ' ') return;
+    const char *p = s + 2;
+    int a, b;
+    if (s[0] == 'w') {
+        if (parse_int(&p, &a) && a >= -4000 && a <= 4000) fish_wheel(g, -a); /* + is anticlockwise */
+        return;
+    }
+    char kind = s[2];
+    if ((kind != 'd' && kind != 'u' && kind != 'm') || s[3] != ' ') return;
+    p = s + 4;
+    if (!parse_int(&p, &a)) return;
+    if (s[0] == 'k') {
+        if (a == KEY_CENTRE) {
+            if (kind == 'd') {
+                if (g->state == ST_FIGHT) g->hold = 1;
+                else fish_press(g);
+            } else if (kind == 'u') g->hold = 0;
+        } else if (a == KEY_RETURN && kind == 'u') fish_back(g);
+    } else if (s[0] == 't') {
+        if (!parse_int(&p, &b) || a < 0 || a >= WIDTH || b < 0 || b >= HEIGHT) return;
+        fish_touch(g, kind, a, b);
+    }
+}

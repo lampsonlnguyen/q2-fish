@@ -1,0 +1,33 @@
+#pragma once
+typedef unsigned int u32;
+
+/* Full-screen 375x320 image: palette + (count,index) RLE, row-major. */
+struct image_asset {
+    unsigned short w, h;
+    const u32 *pal;
+    const unsigned char *rle;
+    unsigned rle_len;
+};
+
+/* Small sprite, faces left. Index 0 is transparent. */
+struct sprite_asset {
+    unsigned char w, h;
+    const u32 *pal;
+    const unsigned char *px;
+};
+
+enum habitat { HABITAT_LAKE };
+enum scene { SCENE_LAKE, SCENE_COUNT };
+enum behavior { BEHAVE_SMOOTH, BEHAVE_MIXED, BEHAVE_DART, BEHAVE_SINKER, BEHAVE_FLOATER };
+
+struct species_info {
+    const char *id, *name, *quip;
+    unsigned char habitat, rarity, weight, shadow, behavior, difficulty;
+    unsigned short min_mm, max_mm;
+    const struct sprite_asset *sprite;
+};
+
+extern const struct image_asset title_image;
+extern const struct image_asset *const scene_images[];
+extern const struct species_info species_table[];
+extern const int species_count;

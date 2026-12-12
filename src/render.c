@@ -1,106 +1,582 @@
+/* Q2 Fishing renderer.  Draws into a rotated 32-bit framebuffer:
+ * logical (x,y) lives at fb[x*stride + HEIGHT-1-y]. */
 #include "fish.h"
-typedef struct {u32 *p;unsigned stride;} canvas;
-static void rect(canvas c,int x,int y,int w,int h,u32 color) {
-    int x2=x+w,y2=y+h; if(x<0)x=0;if(y<0)y=0;if(x2>WIDTH)x2=WIDTH;if(y2>HEIGHT)y2=HEIGHT;
-    for(int i=x;i<x2;i++) for(int j=y;j<y2;j++) c.p[i*c.stride+HEIGHT-1-j]=color;
+
+#define PI 3.14159265f
+
+static u32 title_fb[WIDTH * HEIGHT];
+static u32 scene_fb[SCENE_COUNT][WIDTH * HEIGHT];
+
+typedef struct { u32 *p; unsigned stride; } canvas;
+
+static int clampi(int n, int lo, int hi) { return n < lo ? lo : n > hi ? hi : n; }
+static int absi(int n) { return n < 0 ? -n : n; }
+static float sin_0pi(float x) { return 16 * x * (PI - x) / (5 * PI * PI - 4 * x * (PI - x)); }
+static float fsin(float x) {
+    while (x < 0) x += 2 * PI;
+    while (x >= 2 * PI) x -= 2 * PI;
+    return x < PI ? sin_0pi(x) : -sin_0pi(x - PI);
 }
-static int absn(int n){return n<0?-n:n;}
-static void line(canvas c,int x,int y,int x2,int y2,u32 color) {
-    int dx=absn(x2-x),dy=-absn(y2-y),sx=x<x2?1:-1,sy=y<y2?1:-1,e=dx+dy;
-    for(;;){rect(c,x,y,1,1,color);if(x==x2&&y==y2)break;int d=2*e;if(d>=dy){e+=dy;x+=sx;}if(d<=dx){e+=dx;y+=sy;}}
+static float fcos(float x) { return fsin(x + PI / 2); }
+static int iround(float f) { return f < 0 ? (int)(f - 0.5f) : (int)(f + 0.5f); }
+
+static void decode(const struct image_asset *a, u32 *out) {
+    unsigned i = 0, pos = 0, total = (unsigned)a->w * a->h;
+    while (i + 1 < a->rle_len && pos < total) {
+        unsigned n = a->rle[i], c = a->pal[a->rle[i + 1]] & 0xffffff;
+        i += 2;
+        while (n-- && pos < total) {
+            unsigned x = pos % WIDTH, y = pos / WIDTH;
+            out[x * HEIGHT + (HEIGHT - 1 - y)] = c;
+            pos++;
+        }
+    }
 }
-static const unsigned char glyphs[36][7]={
+
+void render_init(void) {
+    decode(&title_image, title_fb);
+    for (int i = 0; i < SCENE_COUNT; i++) decode(scene_images[i], scene_fb[i]);
+}
+
+static void blit(canvas c, const u32 *src) {
+    for (int x = 0; x < WIDTH; x++) {
+        u32 *d = c.p + (unsigned)x * c.stride;
+        const u32 *s = src + x * HEIGHT;
+        for (int y = 0; y < HEIGHT; y++) d[y] = s[y];
+    }
+}
+
+static inline void put(canvas c, int x, int y, u32 col) {
+    if ((unsigned)x < WIDTH && (unsigned)y < HEIGHT) c.p[(unsigned)x * c.stride + (HEIGHT - 1 - y)] = col;
+}
+static inline u32 mixc(u32 a, u32 b, int t) { /* t 0..256 */
+    u32 rb = ((a & 0xff00ff) * (256 - t) + (b & 0xff00ff) * t) >> 8 & 0xff00ff;
+    u32 g = ((a & 0x00ff00) * (256 - t) + (b & 0x00ff00) * t) >> 8 & 0x00ff00;
+    return rb | g;
+}
+static inline void blend(canvas c, int x, int y, u32 col, int t) {
+    if ((unsigned)x < WIDTH && (unsigned)y < HEIGHT) {
+        u32 *p = c.p + (unsigned)x * c.stride + (HEIGHT - 1 - y);
+        *p = mixc(*p, col, t);
+    }
+}
+static void rect(canvas c, int x, int y, int w, int h, u32 col) {
+    int x2 = clampi(x + w, 0, WIDTH), y2 = clampi(y + h, 0, HEIGHT);
+    x = clampi(x, 0, WIDTH); y = clampi(y, 0, HEIGHT);
+    for (int i = x; i < x2; i++) {
+        u32 *p = c.p + (unsigned)i * c.stride + (HEIGHT - y2);
+        for (int j = y; j < y2; j++) *p++ = col;
+    }
+}
+static void rect_blend(canvas c, int x, int y, int w, int h, u32 col, int t) {
+    for (int i = x; i < x + w; i++) for (int j = y; j < y + h; j++) blend(c, i, j, col, t);
+}
+static void dim(canvas c, int t) {
+    for (int x = 0; x < WIDTH; x++) {
+        u32 *p = c.p + (unsigned)x * c.stride;
+        for (int y = 0; y < HEIGHT; y++) p[y] = mixc(p[y], 0x0a1830, t);
+    }
+}
+static void ellipse(canvas c, float cx, float cy, float rx, float ry, u32 col, int t) {
+    if (rx <= 0 || ry <= 0) return;
+    for (int y = (int)(cy - ry) - 1; y <= (int)(cy + ry) + 1; y++)
+        for (int x = (int)(cx - rx) - 1; x <= (int)(cx + rx) + 1; x++) {
+            float u = (x + 0.5f - cx) / rx, v = (y + 0.5f - cy) / ry;
+            if (u * u + v * v <= 1) { if (t >= 256) put(c, x, y, col); else blend(c, x, y, col, t); }
+        }
+}
+static void ring(canvas c, float cx, float cy, float rx, float ry, u32 col, int t) {
+    if (rx < 1 || ry < 1) return;
+    for (int y = (int)(cy - ry) - 1; y <= (int)(cy + ry) + 1; y++)
+        for (int x = (int)(cx - rx) - 1; x <= (int)(cx + rx) + 1; x++) {
+            float u = (x + 0.5f - cx) / rx, v = (y + 0.5f - cy) / ry, d = u * u + v * v;
+            float edge = 1.0f / (rx < ry ? rx : ry);
+            if (d <= 1 + edge && d >= 1 - 2.2f * edge) blend(c, x, y, col, t);
+        }
+}
+static void line(canvas c, int x, int y, int x2, int y2, u32 col, int t) {
+    int dx = absi(x2 - x), dy = -absi(y2 - y), sx = x < x2 ? 1 : -1, sy = y < y2 ? 1 : -1, e = dx + dy;
+    for (;;) {
+        if (t >= 256) put(c, x, y, col); else blend(c, x, y, col, t);
+        if (x == x2 && y == y2) break;
+        int d = 2 * e;
+        if (d >= dy) { e += dy; x += sx; }
+        if (d <= dx) { e += dx; y += sy; }
+    }
+}
+static void thick(canvas c, float x, float y, float x2, float y2, float r, u32 col) {
+    float dx = x2 - x, dy = y2 - y;
+    int n = (int)((dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy)) + 1;
+    for (int i = 0; i <= n; i++) {
+        float t = (float)i / n;
+        ellipse(c, x + dx * t, y + dy * t, r, r, col, 256);
+    }
+}
+static void panel(canvas c, int x, int y, int w, int h, u32 fill, u32 border) {
+    rect(c, x + 2, y, w - 4, h, border);
+    rect(c, x, y + 2, w, h - 4, border);
+    rect(c, x + 1, y + 1, w - 2, h - 2, border);
+    rect(c, x + 3, y + 2, w - 6, h - 4, fill);
+    rect(c, x + 2, y + 3, w - 4, h - 6, fill);
+}
+static void panel_blend(canvas c, int x, int y, int w, int h, u32 fill, int t, u32 border) {
+    rect_blend(c, x + 1, y + 1, w - 2, h - 2, fill, t);
+    rect(c, x + 2, y, w - 4, 2, border); rect(c, x + 2, y + h - 2, w - 4, 2, border);
+    rect(c, x, y + 2, 2, h - 4, border); rect(c, x + w - 2, y + 2, 2, h - 4, border);
+}
+
+/* ---- 5x7 pixel font ---- */
+static const unsigned char glyphs[36][7] = {
 {14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},{14,16,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},{14,17,17,15,1,1,14},
 {14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},{31,16,16,30,16,16,31},{31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},{14,4,4,4,4,4,14},{7,2,2,2,18,18,12},{17,18,20,24,20,18,17},{16,16,16,16,16,16,31},{17,27,21,21,17,17,17},{17,25,21,19,17,17,17},{14,17,17,17,17,17,14},{30,17,17,30,16,16,16},{14,17,17,17,21,18,13},{30,17,17,30,20,18,17},{15,16,16,14,1,1,30},{31,4,4,4,4,4,4},{17,17,17,17,17,17,14},{17,17,17,17,17,10,4},{17,17,17,21,21,27,17},{17,17,10,4,10,17,17},{17,17,10,4,4,4,4},{31,1,2,4,8,16,31}};
-static void text(canvas c,int x,int y,const char *s,int scale,u32 color) {
-    for(;*s;s++,x+=6*scale) {
-        int k=*s>='0'&&*s<='9'?*s-'0':*s>='A'&&*s<='Z'?*s-'A'+10:-1;
-        if(k>=0) for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyphs[k][j]&(16>>i))rect(c,x+i*scale,y+j*scale,scale,scale,color);
-        if(*s=='!'){rect(c,x+2*scale,y,scale,5*scale,color);rect(c,x+2*scale,y+6*scale,scale,scale,color);}
+static const struct { char ch; unsigned char rows[7]; } punct[] = {
+    {'!', {4,4,4,4,4,0,4}}, {'?', {14,17,1,2,4,0,4}}, {'.', {0,0,0,0,0,12,12}}, {',', {0,0,0,0,12,4,8}},
+    {':', {0,12,12,0,12,12,0}}, {'\'', {4,4,8,0,0,0,0}}, {'-', {0,0,0,31,0,0,0}}, {'+', {0,4,4,31,4,4,0}},
+    {'/', {1,1,2,4,8,16,16}}, {'%', {25,26,2,4,11,19,0}}, {'(', {2,4,8,8,8,4,2}}, {')', {8,4,2,2,2,4,8}},
+    {'<', {2,4,8,16,8,4,2}}, {'>', {8,4,2,1,2,4,8}}, {'*', {4,21,14,31,14,21,4}}, {'#', {10,31,10,10,31,10,0}},
+    {'^', {4,14,31,4,4,4,4}}, {'v', {4,4,4,4,31,14,4}}, {'~', {0,0,8,21,2,0,0}},
+};
+static const unsigned char *glyph(char ch) {
+    if (ch >= 'a' && ch <= 'z' && ch != 'v') ch = (char)(ch - 32);
+    if (ch >= '0' && ch <= '9') return glyphs[ch - '0'];
+    if (ch >= 'A' && ch <= 'Z') return glyphs[ch - 'A' + 10];
+    for (unsigned i = 0; i < sizeof punct / sizeof punct[0]; i++) if (punct[i].ch == ch) return punct[i].rows;
+    return 0;
+}
+static int text_w(const char *s, int scale) { int n = 0; while (s[n]) n++; return n ? n * 6 * scale - scale : 0; }
+static void text_raw(canvas c, int x, int y, const char *s, int scale, u32 col) {
+    for (; *s; s++, x += 6 * scale) {
+        const unsigned char *g = glyph(*s);
+        if (!g) continue;
+        for (int j = 0; j < 7; j++) for (int i = 0; i < 5; i++)
+            if (g[j] & (16 >> i)) rect(c, x + i * scale, y + j * scale, scale, scale, col);
     }
 }
-static void number(canvas c,int x,int y,u32 n,int scale,u32 color) {
-    char a[12];int i=10;a[11]=0; do{a[i--]=(char)('0'+n%10);n/=10;}while(n&&i>=0);text(c,x,y,a+i+1,scale,color);
+static void text(canvas c, int x, int y, const char *s, int scale, u32 col) {
+    static const int off[8][2] = {{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{1,-1},{-1,1},{1,1}};
+    const u32 dark = 0x14202c;
+    text_raw(c, x + 1, y + scale + 1, s, scale, dark); /* drop shadow */
+    for (int k = 0; k < 8; k++) text_raw(c, x + off[k][0], y + off[k][1], s, scale, dark);
+    text_raw(c, x, y, s, scale, col);
 }
-static void mountain(canvas c,int x,int y,int w,int h,u32 color) {
-    for(int j=0;j<h;j++){int half=w*j/(2*h);rect(c,x-half,y+j,2*half+1,1,color);}
+static void text_c(canvas c, int cx, int y, const char *s, int scale, u32 col) { text(c, cx - text_w(s, scale) / 2, y, s, scale, col); }
+static int fmt_u(char *out, unsigned n) {
+    char t[12]; int i = 0, k = 0;
+    do { t[i++] = (char)('0' + n % 10); n /= 10; } while (n);
+    while (i) out[k++] = t[--i];
+    out[k] = 0;
+    return k;
 }
-static void tree(canvas c,int x,int y,int h,u32 col) {
-    rect(c,x-2,y+h-12,4,16,0x674a3b);
-    mountain(c,x,y,h*2/3,h*2/3,col);mountain(c,x,y+h/4,h,h*3/4,col);
+static void cat(char *dst, const char *src) { while (*dst) dst++; while ((*dst++ = *src++)) ; }
+
+/* ---- sprites ---- */
+static void sprite(canvas c, const struct sprite_asset *s, int x, int y, int scale, int flip) {
+    for (int j = 0; j < s->h; j++) for (int i = 0; i < s->w; i++) {
+        unsigned char k = s->px[j * s->w + i];
+        if (!k) continue;
+        int xi = flip ? s->w - 1 - i : i;
+        rect(c, x + xi * scale, y + j * scale, scale, scale, s->pal[k] & 0xffffff);
+    }
 }
-static void fish_sprite(canvas c,int x,int y,u32 col,int dir) {
-    rect(c,x-8,y-4,16,8,col);rect(c,x-5,y-6,10,12,col);rect(c,x-10,y-2,20,4,col);
-    rect(c,x-dir*12-2,y-6,5,12,col);rect(c,x+dir*5,y-2,2,2,0x12313c);
+
+static void coin(canvas c, int x, int y) {
+    ellipse(c, x + 3.5f, y + 3.5f, 4, 4, 0x8a5a10, 256);
+    ellipse(c, x + 3.5f, y + 3.5f, 3, 3, 0xffcc3a, 256);
+    rect(c, x + 3, y + 2, 1, 4, 0xfff1a0);
 }
-static void bar(canvas c,int x,int y,int val,u32 col) {
-    rect(c,x,y,202,12,0xb8d4cf);rect(c,x+1,y+1,200,10,0x183741);rect(c,x+1,y+1,val*2,10,col);
+
+/* small generic fish icon used on the meter (faces left) */
+static const unsigned short fish_icon[8] = { 0x0000, 0x01e1, 0x07f3, 0x1ffe, 0x3ffe, 0x0ff3, 0x03e1, 0x0000 };
+static void icon_fish(canvas c, int x, int y, u32 body, u32 edge) {
+    for (int j = 0; j < 8; j++) for (int i = 0; i < 16; i++) {
+        if (!(fish_icon[j] & (1 << i))) continue;
+        int edgey = !(j > 0 && (fish_icon[j - 1] & (1 << i))) || !(j < 7 && (fish_icon[j + 1] & (1 << i)));
+        put(c, x + 15 - i, y + j, edgey ? edge : body);
+    }
+    put(c, x + 3, y + 3, 0x101820);
 }
-static const unsigned short *title_pixels;
-void fish_set_title(const unsigned short *p) { title_pixels=p; }
-static void title_screen(canvas c,const struct fish *g) {
-    const u32 white=0xfff2d8, gold=0xffce62;
-    if(g->phase==TITLE_OPTIONS) {
-        rect(c,0,0,WIDTH,HEIGHT,0x143b50);
-        text(c,116,26,"OPTIONS",3,white);
-        text(c,22,78,"CENTRE  CAST OR HOOK",2,white);
-        text(c,22,106,"CLOCKWISE  REEL",2,white);
-        text(c,22,134,"REVERSE  RELEASE",2,white);
-        text(c,22,162,"BACK  PAUSE OR RETURN",2,white);
-        text(c,22,202,"RECORD G",2,gold);number(c,145,202,g->record,2,white);
-        rect(c,g->choice?190:14,240,170,40,0x3d817d);
-        text(c,72,253,"BACK",2,white);text(c,250,253,"EXIT",2,white);
+
+/* ---- scene pieces ---- */
+static void draw_shadow(canvas c, const struct shadow *s, int frame) {
+    if (s->mode == SH_EMPTY || s->alpha <= 0) return;
+    int a = s->alpha * 150 / 256;
+    float rx = 4.5f + s->size * 3.2f, ry = 1.6f + s->size * 0.9f;
+    float wob = fsin(frame * 0.35f + s->x * 0.1f) * 1.2f;
+    u32 col = 0x0b2f4d;
+    ellipse(c, s->x, s->y, rx, ry, col, a);
+    /* tail */
+    float tx = s->x - s->facing * (rx + 1);
+    for (int i = 0; i < 2 + s->size * 2; i++) {
+        float h = 0.6f + i * 0.55f;
+        line(c, iround(tx - s->facing * i), iround(s->y - h + wob * i * 0.2f), iround(tx - s->facing * i), iround(s->y + h + wob * i * 0.2f), col, a);
+    }
+}
+
+static void draw_ripples(canvas c, const struct fish *g) {
+    for (int i = 0; i < MAX_RIPPLES; i++) {
+        const struct ripple *r = &g->rip[i];
+        if (!r->age) continue;
+        int life = r->big ? 40 : 26;
+        float k = (float)r->age / life;
+        float rad = (r->big ? 4 : 2) + k * (r->big ? 20 : 11);
+        int t = (int)(200 * (1 - k));
+        ring(c, r->x, r->y + 1, rad, rad * 0.38f, 0xe8f8ff, t);
+        if (r->big && r->age > 8) ring(c, r->x, r->y + 1, rad * 0.55f, rad * 0.2f, 0xe8f8ff, t / 2);
+    }
+}
+
+static void draw_bobber(canvas c, float x, float y, int dip, int frame) {
+    int bx = iround(x), by = iround(y);
+    if (dip >= 999) { /* pulled under: just a swirl */
+        ellipse(c, bx, by + 1, 5, 2, 0x0b3f63, 160);
         return;
     }
-    if(title_pixels) {
-        for(int x=0;x<WIDTH;x++) for(int y=0;y<HEIGHT;y++) {
-            unsigned v=title_pixels[y*WIDTH+x],r=(v>>11)&31,b=v&31,gg=(v>>5)&63;
-            c.p[x*c.stride+HEIGHT-1-y]=((r<<3|r>>2)<<16)|((gg<<2|gg>>4)<<8)|(b<<3|b>>2);
+    by += (frame / 6) % 2 + (dip > 0 ? 3 : 0);
+    /* reflection */
+    rect_blend(c, bx - 2, by + 4, 5, 3, 0xd84a3a, 70);
+    ellipse(c, bx + 0.5f, by + 0.5f, 4.5f, 4.5f, 0x2a1418, 256);
+    ellipse(c, bx + 0.5f, by + 0.5f, 3.5f, 3.5f, 0xf2f2ee, 256);
+    for (int j = -4; j <= 0; j++) for (int i = -4; i <= 4; i++)
+        if ((i + 0.5f) * (i + 0.5f) + (j + 0.5f) * (j + 0.5f) <= 12.5f) put(c, bx + i, by + j, j == -4 || i == -4 || i == 4 ? 0x2a1418 : 0xe2463a);
+    put(c, bx - 1, by - 2, 0xffb0a0);
+    rect(c, bx, by - 7, 1, 3, 0x2a1418);
+    /* waterline: hide the bottom quarter */
+    rect_blend(c, bx - 4, by + 2, 9, 3, 0x2f8fc8, 150);
+}
+
+static void rod_tip(const struct fish *g, float *tx, float *ty) {
+    float bend = 0;
+    if (g->state == ST_FIGHT) bend = g->in_bar ? 10 : 16;
+    else if (g->state == ST_BITE) bend = 8;
+    float sway = g->state == ST_FIGHT ? fsin(g->frame * 0.9f) * 2 : 0;
+    if (g->state == ST_CAST) {
+        float t = g->state_t / 16.0f;
+        float back = t < 0.3f ? t / 0.3f : 1 - (t - 0.3f) / 0.7f;
+        *tx = ROD_TIP_X - 50 * back; *ty = ROD_TIP_Y - 10 * back;
+        return;
+    }
+    *tx = ROD_TIP_X + bend * 0.9f + sway;
+    *ty = ROD_TIP_Y + bend * 2.2f + sway;
+}
+
+static void draw_rod(canvas c, const struct fish *g, float tx, float ty) {
+    const float bx = ROD_BASE_X, by = ROD_BASE_Y;
+    /* gentle curve: control point pulled toward the bend */
+    float mx = (bx + tx) / 2 - (ty - by) * 0.06f, my = (by + ty) / 2 + (tx - bx) * 0.03f;
+    float px = bx, py = by;
+    for (int i = 1; i <= 24; i++) {
+        float t = i / 24.0f, u = 1 - t;
+        float x = u * u * bx + 2 * u * t * mx + t * t * tx, y = u * u * by + 2 * u * t * my + t * t * ty;
+        float r = 4.6f - t * 3.6f;
+        u32 col = t < 0.32f ? 0x6a3a20 : 0xd87a2a;
+        thick(c, px, py, x, y, r + 1, 0x2a1810);
+        thick(c, px, py, x, y, r, col);
+        if (t >= 0.32f) line(c, iround(px), iround(py - r * 0.5f), iround(x), iround(y - r * 0.5f), 0xf5b060, 256);
+        if (i == 13 || i == 18 || i == 22) ellipse(c, x + 1, y + 2, 2, 2, 0xb8c0c8, 256);
+        px = x; py = y;
+    }
+    /* cork grip */
+    thick(c, bx + 8, by - 14, bx + 22, by - 40, 4.6f, 0x2a1810);
+    thick(c, bx + 8, by - 14, bx + 22, by - 40, 3.6f, 0xc89a64);
+    for (int k = 0; k < 4; k++) line(c, iround(bx + 10 + k * 3.5f) - 3, iround(by - 18 - k * 6.5f), iround(bx + 10 + k * 3.5f) + 3, iround(by - 18 - k * 6.5f) + 2, 0x9a6c3a, 256);
+    /* reel */
+    int rx = 42, ry = 284;
+    ellipse(c, rx, ry, 17, 17, 0x1c2430, 256);
+    ellipse(c, rx, ry, 15, 15, 0x9aa4ae, 256);
+    ellipse(c, rx - 2, ry - 2, 11, 11, 0xc8d0d8, 256);
+    ellipse(c, rx, ry, 5, 5, 0x5a6470, 256);
+    float a = g->reel_angle * (2 * PI / 1024);
+    for (int k = 0; k < 3; k++) {
+        float aa = a + k * 2.094f;
+        line(c, rx, ry, iround(rx + fcos(aa) * 13), iround(ry + fsin(aa) * 13), 0x6a7480, 256);
+    }
+    float hx = rx + fcos(a) * 15, hy = ry + fsin(a) * 15;
+    thick(c, rx, ry, hx, hy, 2, 0x2a3038);
+    thick(c, rx, ry, hx, hy, 1.2f, 0xe0e6ec);
+    ellipse(c, hx, hy, 4, 4, 0x2a1810, 256);
+    ellipse(c, hx, hy, 3, 3, 0xd87a2a, 256);
+}
+
+static void draw_line(canvas c, float tx, float ty, float x, float y, int taut) {
+    float mx = (tx + x) / 2, my = (ty + y) / 2 + (taut ? 2 : 22);
+    float px = tx, py = ty;
+    for (int i = 1; i <= 20; i++) {
+        float t = i / 20.0f, u = 1 - t;
+        float qx = u * u * tx + 2 * u * t * mx + t * t * x, qy = u * u * ty + 2 * u * t * my + t * t * y;
+        line(c, iround(px), iround(py), iround(qx), iround(qy), 0xf4f8ff, 190);
+        px = qx; py = qy;
+    }
+}
+
+static void sparkles(canvas c, int frame) {
+    unsigned s = 0x9e3779b9u;
+    for (int i = 0; i < 26; i++) {
+        s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+        int y = 160 + (int)(s % 90);
+        int half = 10 + (y - 160) * 26 / 90;
+        int x = 205 - half + (int)((s >> 8) % (unsigned)(2 * half));
+        int ph = (frame + (int)(s >> 20)) % 40;
+        if (ph < 6) rect(c, x, y, 3 + ph % 3, 1, 0xfffbe0);
+    }
+}
+
+static void draw_meter(canvas c, const struct fish *g) {
+    int x = METER_X, y = METER_Y, h = METER_H;
+    panel(c, x, y, 44, h, 0x2a1a10, 0x140c08);
+    rect(c, x + 3, y + 3, 38, h - 6, 0xb07a40);
+    rect(c, x + 4, y + 4, 36, h - 8, 0x8a5a2e);
+    /* track */
+    int tx = x + 7, top = y + 7, bottom = y + h - 7;
+    rect(c, tx - 1, top - 1, 20, bottom - top + 2, 0x1a1008);
+    for (int yy = top; yy < bottom; yy++) {
+        int t = (yy - top) * 256 / (bottom - top);
+        rect(c, tx, yy, 18, 1, mixc(0x58b8e8, 0x15507e, t));
+    }
+    /* catch bar */
+    int b0 = fish_meter_y((int)g->bar_pos), b1 = fish_meter_y((int)g->bar_pos + g->bar_size);
+    u32 bar = g->in_bar ? 0x7ee06a : 0x56b84a;
+    rect_blend(c, tx, b1, 18, b0 - b1, bar, 200);
+    rect(c, tx, b1, 18, 2, 0xc8ffb0);
+    rect(c, tx, b0 - 2, 18, 2, 0x2f7a2a);
+    /* fish */
+    int fy = fish_meter_y((int)g->fish_pos) - 4;
+    int shake = g->in_bar ? 0 : (g->frame % 2 ? 1 : -1);
+    icon_fish(c, tx + 1 + shake, fy, g->in_bar ? 0xffd04a : 0xa8c8e0, 0x1c2a3a);
+    /* progress */
+    int px = x + 30;
+    rect(c, px - 1, top - 1, 9, bottom - top + 2, 0x1a1008);
+    rect(c, px, top, 7, bottom - top, 0x3a2414);
+    int ph = (bottom - top) * clampi(g->progress, 0, 1000) / 1000;
+    u32 pc = g->progress > 700 ? 0x6ad65a : g->progress > 350 ? 0xf0c840 : 0xe8583a;
+    rect(c, px, bottom - ph, 7, ph, pc);
+    rect(c, px, bottom - ph, 2, ph, mixc(pc, 0xffffff, 90));
+}
+
+static void hud(canvas c, const struct fish *g) {
+    char buf[32];
+    rect_blend(c, 0, 0, WIDTH, 22, 0x0a1a2c, 170);
+    rect_blend(c, 0, 22, WIDTH, 1, 0x000000, 90);
+    coin(c, 8, 7);
+    fmt_u(buf, g->coins); text(c, 20, 7, buf, 1, 0xffd86a);
+    icon_fish(c, 82, 7, 0x9ad0f0, 0x183048);
+    fmt_u(buf, g->total); text(c, 102, 7, buf, 1, 0xffffff);
+    char sp[24] = "SPECIES ";
+    fmt_u(buf, (unsigned)fish_species_found(g)); cat(sp, buf); cat(sp, "/");
+    fmt_u(buf, (unsigned)species_count); cat(sp, buf);
+    text(c, 178, 7, sp, 1, 0xd8f0ff);
+    /* pause button */
+    rect(c, 349, 5, 3, 12, 0xffffff); rect(c, 355, 5, 3, 12, 0xffffff);
+    if (g->save_failed) text(c, 8, 28, "SAVE ERROR", 1, 0xffa080);
+}
+
+static void hint(canvas c, const char *s, int scale, u32 col, int y) {
+    int w = text_w(s, scale) + 20;
+    int x = (WIDTH - w) / 2;
+    panel_blend(c, x, y, w, 7 * scale + 12, 0x0a1a2c, 190, 0x0a1220);
+    text_c(c, WIDTH / 2, y + 6, s, scale, col);
+}
+
+static float fatan2(float y, float x) {
+    float ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
+    if (ax < 1e-6f && ay < 1e-6f) return 0;
+    float a = (ax > ay ? ay / ax : ax / ay), s2 = a * a;
+    float r = ((-0.0464964749f * s2 + 0.15931422f) * s2 - 0.327622764f) * s2 * a + a;
+    if (ay > ax) r = 1.57079637f - r;
+    if (x < 0) r = PI - r;
+    return y < 0 ? -r : r;
+}
+static void sunburst(canvas c, int cx, int cy, int r, int frame, u32 col, int t) {
+    float spin = frame * 0.02f;
+    for (int y = cy - r; y <= cy + r; y++) for (int x = cx - r; x <= cx + r; x++) {
+        int dx = x - cx, dy = y - cy, d2 = dx * dx + dy * dy;
+        if (d2 > r * r) continue;
+        float a = fatan2((float)dy, (float)dx) + spin + PI * 4;
+        int wedge = (int)(a * 12 / (2 * PI)) & 1;
+        if (wedge) blend(c, x, y, col, d2 > (r - 6) * (r - 6) ? t / 2 : t);
+    }
+}
+
+static void stars(canvas c, int cx, int y, int n) {
+    for (int i = 0; i < n; i++) {
+        int x = cx - n * 8 + i * 16 + 1;
+        text_raw(c, x + 1, y + 2, "*", 2, 0x0a1424);
+        text_raw(c, x, y, "*", 2, 0xffd040);
+    }
+}
+
+static void fmt_size(char *out, int mm) {
+    char t[12];
+    fmt_u(t, (unsigned)(mm / 10)); out[0] = 0; cat(out, t); cat(out, ".");
+    fmt_u(t, (unsigned)(mm % 10)); cat(out, t); cat(out, " CM");
+}
+
+static void catch_card(canvas c, const struct fish *g) {
+    const struct species_info *sp = &species_table[g->catch_species];
+    const struct sprite_asset *s = sp->sprite;
+    int pop = g->state_t < 8 ? g->state_t : 8;
+    int x = 46, y = 40 + (8 - pop) * 3, w = 283, h = 226;
+    dim(c, 90);
+    panel(c, x, y, w, h, 0x1f4468, 0x0a1424);
+    rect(c, x + 4, y + 4, w - 8, 22, 0xf2a83a);
+    rect(c, x + 4, y + 24, w - 8, 2, 0xc8782a);
+    text_c(c, WIDTH / 2, y + 9, "YOU CAUGHT A", 1, 0xffffff);
+    int cy = y + 86;
+    sunburst(c, WIDTH / 2, cy, 54, g->frame, 0xffd77a, 120);
+    ellipse(c, WIDTH / 2, cy, 42, 42, 0xffe6a8, 110);
+    int scale = s->w * 3 > 140 ? 2 : 3;
+    int bob = iround(fsin(g->frame * 0.15f) * 2);
+    sprite(c, s, WIDTH / 2 - s->w * scale / 2, cy - s->h * scale / 2 + bob, scale, 0);
+    text_c(c, WIDTH / 2, y + 144, sp->name, 2, 0xffe070);
+    char buf[24];
+    fmt_size(buf, g->catch_mm);
+    text_c(c, WIDTH / 2, y + 166, buf, 1, 0xffffff);
+    stars(c, WIDTH / 2, y + 178, sp->rarity);
+    text_c(c, WIDTH / 2, y + 198, sp->quip, 1, 0xbfe8ff);
+    char cn[20] = "+"; fmt_u(buf, (unsigned)g->catch_coins); cat(cn, buf);
+    coin(c, x + w - 18 - text_w(cn, 1) - 12, y + h - 18);
+    text(c, x + w - 16 - text_w(cn, 1), y + h - 18, cn, 1, 0xffd86a);
+    if (g->catch_new && (g->frame / 8) % 4 != 0) {
+        panel(c, x + 10, y + 32, 44, 18, 0xe8403a, 0x5a1010);
+        text(c, x + 17, y + 37, "NEW!", 1, 0xffffff);
+    } else if (g->catch_record) {
+        panel(c, x + 10, y + 32, 70, 18, 0x3a8ae8, 0x0a2a5a);
+        text(c, x + 16, y + 37, "RECORD!", 1, 0xffffff);
+    }
+    if (g->state_t > 20 && (g->frame / 12) % 2) text(c, x + 12, y + h - 18, "CENTRE >", 1, 0xa8c8e0);
+}
+
+static void title_screen(canvas c, const struct fish *g) {
+    blit(c, title_fb);
+    int pulse = 140 + iround(fsin(g->frame * 0.2f) * 100);
+    if (g->title_sel == 0) {
+        for (int k = 0; k < 2; k++) {
+            ring(c, 187.5f, 284, 128 + k, 17 + k, 0xffffff, pulse);
         }
-        if(g->choice) {rect(c,145,282,85,2,gold);rect(c,145,301,85,2,gold);}
-        return;
+        rect_blend(c, 70, 272, 236, 25, 0xffffff, 40 + pulse / 6);
+    } else {
+        rect_blend(c, 70, 272, 236, 25, 0x000000, 90);
+        panel_blend(c, 140, 300, 96, 18, 0xffffff, 60 + pulse / 4, 0xffffff);
     }
-    rect(c,0,0,WIDTH,HEIGHT,0x6c92ce);
-    mountain(c,90,62,190,98,0x577b9a);mountain(c,275,54,220,108,0x426a83);
-    rect(c,0,156,WIDTH,164,0x216e91);
-    for(int i=0;i<18;i++)rect(c,(i*47)%WIDTH,162+(i*17)%80,24,2,0x80c6cc);
-    rect(c,0,208,110,12,0xb47b44);rect(c,15,220,8,37,0x845536);
-    fish_sprite(c,254,202,gold,-1);
-    text(c,34,26,"Q2 FISHING",5,0x132f50);
-    text(c,32,24,"Q2 FISHING",5,gold);
-    rect(c,60,251,255,29,g->choice?0x15364c:0x386f81);
-    text(c,79,258,"CENTRE TO START",2,white);
-    rect(c,131,282,113,22,g->choice?0x386f81:0x15364c);
-    text(c,146,286,"OPTIONS",2,white);
 }
-void fish_render(const struct fish *g,u32 *p,unsigned stride) {
-    canvas c={p,stride}; const u32 white=0xfff2d8;
-    if(g->phase==TITLE||g->phase==TITLE_OPTIONS) { title_screen(c,g); return; }
-    rect(c,0,0,WIDTH,140,0x75b7d8);
-    rect(c,282,38,30,30,0xffdc9a);rect(c,44,42,40,8,0xf7e6cf);rect(c,54,36,22,8,0xf7e6cf);
-    mountain(c,92,43,210,108,0x7294ae);mountain(c,250,30,240,120,0x557e9c);
-    mountain(c,250,30,65,33,0xe3f1e9);mountain(c,92,43,60,31,0xd9e7e5);
-    rect(c,0,118,WIDTH,27,0x355e58);
-    for(int i=0;i<19;i++)tree(c,i*22,88+(i*17)%23,27+(i*7)%21, i%2?0x285b50:0x397b58);
-    rect(c,0,138,WIDTH,80,0x428eae);
-    rect(c,0,218,WIDTH,74,0x195e73);
-    for(int i=0;i<17;i++){int x=(i*79+(int)(g->frame%90))%375;rect(c,x,144+(i*19)%68,20+i%4*7,2,0x7cc0c4);}
-    for(int i=0;i<12;i++){int x=(i*47+5)%375;line(c,x,276,x+5,249+i%3*8,0x388b75);line(c,x,276,x-7,258,0x388b75);}
-    for(int i=0;i<5;i++){int x=(i*87+(int)(g->frame%375)*(i%2?1:2))%375;fish_sprite(c,x,233+i%3*12,0x17495e,1);}
-    rect(c,0,169,101,13,0x99663e);rect(c,0,169,101,3,0xd4a465);
-    rect(c,8,181,8,40,0x704c37);rect(c,84,181,8,40,0x704c37);
-    rect(c,30,137,27,13,0xa84d38);rect(c,33,150,23,15,0x304863);rect(c,30,165,36,4,0x283744);
-    rect(c,32,124,19,14,0xf1bb83);rect(c,28,119,28,7,0xe8b55c);rect(c,34,112,16,8,0xb98543);
-    rect(c,49,135,18,6,0xf1bb83);line(c,65,137,91,99,0x5d3828);line(c,91,99,115,91,0xe0b478);
-    int bx=g->phase==REEL?g->target-(g->target-112)*g->progress/100:g->target;
-    int by=165+(int)(g->frame/4%3);if(g->phase==BITE)by+=5;
-    if(g->phase!=AIM&&g->phase!=CAUGHT&&g->phase!=LOST) {line(c,115,91,bx,by,white);rect(c,bx-4,by-4,8,8,white);rect(c,bx-4,by,8,4,0xe85b4a);if(g->phase==REEL)fish_sprite(c,bx,by+13,0xd9ba74,-1);}
-    else if(g->phase==AIM){line(c,g->target-8,165,g->target+8,165,white);line(c,g->target,157,g->target,173,white);}
-    rect(c,0,0,375,28,0x183642);text(c,8,7,"Q2 FISH",2,white);text(c,136,7,"COINS",1,white);number(c,174,7,g->coins,1,0xffd069);text(c,248,7,"FISH",1,white);number(c,282,7,g->caught,1,white);
-    rect(c,0,268,375,52,0x183642);
-    if(g->phase==REEL){text(c,8,273,"TENSION",1,white);bar(c,72,271,g->tension,g->tension>80?0xf0664e:g->tension>65?0xf5c74d:0x72cc83);text(c,8,287,"REELED",1,white);bar(c,72,285,g->progress,0x68c9d6);text(c,8,306,"TURN TO REEL OR RELEASE",1,white);}
-    else {const char *hint=g->phase==AIM?"TURN TO AIM  CENTRE TO CAST":g->phase==WAIT?"WAIT FOR A BITE":g->phase==BITE?"BITE! PRESS CENTRE":g->phase==CAUGHT?"CENTRE TO FISH AGAIN":g->phase==LOST?"FISH ESCAPED  CENTRE TO RETRY":"PAUSED";text(c,8,278,hint,2,white);}
-    text(c,322,306,"MENU",1,white);if(g->save_failed)text(c,8,42,"SAVE ERROR",1,0xffaa87);
-    if(g->phase==CAUGHT){rect(c,70,73,235,110,0x153e4a);text(c,104,86,"NICE CATCH!",2,white);fish_sprite(c,187,122,0xffca79,1);text(c,86,145,fish_name(g->species),2,white);number(c,210,166,(u32)g->weight,1,white);text(c,245,166,"G",1,white);}
-    if(g->phase==PAUSE){rect(c,80,75,215,145,0x153e4a);text(c,145,90,"PAUSED",2,white);const char *items[]={"RESUME","NEW CAST","EXIT"};for(int i=0;i<3;i++){if(i==g->choice)rect(c,90,115+i*30,195,26,0x3e827d);text(c,105,121+i*30,items[i],2,white);}}
+
+static void options_screen(canvas c, const struct fish *g) {
+    if (g->opt_back == ST_TITLE) blit(c, title_fb); else blit(c, scene_fb[SCENE_LAKE]);
+    dim(c, 150);
+    panel(c, 34, 42, 307, 262, 0x183a5a, 0x0a1424);
+    text_c(c, WIDTH / 2, 56, "OPTIONS", 2, 0xffe070);
+    static const char *speed[3] = { "SLOW", "NORMAL", "FAST" };
+    const char *labels[4] = { "WHEEL SPEED", "HINTS", g->reset_armed ? "PRESS AGAIN TO ERASE" : "RESET PROGRESS", "BACK" };
+    for (int i = 0; i < 4; i++) {
+        int ry = 92 + i * 44;
+        if (i == g->opt_sel) {
+            panel(c, 46, ry, 283, 38, g->reset_armed && i == 2 ? 0xb83a30 : 0x3a8ab8, 0xe8f4ff);
+        } else panel_blend(c, 46, ry, 283, 38, 0x000000, 70, 0x0a1424);
+        text(c, 60, ry + 12, labels[i], 2, 0xffffff);
+        if (i == 0) { const char *v = speed[g->wheel_speed]; text(c, 316 - text_w(v, 2), ry + 12, v, 2, 0xffe070); }
+        if (i == 1) { const char *v = g->hints ? "ON" : "OFF"; text(c, 316 - text_w(v, 2), ry + 12, v, 2, 0xffe070); }
+    }
+    text_c(c, WIDTH / 2, 284, "WHEEL: MOVE   CENTRE: CHANGE", 1, 0xa8c8e0);
+}
+
+static void pause_menu(canvas c, const struct fish *g) {
+    dim(c, 130);
+    panel(c, 72, 60, 231, 228, 0x183a5a, 0x0a1424);
+    text_c(c, WIDTH / 2, 76, "PAUSED", 2, 0xffe070);
+    static const char *items[4] = { "RESUME", "OPTIONS", "TITLE SCREEN", "QUIT GAME" };
+    for (int i = 0; i < 4; i++) {
+        int ry = 108 + i * 40;
+        if (i == g->pause_sel) panel(c, 84, ry, 207, 34, 0x3a8ab8, 0xe8f4ff);
+        text_c(c, WIDTH / 2, ry + 10, items[i], 2, 0xffffff);
+    }
+}
+
+static void escaped_banner(canvas c, const struct fish *g) {
+    static const char *msgs[] = { "", "TOO EARLY!", "TOO SLOW!", "IT GOT AWAY...", "" };
+    static const char *subs[] = { "", "THE FISH GOT SPOOKED", "WAIT FOR THE BIG SPLASH, THEN PRESS", "KEEP THE FISH INSIDE THE GREEN BAR", "" };
+    int e = clampi(g->escape, 0, 4);
+    int slide = g->state_t < 6 ? (6 - g->state_t) * 8 : 0;
+    panel(c, 40, 110 - slide, 295, 62, 0x18304a, 0x0a1424);
+    text_c(c, WIDTH / 2, 122 - slide, msgs[e], 3, 0xffb080);
+    text_c(c, WIDTH / 2, 152 - slide, subs[e], 1, 0xd0e4f4);
+}
+
+void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
+    canvas c = { fb, stride };
+    if (g->state == ST_TITLE) { title_screen(c, g); return; }
+    if (g->state == ST_OPTIONS) { options_screen(c, g); return; }
+    const struct fish *v = g;
+    int st = g->state == ST_PAUSE ? g->back_state : g->state;
+
+    blit(c, scene_fb[SCENE_LAKE]);
+    sparkles(c, g->frame);
+    for (int i = 0; i < MAX_SHADOWS; i++) draw_shadow(c, &v->sh[i], g->frame);
+    draw_ripples(c, g);
+
+    float tx, ty;
+    struct fish tmp_state;  /* rod_tip reads state; use the underlying one while paused */
+    const struct fish *rs = g;
+    if (g->state == ST_PAUSE) { tmp_state = *g; tmp_state.state = st; rs = &tmp_state; }
+    rod_tip(rs, &tx, &ty);
+
+    if (st == ST_AIM) {
+        float ax, ay;
+        fish_aim_point(g->aim, &ax, &ay);
+        /* dotted arc preview */
+        for (int i = 1; i < 14; i++) {
+            float t = i / 14.0f;
+            float x = tx + (ax - tx) * t, y = ty + (ay - ty) * t - sin_0pi(PI * t) * 46;
+            if ((i + g->frame / 3) % 2) ellipse(c, x, y, 1.5f, 1.5f, 0xffffff, 200);
+        }
+        int p = (g->frame / 2) % 10;
+        ring(c, ax, ay, 9 + p * 0.3f, 4 + p * 0.15f, 0xffffff, 220);
+        ring(c, ax, ay, 4, 2, 0xffe070, 240);
+        line(c, iround(ax), iround(ay) - 10, iround(ax), iround(ay) - 5, 0xffffff, 230);
+    }
+    int line_out = st == ST_CAST || st == ST_WAIT || st == ST_BITE || st == ST_FIGHT;
+    if (st == ST_CAST) {
+        float t = g->state_t / 16.0f;
+        float x = tx + (g->cast_x - tx) * t, y = ty + (g->cast_y - ty) * t - sin_0pi(PI * t) * 60;
+        draw_line(c, tx, ty, x, y, 1);
+        draw_bobber(c, x, y - 4, 0, 0);
+    } else if (line_out) {
+        int taut = st == ST_FIGHT || st == ST_BITE;
+        draw_line(c, tx, ty, g->bob_x, g->bob_y, taut);
+        if (st == ST_FIGHT) {
+            /* splashing fish */
+            for (int k = 0; k < 5; k++) {
+                float a = g->frame * 0.6f + k * 1.3f;
+                float sx = g->bob_x + fcos(a) * (5 + k), sy = g->bob_y - 2 - absi((int)(fsin(a * 1.7f) * 6));
+                ellipse(c, sx, sy, 1.2f, 1.2f, 0xffffff, 220);
+            }
+            ellipse(c, g->bob_x, g->bob_y + 1, 7, 2.5f, 0xffffff, 120);
+        } else {
+            draw_bobber(c, g->bob_x, g->bob_y, g->dip, g->frame);
+        }
+        if (st == ST_BITE) {
+            int bx = iround(g->bob_x), by = iround(g->bob_y) - 34;
+            int jump = g->state_t < 4 ? (4 - g->state_t) * 3 : 0;
+            panel(c, bx - 10, by - jump, 20, 24, 0xffffff, 0x2a1418);
+            text_raw(c, bx - 4, by + 3 - jump, "!", 2, 0xe2463a);
+        }
+    }
+    draw_rod(c, rs, tx, ty);
+    hud(c, g);
+    if (st == ST_FIGHT) draw_meter(c, g);
+
+    if (g->state != ST_PAUSE) switch (st) {
+    case ST_AIM:
+        if (g->hints) hint(c, "TURN TO AIM - CENTRE TO CAST", 1, 0xffffff, 292);
+        break;
+    case ST_WAIT:
+        if (g->hints) hint(c, g->hooked >= 0 ? "STEADY... WAIT FOR THE BITE" : "WAITING FOR A FISH...", 1, 0xffffff, 292);
+        break;
+    case ST_BITE: hint(c, "NOW! PRESS CENTRE!", 2, 0xffe070, 284); break;
+    case ST_FIGHT:
+        if (g->hints) hint(c, g->in_bar ? "KEEP IT IN THE GREEN!" : "TURN CLOCKWISE TO REEL UP", 1, g->in_bar ? 0xb8ffa0 : 0xffffff, 292);
+        break;
+    case ST_CAUGHT: catch_card(c, g); break;
+    case ST_ESCAPED: escaped_banner(c, g); break;
+    default: break;
+    }
+    if (g->state == ST_PAUSE) pause_menu(c, g);
 }
