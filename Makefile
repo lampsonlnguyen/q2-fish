@@ -15,7 +15,7 @@ CARD = dist/.fish
 # Without a sysroot it is left out and the game keeps the music.
 SYSROOT ?= $(HOME)/.cache/q2/sysroot
 SFX ?= $(if $(wildcard $(SYSROOT)/lib/libasound.so.2),1,0)
-SFX_CC = $(Q2_CC) -D_GNU_SOURCE --target=mipsel-linux-gnu --sysroot=$(SYSROOT) -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 -mabs=2008 -fno-strict-aliasing
+SFX_CC = $(Q2_CC) --target=mipsel-linux-gnu --sysroot=$(SYSROOT) -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 -mabs=2008 -fno-strict-aliasing
 SFX_OBJECTS = build/sfx/sfx_worker.o build/sfx/sfx_synth.o build/sfx/sfx_crt.o
 SFX_FILES = $(if $(filter 1,$(SFX)),$(CARD)/q2-fish-sfx)
 
