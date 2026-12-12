@@ -105,9 +105,174 @@ F....F.......F..............................
 """
 
 
+# Extra hand-drawn catches.
+EXTRA_GRIDS = {
+    "bluetang": """
+.......TTTTTTTTT
+.....TTPPPPPPPTTT
+...TTPPMMMMMMPPTTT...FF
+..TPPMMMMMMMMMPPTT..FFF
+.TMMMWEMMMMMMMPPPTTFFFF
+TMMMMEMMMMMMMPPTTTFFFFF
+MMMMMMMMMMMMPPMMTTFFFFF
+.MMMMMMMMMMPPBBMTTFFFFF
+..MMBMMMMPPPBBBTT..FFFF
+...TBBBBPPPBBBTT....FFF
+.....TTBBBBBTT.......FF
+.......TTTTT
+""",
+    "balloonfish": """
+........F..F..F
+........FF.F.FF
+.........FFFFF
+........TTTTTTT
+.....TTTMMMMMMMTTT
+...TTMMMMMMMMMMMMMTT
+..TMMMPMMMMMMMMMMMMMT..P
+.TMMMMMPMMMMMMMMMMMMMT.PW
+.TMWEMMPPMMMMMMMMMMMMT.PWW
+TMMMEMMPMMMMMMMMMMMMMMTPWW
+QMMMMMMPPMMMMMMMMMMMMMTPWP
+QQMFMMMPMMMMMMMMMMMMMMTPWW
+.QMMFMMMPPMMMMMMMMMMMT.PW
+.QMMMMMMPMMMMMMMMMMMMT.P
+.TMMMMMMPPMMMMMMMMMMT
+..TMMMMMPMMMMMMMMMMT
+...TBBBBPBBBBBBBBBT
+.....TTBBBBBBBBTT
+.......TTTTTTTT
+..........FFF
+.........F.F.F
+""",
+    "laketurtle": """
+........TTTTTTTT
+......TTPPPPPPPPTT
+.....TPMMPMMPMMMPPT
+....TPMMMPMMPMMMMPTT
+.FF.TPMMPPMMPPMMMPTT
+FWEFTPMMPMMMPMMPPPTTF
+FFFFTPPPPPPPPPPPPPTFFFF
+....BBBBBBBBBBBBBB...F
+.....FF..FF...FF..FF
+....FF..FF...FF....FF
+""",
+    "crab": """
+FF..FF.............FF..FF
+FFF.FF.............FF.FFF
+.FFFFF.....E.E.....FFFFF
+...FFF.....W.W.....FFF
+....FFF..TTTTTTT..FFF
+.....FFTTMMMMMMMTTFF
+..FF..TMMMMMMMMMMMT..FF
+....FFTMMMMMMMMMMMTFF
+..FF..TBBBBBBBBBBBT..FF
+..F..F.TTTTTTTTTTT.F..F
+....F.F...........F.F
+""",
+    "jellyfish": """
+.......TTTTTT
+....TTTMMMMMMTTT
+...TMMMMMMMMMMMMT
+..TMMBBMMMMBBMMMMT
+.TMMBBMMMMMMBBMMMMT
+TMMMMMMMMMMMMMMMMMMT
+TBBBBBBBBBBBBBBBBBBT
+.PPPPPPPPPPPPPPPPPP
+...F..F..F..F..F
+...F..F..F..F..F
+....F.F...F.F...F
+....F..F..F..F..F
+...F...F...F...F
+.......F
+""",
+    "starfish": """
+..........T
+.........TMT
+.........TMT
+........TMMMT
+........TMPMT
+TTTTTTTTTMMMTTTTTTTTT
+.TMMMMMMMMMMMMMMMMMT
+..TMMMPMMMMMPMMMMMT
+...TTMMMMMMMMMMMTT
+.....TMMMPMMMMMT
+.....TMMMMMMMMMT
+....TMMMTTTTMMMMT
+....TMMT....TMMMT
+...TMMT......TMMMT
+...TMT........TMT
+..TTT..........TTT
+""",
+    "kelp": """
+...........TT
+..TT......TMMT
+.TMMT.....TMBT..TT
+..TMMT...TMMT..TMMT
+...TMMT..TMT..TMMT
+....TMMT.TMT.TMMT
+.....TMMTTMTTMMT
+......TMMMMMMMT
+...TT..TMMMMMT..TT
+..TMMTTTMMMMTTTTMMT
+...TMMMMMMMMMMMMMT
+.....TTTMMMMMTTT
+.......TMMMT
+........TMT
+........TMT
+.......TTTTT
+""",
+    "trashboot": """
+.......TTTTTTT
+.......TMMMMMT
+.......TPPPPMT
+.......TMMMMMT
+.......TPPPPMT
+.......TMMMMMT
+.......TMMMMMT
+.......TMMMMMT
+...TTTTTMMMMMT
+..TMMMMMMMMMMMT
+.TMMMMMMMMMMMMT
+TBBBBBBBBBBBBBT
+PPPPPPPPPPPPPPP
+""",
+    "trashcan": """
+..TTTTTTTT
+.TBBBBBBBBT
+TBBPPPPBBBT
+TMMMMMMMMMT
+TMFFMMMMMMT
+TMFFMFFFMMT
+TMMMMFFFMMT
+TMMMMMMMMMT
+TMMFFMMMMMT
+TMMFFMMMMMT
+.TBBBBBBBBT
+..TTTTTTTT
+""",
+    "trashbottle": """
+.......FFFF
+.......FFFF
+........TT
+........MT
+.......TMMT
+......TMMMMT
+.....TMBMMMMT
+.....TMBMMMMT
+.....TMBMMMMT
+.....TFFFFFFT
+.....TFFFFFFT
+.....TMMMMMMT
+.....TMMMMMMT
+.....TBBBBBBT
+......TTTTTT
+""",
+}
+
+
 def from_grid(grid, look):
     cols = {"T": rgb(look["top"]), "M": rgb(look["mid"]), "B": rgb(look["belly"]),
-            "F": rgb(look["fin"]), "P": rgb(look["pattern_color"]), "E": (18, 20, 26), "W": (250, 250, 245)}
+            "F": rgb(look["fin"]), "P": rgb(look["pattern_color"]), "E": (18, 20, 26), "W": (250, 250, 245), "Q": (238, 139, 150)}
     px = {}
     for y, row in enumerate(grid.strip("\n").split("\n")):
         for x, ch in enumerate(row):
@@ -122,6 +287,8 @@ def paint(look, seed):
     top, mid, belly = rgb(look["top"]), rgb(look["mid"]), rgb(look["belly"])
     fin, pat = rgb(look["fin"]), rgb(look["pattern_color"])
     outline = mix(top, DARK, 0.72)
+    if body in EXTRA_GRIDS:
+        return finish(from_grid(EXTRA_GRIDS[body], look), outline)
     if body == "seahorse":
         return finish(from_grid(SEAHORSE, look), outline)
     if body == "squid":
