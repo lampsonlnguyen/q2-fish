@@ -163,7 +163,7 @@ static void load(void) {
                 for(int i=0;i<DAILY_COUNT;i++) g.daily[i]=io.v8.daily[i];
                 for(int i=0;i<MAX_SPECIES/32;i++) g.caught_today[i]=io.v8.caught_today[i];
             }
-            g.sfx_off=io.v8.pad[0]==1;   /* kept even if the challenges were stale */
+            g.sound_mode=io.v8.pad[0]==1?SOUND_OFF:io.v8.pad[0]==2?SOUND_TAKE:SOUND_MIX;
         }
     } else if(n==(long)sizeof io.v5 && io.v5.magic==SAVE_MAGIC_V5 && io.v5.check==fnv(&io.v5,sizeof io.v5-4)) {
         g.coins=io.v5.coins; g.total=io.v5.total;
@@ -219,7 +219,7 @@ static void save(void) {
     io.v6.check=fnv(&io.v6,sizeof io.v6-4);
     io.v8.base.magic=SAVE_MAGIC_V8; io.v8.base.check=fnv(&io.v8.base,sizeof io.v8.base-4);
     io.v8.daily_day=g.daily_day; io.v8.bonus_done=(unsigned char)g.daily_bonus_done;
-    io.v8.pad[0]=(unsigned char)(g.sfx_off!=0);
+    io.v8.pad[0]=(unsigned char)(g.sound_mode==SOUND_OFF?1:g.sound_mode==SOUND_TAKE?2:0);   /* 0 over music, 1 off, 2 effects only */
     for(int i=0;i<DAILY_COUNT;i++) io.v8.daily[i]=g.daily[i];
     for(int i=0;i<MAX_SPECIES/32;i++) io.v8.caught_today[i]=g.caught_today[i];
     io.v8.check=fnv(&io.v8,sizeof io.v8-4);
@@ -337,19 +337,33 @@ static int sfx_start(char *answer) {
     sfx_fd=fd[0]; sfx_pid=(int)pid;
     return 1;
 }
+/* OVER MUSIC never writes the request file: the music player keeps the sound,
+ * the DAC and Play/Pause/Prev/Next. The worker ("mix") opens Bluetooth's
+ * output beside the player only while an effect plays and leaves the jack and
+ * USB alone, as only Bluetooth's daemon takes more than one stream. */
+static u32 retry_at;
 static void sound_update(u32 now) {
-    int want=!g.sfx_off;
+    int mode=g.sound_mode;
     switch(g.audio_status) {
-    case AUDIO_OLD_FIRMWARE: break;
-    case AUDIO_FAILED: if(!want) g.audio_status=AUDIO_MUSIC; break;      /* tried; a toggle tries again */
+    case AUDIO_OLD_FIRMWARE: if(mode!=SOUND_TAKE) g.audio_status=AUDIO_MUSIC; break;
+    case AUDIO_FAILED:                                         /* a mode change tries again */
+        if(mode!=SOUND_TAKE) g.audio_status=AUDIO_MUSIC;
+        break;
     case AUDIO_MUSIC:
-        if(!want) break;
-        if(!audio_caps) { g.audio_status=AUDIO_OLD_FIRMWARE; break; }
-        audio_request("game\n"); asked_ms=(int)now; g.audio_status=AUDIO_ASKING;
+        if(mode==SOUND_MIX) {
+            if((int)(now-retry_at)<0) break;
+            char arg[]="mix";
+            if(sfx_start(arg)) g.audio_status=AUDIO_MIXING;
+            else retry_at=now+10000u;
+        } else if(mode==SOUND_TAKE) {
+            if(!audio_caps) { g.audio_status=AUDIO_OLD_FIRMWARE; break; }
+            audio_request("game\n"); asked_ms=(int)now; g.audio_status=AUDIO_ASKING;
+        }
         break;
     case AUDIO_ASKING: {
         char answer[96];
         unsigned n=read_text(AUDIO_FILE,answer,sizeof answer);
+        int want=mode==SOUND_TAKE;
         if(n && !(answer[0]=='g'&&answer[1]=='a'&&answer[2]=='m'&&answer[3]=='e')) {
             if(want && sfx_start(answer)) g.audio_status=AUDIO_EFFECTS;
             else { audio_request("music\n"); g.audio_status=want?AUDIO_FAILED:AUDIO_MUSIC; }
@@ -359,19 +373,23 @@ static void sound_update(u32 now) {
         }
         break;
     }
-    case AUDIO_EFFECTS: {
+    case AUDIO_EFFECTS:
+    case AUDIO_MIXING: {
+        int held=g.audio_status==AUDIO_EFFECTS;
         long status=0;
         int dead=sfx_pid<=0 || sc(SYS_wait4,sfx_pid,(long)&status,1,0,0,0)==sfx_pid;
         if(dead) sfx_pid=-1;
-        if(!want || dead) {
+        int keep=held?mode==SOUND_TAKE:mode==SOUND_MIX;
+        if(!keep || dead) {
             sfx_stop();
-            audio_request("music\n");
-            g.audio_status=dead&&want?AUDIO_FAILED:AUDIO_MUSIC;
+            if(held) audio_request("music\n");
+            g.audio_status=dead&&keep&&held?AUDIO_FAILED:AUDIO_MUSIC;
+            if(dead&&!held) retry_at=now+10000u;               /* mix worker gone: try again later */
         }
         break;
     }
     }
-    if(g.sfx_n && sfx_fd>=0 && g.audio_status==AUDIO_EFFECTS)
+    if(g.sfx_n && sfx_fd>=0 && (g.audio_status==AUDIO_EFFECTS||g.audio_status==AUDIO_MIXING))
         sc(SYS_send,sfx_fd,(long)g.sfx_q,g.sfx_n,0x4040,0,0);  /* MSG_DONTWAIT|MSG_NOSIGNAL */
     g.sfx_n=0;
 }

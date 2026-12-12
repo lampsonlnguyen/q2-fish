@@ -6,7 +6,7 @@
 #define PI 3.14159265f
 
 void fish_sfx(struct fish *g, int id) {
-    if (g->sfx_off || id <= SFX_NONE || id >= SFX_COUNT || g->sfx_n >= (int)sizeof g->sfx_q) return;
+    if (g->sound_mode == SOUND_OFF || id <= SFX_NONE || id >= SFX_COUNT || g->sfx_n >= (int)sizeof g->sfx_q) return;
     g->sfx_q[g->sfx_n++] = (unsigned char)id;
 }
 
@@ -746,7 +746,7 @@ static void open_dex(struct fish *g, int back) {
 static void options_activate(struct fish *g) {
     switch (g->opt_sel) {
     case OPT_WHEEL: g->wheel_speed = (g->wheel_speed + 1) % 3; g->dirty = 1; break;
-    case OPT_SOUND: g->sfx_off = !g->sfx_off; g->dirty = 1; break;
+    case OPT_SOUND: g->sound_mode = (g->sound_mode + 1) % SOUND_MODES; g->dirty = 1; break;
     case OPT_HINTS: g->hints = !g->hints; g->dirty = 1; break;
     case OPT_RESET:
         if (!g->reset_armed) { g->reset_armed = 1; break; }
@@ -954,8 +954,8 @@ void fish_input(struct fish *g, const char *s) {
     if (!parse_int(&p, &a)) return;
     if (a == KEY_CENTRE && kind == 'd') fish_press(g);
     else if (a == KEY_RETURN && kind == 'u') fish_back(g);
-    else if (a == KEY_PLAY && kind == 'u' && !g->sfx_off) {   /* reaches us only while we have the sound */
-        g->sfx_off = 1; g->dirty = 1;
+    else if (a == KEY_PLAY && kind == 'u' && g->sound_mode == SOUND_TAKE) {   /* reaches us only while we have the sound */
+        g->sound_mode = SOUND_MIX; g->dirty = 1;                        /* music back, effects over it */
         g->music_toast_t = 90;                                /* music back; effects return from Options */
     }
 }

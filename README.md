@@ -330,16 +330,15 @@ New challenges arrive at your local midnight. The Q2's clock runs in UTC and Q2 
 
 Fishing has 21 sound effects, all synthesised in code (no sample files): cast whoosh, bobber plop, nibble ticks, the bite and strike, a reel ratchet that clicks as you turn the wheel, QTE prompts and Perfect/Good/Miss stings, jump splash, line snap, the escape, catch, new-entry and mythic jingles, coin, menu move/select/back, and the daily-challenge fanfare. Listen to all of them: [docs/sfx/all-effects.wav](docs/sfx/all-effects.wav).
 
-The Q2's audio output can only belong to one program at a time, so it is either your music or the game's effects:
-
 | Options → Sound | What happens |
 | --- | --- |
-| **EFFECTS** (default) | The game asks Q2 Pod for the sound. Your music pauses and the effects play on whatever you were listening on (jack, Bluetooth or USB DAC, at your volume). Pressing **Play/Pause** switches to MUSIC and the music comes back. |
-| **MUSIC** | The game leaves the sound alone: your music keeps playing and Play/Pause/Prev/Next control it. |
+| **OVER MUSIC** (default) | Your music keeps playing and Play/Pause/Prev/Next keep controlling it. The effects play on top of it **on Bluetooth headphones/speakers**. On the headphone jack or a USB DAC the game stays silent and the music plays as usual (those outputs take one stream at a time, and the music player has it). |
+| **EFFECTS ONLY** | The game asks Q2 Pod for the sound: the music pauses and the effects play on any output (jack, Bluetooth, USB) at your volume. Play/Pause brings the music back and switches to OVER MUSIC. Needs a Q2 Pod with the `audio2` capability. |
+| **OFF** | No effects. |
 
-Leaving the game always gives the sound back. On a Q2 Pod build without the `audio2` capability the setting shows that effects need a newer Q2 Pod, and the game stays silent with your music playing.
+Leaving the game always gives the sound back.
 
-How it works: `q2app` has `audio=2`. The game writes `game` to `/tmp/q2-fish.audio`; Q2 Pod pauses the music and answers with the output device (and the volume on Bluetooth/USB). The game then starts `.fish/q2-fish-sfx`, a small worker linked against the Q2's own glibc and alsa-lib, and sends it one byte per effect over a socket. The worker renders every effect into memory once at startup, mixes up to six at a time, and exits when the game closes the socket; the game then writes `music`. The worker and its synth are written from scratch against Q2 Pod's documented contract (`docs/internals.md`), so the project stays MIT.
+How it works: `q2app` has `audio=2`, so the game starts without the sound. In OVER MUSIC it never asks for it: the worker opens `plug:bluealsa` beside the music player only while an effect is playing (closing it after 4 quiet seconds), at the Q2's volume (`PLAYSET VOLUME`) through the player's soft-volume curve, and drops effects when no Bluetooth device is connected. In EFFECTS ONLY the game writes `game` to `/tmp/q2-fish.audio`; Q2 Pod pauses the music and answers with the output device (and the volume on Bluetooth/USB). The game then starts `.fish/q2-fish-sfx`, a small worker linked against the Q2's own glibc and alsa-lib, and sends it one byte per effect over a socket. The worker renders every effect into memory once at startup, mixes up to six at a time, and exits when the game closes the socket; the game then writes `music`. The worker and its synth are written from scratch against Q2 Pod's documented contract (`docs/internals.md`), so the project stays MIT.
 
 ## Roadmap
 
@@ -349,6 +348,7 @@ How it works: `q2app` has `audio=2`. The game writes `game` to `/tmp/q2-fish.aud
 - [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick)
 - [x] Daily challenges with coin and item rewards, local-midnight reset
 - [x] Sound effects (synthesised, through Q2 Pod's `audio=2` hand-over)
+- [ ] Over-music effects on the jack and USB too (needs a Q2 Pod feature that mixes a game's stream into the player's output)
 - [ ] Ambient loops per location (water, wind, gulls)
 - [ ] Time of day and seasons (fish that only appear at night), Fishpedia completion rewards
 

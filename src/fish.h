@@ -60,7 +60,11 @@ struct shadow {
 
 struct ripple { float x, y; int age, big; };
 
-enum audio_status { AUDIO_MUSIC, AUDIO_ASKING, AUDIO_EFFECTS, AUDIO_OLD_FIRMWARE, AUDIO_FAILED };
+/* Options > Sound. OVER MUSIC: the music keeps the sound and its buttons and the
+ * effects are mixed over it where the output can share (Bluetooth). EFFECTS
+ * ONLY: the game takes the sound (any output) and the music pauses. OFF. */
+enum sound_mode { SOUND_MIX, SOUND_TAKE, SOUND_OFF, SOUND_MODES };
+enum audio_status { AUDIO_MUSIC, AUDIO_ASKING, AUDIO_EFFECTS, AUDIO_MIXING, AUDIO_OLD_FIRMWARE, AUDIO_FAILED };
 enum { KEY_PLAY = 171, KEY_PREV = 222, KEY_NEXT = 223 };
 enum { OPT_WHEEL, OPT_SOUND, OPT_HINTS, OPT_RESET, OPT_BACK, OPT_ROWS };
 
@@ -144,7 +148,7 @@ struct fish {
     u32 caught_today[MAX_SPECIES / 32];
     int toast, toast_t;                /* finished challenge (0-2, 3 = bonus) to announce */
     /* sound: effects queued for the platform, which sends them to the worker */
-    int sfx_off;                       /* 1: leave the sound to the music player */
+    int sound_mode;                    /* enum sound_mode */
     int audio_status;                  /* set by the platform: enum audio_status */
     unsigned char sfx_q[16];
     int sfx_n, reel_click, music_toast_t;
