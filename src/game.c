@@ -143,12 +143,12 @@ int fish_species_found(const struct fish *g) {
 int fish_habitat_found(const struct fish *g, int habitat, int *total) {
     int n = 0, t = 0;
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++)
-        if (species_table[i].habitat == habitat) { t++; n += g->rec[i].count > 0; }
+        if ((species_table[i].habitat_mask & (1u << habitat))) { t++; n += g->rec[i].count > 0; }
     if (total) *total = t;
     return n;
 }
 
-static const int scene_needs[SCENE_COUNT] = { 0, 6, 15 };
+static const int scene_needs[SCENE_COUNT] = { 0, 6, 15, 0, 25 };
 int fish_scene_needs(int scene) { return scene >= 0 && scene < SCENE_COUNT ? scene_needs[scene] : 999; }
 int fish_scene_unlocked(const struct fish *g, int scene) { return fish_species_found(g) >= fish_scene_needs(scene); }
 
@@ -181,7 +181,7 @@ static int pick_species(struct fish *g, float y, int must_accept) {
     int total = 0, w[MAX_SPECIES], boost = rare_boost(g);
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++) {
         const struct species_info *s = &species_table[i];
-        w[i] = s->habitat == g->scene ? s->weight * 4 : 0;
+        w[i] = (s->habitat_mask & (1u << g->scene)) ? s->weight * 4 : 0;
         if (s->rarity >= 3 && y < 205) w[i] *= 2;          /* rarer fish out deep */
         if (s->rarity >= 2) w[i] += w[i] * boost / 100;
         if (s->rarity == 1 && y > 240) w[i] += w[i] / 2;   /* small fry near shore */
@@ -201,7 +201,7 @@ static int pick_mythic(struct fish *g) {
     if (range(g, 0, 999) >= 4 * mythic_mul(g)) return -1;
     int n = 0, pick[8];
     for (int i = 0; i < species_count && i < MAX_SPECIES && n < 8; i++)
-        if (species_table[i].rarity == 5 && species_table[i].habitat == g->scene) pick[n++] = i;
+        if (species_table[i].rarity == 5 && (species_table[i].habitat_mask & (1u << g->scene))) pick[n++] = i;
     return n ? pick[range(g, 0, n - 1)] : -1;
 }
 

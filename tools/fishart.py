@@ -270,6 +270,42 @@ TMMFFMMMMMT
 }
 
 
+EXTRA_GRIDS.update({
+    "alligator": """
+.....................T.T.T.T.T.T
+...........TTTTTTTTTTTTTTTTTTTTTTTT
+..TTTTTTTTTEWMMMMMMMMMMPMMPMMPMMTTTTTT
+TTMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMTTTTTT
+BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBTTT
+......BBBBBBBBBBBBBBBBBBBBBBB....BBBBBBBBBTT
+........FF....FF......FF....FF
+.......FFF...FFF.....FFF...FFF
+""",
+    "frog": """
+......TTT...TTT
+.....TEWT...TEWT
+....TMMMMTTTMMMT
+...TMMMMMMMMMMMMT
+..TMMMPMMMPMMMMMMT
+.FFMMMMBBBBMMMMMFF
+FF..BBBBBBBBBBB..FF
+...FFF.....FFF
+..FFFF.....FFFF
+""",
+    "crayfish": """
+FFFF...FF
+FMMF..FMF
+.FFF.FFF
+...FTTTT....P...P
+..FTTEWTTTTPTTTPTTT
+...FMMMMMMMMMMMMMMMTFF
+....BBBBBBBBBBBBBBBFFF
+.....F.F.F.F.F.....FF
+....F.F.F.F.F
+""",
+})
+
+
 def from_grid(grid, look):
     cols = {"T": rgb(look["top"]), "M": rgb(look["mid"]), "B": rgb(look["belly"]),
             "F": rgb(look["fin"]), "P": rgb(look["pattern_color"]), "E": (18, 20, 26), "W": (250, 250, 245), "Q": (238, 139, 150)}

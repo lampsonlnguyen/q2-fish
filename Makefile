@@ -12,7 +12,7 @@ CARD = dist/.fish
 
 all: dist/q2-fish.zip
 
-build/assets.c: tools/gen_assets.py data/species.py $(ART)
+build/assets.c: tools/gen_assets.py tools/paint_scene.py tools/fishart.py data/species.py $(ART)
 	$(PYTHON) tools/gen_assets.py $@
 
 build/q2/%.o: src/%.c $(HEADERS)

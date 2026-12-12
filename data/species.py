@@ -386,10 +386,53 @@ SPECIES = [
          quip="Message not included.",
          look=dict(body="trashbottle", top="366f68", mid="78b8ab", belly="b8e3d3",
                    fin="aac7a0", pattern_color="3a786f")),
+    # Append without changing old record indices.
+    dict(id="betta", name="Betta", habitat="pond", rarity=2, weight=13, size_cm=(4, 8), shadow=1, behavior="floater", difficulty=28, value=90, bait="worm", quip="A new discovery!", look=dict(body="fish", top="582674", mid="ac4ec1", belly="e7b5ed", fin="e65a86", pattern="bars", pattern_color="592f90", tail="flowing", length=16, height=9)),
+    dict(id="guppy", name="Guppy", habitat="pond", rarity=1, weight=25, size_cm=(2, 6), shadow=1, behavior="dart", difficulty=12, value=12, bait="plain worm", quip="A new discovery!", look=dict(body="fish", top="486980", mid="9ebbc5", belly="ebf0d9", fin="f68c36", pattern="spots", pattern_color="354b70", tail="flowing", length=12, height=6)),
+    dict(id="molly", name="Molly", habitat="pond", rarity=1, weight=20, size_cm=(4, 12), shadow=1, behavior="smooth", difficulty=15, value=18, bait="plain worm dough", quip="A new discovery!", look=dict(body="fish", top="44464b", mid="8f9b98", belly="e5e0bb", fin="e6b25d", pattern="specks", pattern_color="313a38", tail="round", length=15, height=8)),
+    dict(id="platy", name="Platy", habitat="pond", rarity=1, weight=18, size_cm=(3, 8), shadow=1, behavior="smooth", difficulty=15, value=20, bait="plain worm", quip="A new discovery!", look=dict(body="fish", top="a94f23", mid="ee9444", belly="ffce94", fin="dc6143", pattern="none", pattern_color="70352a", tail="round", length=14, height=8)),
+    dict(id="neontetra", name="Neon Tetra", habitat="pond", rarity=2, weight=12, size_cm=(2, 5), shadow=1, behavior="dart", difficulty=32, value=65, bait="worm", quip="A new discovery!", look=dict(body="fish", top="29475c", mid="36c9dc", belly="e54b51", fin="a8dbe2", pattern="stripe_h", pattern_color="ecf5ff", tail="fork", length=13, height=5)),
+    dict(id="swordtail", name="Swordtail", habitat="pond", rarity=2, weight=10, size_cm=(6, 14), shadow=2, behavior="dart", difficulty=35, value=80, bait="worm", quip="A new discovery!", look=dict(body="fish", top="846625", mid="f4a33b", belly="ffe5ad", fin="dd5330", pattern="stripe_h", pattern_color="b54225", tail="flowing", length=18, height=7)),
+    dict(id="zebradanio", name="Zebra Danio", habitat="pond", rarity=1, weight=15, size_cm=(3, 7), shadow=1, behavior="dart", difficulty=22, value=25, bait="plain worm", quip="A new discovery!", look=dict(body="fish", top="3b5174", mid="b2c5de", belly="f3e4b2", fin="8f9cae", pattern="stripe_h", pattern_color="405f9a", tail="fork", length=15, height=5)),
+    dict(id="gourami", name="Dwarf Gourami", habitat="pond", rarity=2, weight=9, size_cm=(5, 10), shadow=2, behavior="floater", difficulty=35, value=95, bait="worm dough", quip="A new discovery!", look=dict(body="fish", top="b34d35", mid="51b0b8", belly="e8d6a0", fin="cf6345", pattern="bars", pattern_color="d97442", tail="round", length=18, height=11)),
+    dict(id="corydoras", name="Corydoras", habitat="pond", rarity=1, weight=14, size_cm=(4, 9), shadow=2, behavior="sinker", difficulty=25, value=45, bait="plain worm dough", quip="A new discovery!", look=dict(body="fish", top="5e6056", mid="c5bba2", belly="efe1b9", fin="939b8c", pattern="specks", pattern_color="3d4644", tail="fork", length=16, height=8)),
+    dict(id="pleco", name="Bristlenose Pleco", habitat="pond", rarity=3, weight=4, size_cm=(8, 16), shadow=2, behavior="sinker", difficulty=53, value=260, bait="dough", quip="A new discovery!", look=dict(body="fish", top="3c3025", mid="77664c", belly="c5ae7b", fin="54483c", pattern="spots_light", pattern_color="d0ae6f", tail="square", length=22, height=9)),
+    dict(id="discus", name="Discus", habitat="pond", rarity=3, weight=3, size_cm=(12, 22), shadow=3, behavior="floater", difficulty=64, value=400, bait="worm", quip="A new discovery!", look=dict(body="disc", top="754d83", mid="e1a157", belly="f5dba3", fin="64a9a8", pattern="bars", pattern_color="6c586b", tail="round", length=22, height=20)),
+    dict(id="lotusdragon", name="Lotus Dragon", habitat="pond", rarity=5, weight=0, size_cm=(90, 220), shadow=5, behavior="mixed", difficulty=97, value=4000, bait="spinner biggame", quip="A new discovery!", look=dict(body="eel", top="4e8359", mid="a5d89f", belly="fff1c4", fin="e9a7bc", pattern="scales", pattern_color="c9edb2", tail="none", length=48, height=9)),
+    dict(id="alligator", name="American Alligator", habitat="swamp", rarity=4, weight=1, size_cm=(150, 450), shadow=6, behavior="sinker", difficulty=95, value=1800, bait="biggame", quip="A new discovery!", look=dict(body="alligator", top="33482e", mid="68784b", belly="c4b990", fin="4f633e", pattern="scutes", pattern_color="39462b", tail="none")),
+    dict(id="watersnake", name="Water Snake", habitat="swamp", rarity=2, weight=9, size_cm=(45, 140), shadow=7, behavior="dart", difficulty=48, value=180, bait="worm spinner", quip="A new discovery!", look=dict(body="eel", top="554732", mid="a48653", belly="e9d2a2", fin="745638", pattern="blotches", pattern_color="5c392b", tail="none", length=43, height=6)),
+    dict(id="bullfrog", name="Bullfrog", habitat="swamp", rarity=1, weight=20, size_cm=(8, 20), shadow=2, behavior="mixed", difficulty=30, value=55, bait="plain worm", quip="A new discovery!", look=dict(body="frog", top="35542e", mid="75a34d", belly="e6d08b", fin="4e7c36", pattern="spots", pattern_color="354c30", tail="none")),
+    dict(id="bowfin", name="Bowfin", habitat="swamp", rarity=2, weight=10, size_cm=(30, 90), shadow=4, behavior="mixed", difficulty=58, value=130, bait="worm spinner", quip="A new discovery!", look=dict(body="fish", top="4a6038", mid="8c9a50", belly="d7d7a2", fin="71804a", pattern="blotches", pattern_color="3b4e30", tail="round", length=34, height=10)),
+    dict(id="mosquitofish", name="Mosquitofish", habitat="swamp", rarity=1, weight=24, size_cm=(2, 7), shadow=1, behavior="dart", difficulty=14, value=10, bait="plain worm", quip="A new discovery!", look=dict(body="fish", top="536a57", mid="a5b3a0", belly="ede6c4", fin="8e9b77", pattern="specks", pattern_color="485c43", tail="round", length=12, height=5)),
+    dict(id="warmouth", name="Warmouth", habitat="swamp", rarity=1, weight=16, size_cm=(10, 30), shadow=3, behavior="mixed", difficulty=32, value=45, bait="plain worm", quip="A new discovery!", look=dict(body="fish", top="675330", mid="a89a50", belly="f1d690", fin="84703e", pattern="blotches", pattern_color="554332", tail="round", length=22, height=13)),
+    dict(id="mudfish", name="Swamp Eel", habitat="swamp", rarity=2, weight=9, size_cm=(30, 100), shadow=7, behavior="sinker", difficulty=55, value=170, bait="worm dough", quip="A new discovery!", look=dict(body="eel", top="624729", mid="98794f", belly="e7cfa3", fin="7a5e38", pattern="specks", pattern_color="51432f", tail="none", length=39, height=6)),
+    dict(id="alligatorgar", name="Alligator Gar", habitat="swamp", rarity=4, weight=1, size_cm=(100, 280), shadow=6, behavior="dart", difficulty=91, value=1500, bait="biggame", quip="A new discovery!", look=dict(body="fish", top="485646", mid="8f9c72", belly="e5e0bf", fin="65734c", pattern="scutes", pattern_color="3b4834", tail="round", length=57, height=10, bill=10, long_snout=True)),
+    dict(id="crayfish", name="Crayfish", habitat="swamp", rarity=1, weight=18, size_cm=(5, 18), shadow=2, behavior="sinker", difficulty=25, value=35, bait="plain worm shrimp", quip="A new discovery!", look=dict(body="crayfish", top="893b27", mid="c86f43", belly="f3ba7a", fin="a94d2e", pattern="bars", pattern_color="713624", tail="none")),
+    dict(id="snappingturtle", name="Snapping Turtle", habitat="swamp", rarity=3, weight=3, size_cm=(25, 80), shadow=4, behavior="sinker", difficulty=78, value=650, bait="worm biggame", quip="A new discovery!", look=dict(body="laketurtle", top="323b2b", mid="687452", belly="b9ad78", fin="5b6442", pattern="spots", pattern_color="3b432d", tail="none")),
+    dict(id="mangrovesnapper", name="Mangrove Snapper", habitat="swamp", rarity=2, weight=8, size_cm=(20, 70), shadow=3, behavior="mixed", difficulty=46, value=150, bait="shrimp jig", quip="A new discovery!", look=dict(body="fish", top="745247", mid="b58166", belly="f0c9ae", fin="9b543d", pattern="stripe_h", pattern_color="6d493d", tail="fork", length=28, height=11)),
+    dict(id="swampguardian", name="Swamp Guardian", habitat="swamp", rarity=5, weight=0, size_cm=(250, 600), shadow=9, behavior="sinker", difficulty=100, value=7000, bait="biggame", quip="A new discovery!", look=dict(body="alligator", top="294c42", mid="608f74", belly="cbe0aa", fin="4e7961", pattern="scutes", pattern_color="1c5144", tail="none")),
 ]
+
+EXTRA_HABITATS = {
+    "bluegill": ("pond", "river", "swamp"), "perch": ("pond", "river"),
+    "crappie": ("pond", "river", "swamp"), "carp": ("pond", "river"),
+    "bass": ("pond", "river", "swamp"), "catfish": ("lake", "swamp"),
+    "pike": ("lake",), "koi": ("pond",), "bitterling": ("pond",),
+    "goldfish": ("pond",), "popeye": ("pond",), "ranchu": ("pond",),
+    "crucian": ("pond", "river"), "killifish": ("pond", "swamp"),
+    "snakehead": ("pond", "swamp"), "goby": ("pond", "swamp"),
+    "loach": ("pond",), "gar": ("lake", "swamp"), "laketurtle": ("pond", "swamp"),
+    "salmon": ("sea",), "kingsalmon": ("sea",), "sturgeon": ("sea",),
+    "trashboot": ("pond", "swamp"), "trashcan": ("pond", "swamp"),
+    "mangrovesnapper": ("river", "sea"), "alligatorgar": ("river",),
+    "watersnake": ("river", "pond"), "crayfish": ("river", "pond"),
+    "mosquitofish": ("pond",), "bullfrog": ("pond",), "bowfin": ("lake", "river"),
+}
+for _species in SPECIES:
+    _species["habitats"] = (_species["habitat"],) + EXTRA_HABITATS.get(_species["id"], ())
 
 RARITY_NAMES = ["", "Common", "Uncommon", "Rare", "Legendary", "Mythic"]
 BEHAVIORS = ["smooth", "mixed", "dart", "sinker", "floater"]
 BAITS = ["plain", "worm", "dough", "shrimp", "spinner", "jig", "biggame"]  # bit order, see src/fish.h
-HABITATS = ["lake", "river", "sea"]
-HABITAT_NAMES = ["Sunset Lake", "Pine River", "Coral Bay"]
+HABITATS = ["lake", "river", "sea", "pond", "swamp"]
+HABITAT_NAMES = ["Sunset Lake", "Pine River", "Coral Bay", "Lily Pond", "Cypress Swamp"]

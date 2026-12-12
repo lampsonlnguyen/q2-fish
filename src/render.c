@@ -9,7 +9,7 @@ static int modern_title;
 static u32 scene_fb[SCENE_COUNT][WIDTH * HEIGHT];
 enum { THUMB_W = 108, THUMB_H = 92 };
 static u32 thumbs[SCENE_COUNT][THUMB_W * THUMB_H];   /* row-major */
-static const char *const scene_names[SCENE_COUNT] = { "SUNSET LAKE", "PINE RIVER", "CORAL BAY" };
+static const char *const scene_names[SCENE_COUNT] = { "SUNSET LAKE", "PINE RIVER", "CORAL BAY", "LILY POND", "CYPRESS SWAMP" };
 
 typedef struct { u32 *p; unsigned stride; } canvas;
 
@@ -538,7 +538,7 @@ static void draw_line(canvas c, float tx, float ty, float x, float y, int taut) 
 }
 
 static void sparkles(canvas c, int frame, int scene) {
-    static const int sun_x[SCENE_COUNT] = { 205, 196, 300 };
+    static const int sun_x[SCENE_COUNT] = { 205, 196, 300, 216, 240 };
     int cx = sun_x[scene];
     unsigned s = 0x9e3779b9u;
     for (int i = 0; i < 26; i++) {
@@ -1127,8 +1127,9 @@ static void travel_screen(canvas c, const struct fish *g) {
     blit(c, scene_fb[g->travel_sel]);
     dim(c, 120);
     text_c(c, WIDTH / 2, 18, "WHERE TO FISH?", 2, 0xffe070);
-    for (int i = 0; i < SCENE_COUNT; i++) {
-        int x = 10 + i * 120, y = 56, sel = i == g->travel_sel, open = fish_scene_unlocked(g, i);
+    int first_scene = g->travel_sel < 3 ? 0 : SCENE_COUNT - 3;
+    for (int i = first_scene; i < first_scene + 3; i++) {
+        int x = 10 + (i - first_scene) * 120, y = 56, sel = i == g->travel_sel, open = fish_scene_unlocked(g, i);
         int lift = sel ? 8 : 0;
         panel(c, x, y - lift, 116, 158, sel ? 0xe8f4ff : 0x0a1424, sel ? 0xffe070 : 0x0a1424);
         for (int yy = 0; yy < THUMB_H; yy++) for (int xx = 0; xx < THUMB_W; xx++) {
@@ -1154,6 +1155,7 @@ static void travel_screen(canvas c, const struct fish *g) {
     u32 col = 0xa8c8e0;
     if (g->travel_msg_t < 45) { msg = "LOCKED! KEEP FISHING TO UNLOCK"; col = 0xffa080; }
     hint(c, msg, 1, col, 236);
+    text_c(c, WIDTH / 2, 257, g->travel_sel < 3 ? "1-3 / 5  >" : "<  3-5 / 5", 1, 0xbfe8ff);
     buf[0] = 0; cat(buf, "SPECIES FOUND "); fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n);
     cat(buf, "/"); fmt_u(n, (unsigned)species_count); cat(buf, n);
     text_c(c, WIDTH / 2, 278, buf, 1, 0xffffff);
@@ -1171,10 +1173,11 @@ static void dex_screen(canvas c, const struct fish *g) {
     text(c, WIDTH - 12 - text_w(buf, 2), 6, buf, 2, 0xffffff);
     int count = species_count < MAX_SPECIES ? species_count : MAX_SPECIES;
     const int cols = 10, cw = 35, ch = 25, gx = 13, gy = 33;
-    for (int i = 0; i < count; i++) {
+    int start = (g->dex_sel / 60) * 60;
+    for (int i = start; i < count && i < start + 60; i++) {
         int si = fish_dex_order(i), caught = g->rec[si].count > 0;
-        int x = gx + (i % cols) * cw, y = gy + (i / cols) * ch, sel = i == g->dex_sel;
-        static const u32 hab[HABITAT_COUNT] = { 0x2a5a7a, 0x2a6a5a, 0x2a5a8a };
+        int x = gx + ((i - start) % cols) * cw, y = gy + ((i - start) / cols) * ch, sel = i == g->dex_sel;
+        static const u32 hab[HABITAT_COUNT] = { 0x2a5a7a, 0x2a6a5a, 0x2a5a8a, 0x4d805a, 0x59683a };
         rect(c, x, y, cw - 3, ch - 3, sel ? 0xffe070 : 0x0a1424);
         rect(c, x + 1, y + 1, cw - 5, ch - 5, sel ? 0x3a8ab8 : hab[species_table[si].habitat]);
         sprite_fit(c, species_table[si].sprite, x + (cw - 3) / 2, y + (ch - 3) / 2, cw - 7, ch - 6, 2, 0, caught ? 0 : 0x0a1a28);
@@ -1192,8 +1195,15 @@ static void dex_screen(canvas c, const struct fish *g) {
     buf[0] = 0; fmt_u(n, (unsigned)(g->dex_sel + 1)); if (g->dex_sel + 1 < 10) cat(buf, "0"); cat(buf, n);
     text(c, tx, py + 8, buf, 1, 0x7fa0b8);
     text(c, tx + 18, py + 6, caught ? sp->name : "???", sp->name[0] && text_w(sp->name, 2) <= 200 ? 2 : 1, 0xffe070);
-    buf[0] = 0; cat(buf, scene_names[sp->habitat]); cat(buf, "  SHADOW: "); cat(buf, shadow_names[sp->shadow]);
-    text(c, tx, py + 28, buf, 1, 0xbfe8ff);
+    static const char *const short_hab[] = { "LAKE", "RIVER", "SEA", "POND", "SWAMP" };
+    char places[40] = {0};
+    int unlocked = 0;
+    for (int h = 0; h < HABITAT_COUNT; h++) if (sp->habitat_mask & (1u << h)) {
+        if (places[0]) cat(places, "/");
+        cat(places, short_hab[h]);
+        unlocked |= fish_scene_unlocked(g, h);
+    }
+    text(c, tx, py + 28, places, 1, 0xbfe8ff);
     if (caught) {
         text(c, tx, py + 42, rarity_names[sp->rarity], 1, sp->rarity >= 3 ? 0xffc070 : 0xd8f0ff);
         for (int k = 0; k < sp->rarity; k++) text_raw(c, tx + text_w(rarity_names[sp->rarity], 1) + 8 + k * 10, py + 42, "*", 1, 0xffd040);
@@ -1212,8 +1222,8 @@ static void dex_screen(canvas c, const struct fish *g) {
     } else {
         text(c, tx, py + 50, "NOT CAUGHT YET.", 1, 0xffffff);
         text(c, tx, py + 66, "LOOK FOR ITS SHADOW AT", 1, 0xa8c8e0);
-        text(c, tx, py + 80, scene_names[sp->habitat], 1, 0xa8c8e0);
-        if (!fish_scene_unlocked(g, sp->habitat)) text(c, tx, py + 98, "(LOCATION LOCKED)", 1, 0xffa080);
+        text(c, tx, py + 80, shadow_names[sp->shadow], 1, 0xa8c8e0);
+        if (!unlocked) text(c, tx, py + 98, "(LOCATION LOCKED)", 1, 0xffa080);
     }
 }
 

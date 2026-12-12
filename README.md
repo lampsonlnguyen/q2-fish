@@ -2,7 +2,7 @@
 
 ![Build](https://github.com/lampsonlnguyen/q2-fish/actions/workflows/build.yml/badge.svg)
 
-A relaxing pixel-art fishing game for the **Shanling Q2** running **Q2 Pod**. Spot fish shadows, cast in front of them, wait out the nibbles, strike on the real bite, then **turn the clickwheel like a fishing reel** to land your catch. Fill the **Fishpedia** across three locations and upgrade your tackle with the coins you earn.
+A relaxing pixel-art fishing game for the **Shanling Q2** running **Q2 Pod**. Spot fish shadows, cast in front of them, wait out the nibbles, strike on the real bite, then **turn the clickwheel like a fishing reel** to land your catch. Fill the **Fishpedia** across five locations and upgrade your tackle with the coins you earn.
 
 The waiting is modelled on Animal Crossing: you see only shadows, in AC's sizes from tiny to huge, plus narrow eels and fins cutting the surface. You don't know what you've hooked until it leaps out of the water. The reeling is modelled on Stardew Valley's catch meter, driven by the wheel.
 
@@ -56,6 +56,8 @@ Winning a challenge moves the catch gauge on (PERFECT moves it further); failing
 
 ## Locations
 
+Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 88 unique catches (84 creatures, kelp, three litter items), with room for 128. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. New sprites and scenes are generated automatically at build time. Save v5 preserves the original 64 record slots.
+
 Each location has its own painted scene and its own fish.
 
 ![Location backgrounds](docs/scenes.png)
@@ -64,7 +66,7 @@ In play:
 
 ![Locations in play](docs/locations.png)
 
-## Catch catalogue (64 entries)
+## Catch catalogue (88 unique entries)
 
 Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifish, a fin means a shark or an Ocean Sunfish. Rarer fish favour deeper water (cast farther out). **Every fish only bites on certain baits** (last column): with no lure only common fish bite, and the Golden Lure works on everything. Caught fish show their baits in the Fishpedia.
 
@@ -239,7 +241,7 @@ make check && make   # regenerate C assets, test and build
 3. Extract `q2-fish.zip` to the root of the microSD card. This creates the hidden `.fish/` folder.
 4. Open **Library → Games → Fishing**.
 
-Progress (coins, gear, rod wear, lures and bait balls, catches, last location) is saved to `.fish/state` (version 4, checksummed, written via temp file + rename). Older saves carry over.
+Progress (coins, gear, rod wear, lures and bait balls, catches, last location) is saved to `.fish/state` (version 5, checksummed, written via temp file + rename). Older saves carry over.
 
 ## Build from source
 

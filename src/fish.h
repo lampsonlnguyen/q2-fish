@@ -1,7 +1,7 @@
 #pragma once
 #include "assets.h"
 
-enum { WIDTH = 375, HEIGHT = 320, TICK_HZ = 30, MAX_SPECIES = 64, MAX_SHADOWS = 6, MAX_RIPPLES = 10 };
+enum { WIDTH = 375, HEIGHT = 320, TICK_HZ = 30, MAX_SPECIES = 128, MAX_SHADOWS = 6, MAX_RIPPLES = 10 };
 enum { KEY_CENTRE = 218, KEY_RETURN = 170 };
 
 /* Water area that fish shadows swim in and the bobber can land in. */
