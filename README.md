@@ -29,9 +29,24 @@ Touch is not used.
 2. **Aim.** Turn the wheel to move the target and press **Centre** to cast near a shadow. Landing right on top of one scares it off.
 3. **Wait.** The fish swims over and nibbles (the bobber twitches). **Don't strike yet.**
 4. **Strike.** On the real bite the bobber plunges and a **!** appears. Press **Centre** quickly.
-5. **Reel.** Keep the fish icon inside the green bar by turning the wheel clockwise (stop and the bar sinks). The species stays hidden until you land it.
+5. **Reel.** Keep the fish icon inside the green bar by turning the wheel clockwise (stop and the bar sinks). Every few seconds the fish fights back with a challenge (below). The species stays hidden until you land it.
 6. **Catch.** The fish leaps out on your line, then the card shows its name, size, rarity and coins. **NEW!** catches pay double.
 7. **Upgrade** in the **Tackle Shop** and track your collection in the **Fishpedia**.
+
+## Fighting the fish
+
+Reeling mixes steady spinning with short challenges. Between them you work the Stardew-style catch bar. Every few seconds the fish does something, the bar pauses and you have to answer it:
+
+| Challenge | What the fish does | What you do |
+| --- | --- | --- |
+| **JUMP!** | Leaps out of the water (as a silhouette: still no peeking) | Press **Centre** as the shrinking ring meets the gold band. The bright middle stripe is a **PERFECT** |
+| **IT'S RUNNING!** | Takes line | **Stop reeling**, or turn anticlockwise to give line. Keep spinning and the tension hits the red. On big fish the line **snaps** and it's gone |
+| **REEL! REEL! REEL!** | Tires out | **Spin clockwise** as fast as you can to fill the bar in time (fast enough is a PERFECT) |
+| **TUG OF WAR!** | Pulls hard | Press **Centre** again and again |
+
+Winning a challenge moves the catch gauge on (PERFECT moves it further); failing sets it back. Darting fish jump a lot, bottom-dwellers run, and harder fish challenge you more often.
+
+![Challenges](docs/challenges.png)
 
 ## Locations
 
@@ -174,7 +189,7 @@ sudo apt-get install -y git clang lld gcc make python3 python3-pil zip unzip fil
 make check         # host gameplay tests
 make               # dist/q2-fish.zip
 make screenshots   # docs/screenshots/*.png from the host renderer
-make docs          # README sheets: docs/gameplay.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
+make docs          # README sheets: docs/gameplay.png, challenges.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
 ```
 
 ## Technical notes

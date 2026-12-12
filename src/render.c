@@ -303,7 +303,7 @@ static void draw_bobber(canvas c, float x, float y, int dip, int frame, u32 top)
 
 static void rod_tip(const struct fish *g, float *tx, float *ty) {
     float bend = 0;
-    if (g->state == ST_FIGHT) bend = g->in_bar ? 10 : 16;
+    if (g->state == ST_FIGHT) bend = g->qte == QTE_RUN ? 24 + (g->frame % 4) : g->qte == QTE_MASH ? 14 + (g->frame % 6) : g->in_bar ? 10 : 16;
     else if (g->state == ST_BITE) bend = 8;
     else if (g->state == ST_LANDING) bend = g->state_t < LAND_FLY ? 12 - g->state_t / 2 : 3;
     float sway = g->state == ST_FIGHT ? fsin(g->frame * 0.9f) * 2 : 0;
@@ -931,13 +931,96 @@ static void dex_screen(canvas c, const struct fish *g) {
 }
 
 static void escaped_banner(canvas c, const struct fish *g) {
-    static const char *msgs[] = { "", "TOO EARLY!", "TOO SLOW!", "IT GOT AWAY...", "" };
-    static const char *subs[] = { "", "THE FISH GOT SPOOKED", "WAIT FOR THE BIG SPLASH, THEN PRESS", "KEEP THE FISH INSIDE THE GREEN BAR", "" };
-    int e = clampi(g->escape, 0, 4);
+    static const char *msgs[] = { "", "TOO EARLY!", "TOO SLOW!", "IT GOT AWAY...", "", "SNAP!" };
+    static const char *subs[] = { "", "THE FISH GOT SPOOKED", "WAIT FOR THE BIG SPLASH, THEN PRESS", "KEEP THE FISH INSIDE THE GREEN BAR", "", "THE LINE BROKE - EASE OFF WHEN IT RUNS" };
+    int e = clampi(g->escape, 0, 5);
     int slide = g->state_t < 6 ? (6 - g->state_t) * 8 : 0;
     panel(c, 40, 110 - slide, 295, 62, 0x18304a, 0x0a1424);
     text_c(c, WIDTH / 2, 122 - slide, msgs[e], 3, 0xffb080);
     text_c(c, WIDTH / 2, 152 - slide, subs[e], 1, 0xd0e4f4);
+}
+
+static void qte_panel(canvas c, const struct fish *g) {
+    char buf[24], n[12];
+    if (!g->qte) {
+        if (g->qte_flash > 0) {   /* result banner */
+            static const char *res[4] = { "", "NICE!", "MISSED!", "PERFECT!" };
+            static const u32 col[4] = { 0, 0x8ae070, 0xff8060, 0xffe070 };
+            int r = g->qte_result & 3, lift = g->qte_flash > 24 ? (g->qte_flash - 24) * 3 : 0;
+            int w = text_w(res[r], 3) + 24;
+            panel(c, (322 - w) / 2, 70 + lift, w, 36, 0x0a1a2c, col[r]);
+            text_c(c, 161, 80 + lift, res[r], 3, col[r]);
+        }
+        return;
+    }
+    static const char *title[QTE_KINDS] = { "", "JUMP!", "IT'S RUNNING!", "REEL! REEL! REEL!", "TUG OF WAR!" };
+    static const char *how[QTE_KINDS] = { "", "PRESS CENTRE WHEN THE RINGS MEET", "STOP REELING - TURN BACK TO GIVE LINE",
+                                          "SPIN CLOCKWISE AS FAST AS YOU CAN", "PRESS CENTRE AGAIN AND AGAIN" };
+    int x = 12, y = 32, w = 306, h = 112;
+    int shake = (g->qte == QTE_RUN || g->qte == QTE_MASH) ? (g->frame % 2 ? 1 : -1) : 0;
+    panel(c, x + shake, y, w, h, 0x0a1a2c, 0xffe070);
+    text_c(c, x + w / 2 + shake, y + 8, title[g->qte], 2, g->qte == QTE_RUN ? 0xff9070 : 0xffe070);
+    text_c(c, x + w / 2, y + 28, how[g->qte], 1, 0xd8f0ff);
+    int cx = x + w / 2, cy = y + 70;
+    switch (g->qte) {
+    case QTE_JUMP: {
+        int r = fish_jump_ring(g);
+        const float k = 0.075f;                     /* ring units -> px */
+        ellipse(c, cx, cy, JUMP_HI * k, JUMP_HI * k, 0xb08a20, 256);            /* good band */
+        ellipse(c, cx, cy, JUMP_PERFECT_HI * k, JUMP_PERFECT_HI * k, 0xffe070, 256); /* perfect band */
+        ellipse(c, cx, cy, JUMP_PERFECT_LO * k, JUMP_PERFECT_LO * k, 0xb08a20, 256);
+        ellipse(c, cx, cy, JUMP_LO * k, JUMP_LO * k, 0x0a1a2c, 256);
+        text_c(c, cx, cy - 3, "!", 1, 0xffffff);
+        int inside = r >= JUMP_LO && r <= JUMP_HI;
+        if (r > 0) for (int t = 0; t < 3; t++) ring(c, cx, cy, r * k + t - 1, r * k + t - 1, inside ? 0x8ae070 : 0xffffff, 256);
+        break;
+    }
+    case QTE_RUN: {
+        int bw = 220, bx = cx - bw / 2, by = cy - 8;
+        rect(c, bx - 2, by - 2, bw + 4, 20, 0x050a10);
+        for (int i = 0; i < bw; i++) rect(c, bx + i, by, 1, 16, i > bw * 3 / 4 ? 0x5a1a14 : 0x1a3a2a);
+        int f = bw * (g->qte_val < g->qte_need ? g->qte_val : g->qte_need) / g->qte_need;
+        u32 col = f > bw * 3 / 4 ? 0xff5040 : f > bw / 2 ? 0xf0c040 : 0x6ad65a;
+        rect(c, bx, by, f, 16, col);
+        text(c, bx, by + 22, "LINE TENSION", 1, 0xa8c8e0);
+        text(c, bx + bw - text_w("SNAP!", 1), by + 22, "SNAP!", 1, 0xff8060);
+        break;
+    }
+    case QTE_SPRINT: {
+        int bw = 220, bx = cx - bw / 2, by = cy - 8;
+        rect(c, bx - 2, by - 2, bw + 4, 20, 0x050a10);
+        rect(c, bx, by, bw, 16, 0x183a5a);
+        int f = bw * (g->qte_val < g->qte_need ? g->qte_val : g->qte_need) / g->qte_need;
+        rect(c, bx, by, f, 16, 0x5ac0ff);
+        rect(c, bx, by, f, 4, 0xb8e8ff);
+        for (int k = 0; k < 3; k++) {   /* spinning arrows */
+            float a = g->frame * 0.5f + k * 2.094f;
+            ellipse(c, cx + fcos(a) * 10, by + 34 + fsin(a) * 6, 2, 2, 0xffffff, 230);
+        }
+        break;
+    }
+    case QTE_MASH: {
+        int nn = g->qte_need > 16 ? 16 : g->qte_need, pw = 14;
+        int x0 = cx - nn * pw / 2;
+        for (int i = 0; i < nn; i++) {
+            int on = i < g->qte_val;
+            rect(c, x0 + i * pw, cy - 10, pw - 3, 18, on ? 0xffe070 : 0x183a5a);
+            if (on) rect(c, x0 + i * pw, cy - 10, pw - 3, 4, 0xfff4c0);
+        }
+        buf[0] = 0; fmt_u(n, (unsigned)g->qte_val); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)g->qte_need); cat(buf, n);
+        text_c(c, cx, cy + 14, buf, 1, 0xffffff);
+        int pulse = (g->frame / 3) % 2;
+        ellipse(c, cx + 112, cy, 9 + pulse, 9 + pulse, 0xe8f4ff, 256);
+        ellipse(c, cx + 112, cy, 7 + pulse, 7 + pulse, 0x9aa4ae, 256);
+        break;
+    }
+    default: break;
+    }
+    /* time left */
+    int left = g->qte_len - g->qte_t;
+    if (left < 0) left = 0;
+    rect(c, x + 6, y + h - 8, w - 12, 3, 0x183a5a);
+    rect(c, x + 6, y + h - 8, (w - 12) * left / (g->qte_len > 0 ? g->qte_len : 1), 3, left * 3 < g->qte_len ? 0xff8060 : 0xa8c8e0);
 }
 
 void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
@@ -992,6 +1075,14 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
                 ellipse(c, sx, sy, 1.2f, 1.2f, 0xffffff, 220);
             }
             ellipse(c, g->bob_x, g->bob_y + 1, 7, 2.5f, 0xffffff, 120);
+            if (g->qte == QTE_JUMP) {     /* it leaps clear of the water: still only a silhouette */
+                const struct sprite_asset *spr = species_table[g->sh[g->hooked].species].sprite;
+                float k = (float)g->qte_t / (g->qte_len > 0 ? g->qte_len : 1);
+                if (k > 1) k = 1;
+                float hy = g->bob_y - 6 - sin_0pi(PI * k) * 46;
+                sprite_fit(c, spr, iround(g->bob_x + (k - 0.5f) * 30), iround(hy), 70, 34, 2, k > 0.5f, 0x0e2a40);
+                if (k < 0.2f || k > 0.85f) ring(c, g->bob_x, g->bob_y + 1, 10 + k * 6, 4, 0xffffff, 200);
+            }
         } else {
             draw_bobber(c, g->bob_x, g->bob_y, g->dip, g->frame, gear_table[GEAR_BOBBER][g->gear[GEAR_BOBBER]].color);
         }
@@ -1005,7 +1096,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     if (st == ST_LANDING) landing(c, g, tx, ty);
     draw_rod(c, rs, tx, ty);
     hud(c, g);
-    if (st == ST_FIGHT) draw_meter(c, g);
+    if (st == ST_FIGHT) { draw_meter(c, g); qte_panel(c, g); }
 
     if (g->state != ST_PAUSE) switch (st) {
     case ST_AIM:
@@ -1016,7 +1107,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
         break;
     case ST_BITE: hint(c, "NOW! PRESS CENTRE!", 2, 0xffe070, 284); break;
     case ST_FIGHT:
-        if (g->hints) hint(c, g->in_bar ? "KEEP IT IN THE GREEN!" : "TURN CLOCKWISE TO REEL UP", 1, g->in_bar ? 0xb8ffa0 : 0xffffff, 292);
+        if (g->hints && !g->qte) hint(c, g->in_bar ? "KEEP IT IN THE GREEN!" : "TURN CLOCKWISE TO REEL UP", 1, g->in_bar ? 0xb8ffa0 : 0xffffff, 292);
         break;
     case ST_CAUGHT: catch_card(c, g); break;
     case ST_ESCAPED: escaped_banner(c, g); break;

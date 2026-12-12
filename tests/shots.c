@@ -1,6 +1,17 @@
 /* Render representative screens to PPM for docs/screenshots. */
 #include "fish.h"
 #include <stdio.h>
+/* answer a quick-time event the way a decent player would; 1 if one is running */
+static int play_qte(struct fish *g) {
+    switch (g->qte) {
+    case QTE_JUMP: { int r = fish_jump_ring(g); if (r <= (JUMP_PERFECT_LO + JUMP_PERFECT_HI) / 2) fish_input(g, "k d 218"); break; }
+    case QTE_RUN: fish_input(g, "w 4"); break;            /* ease off, give line */
+    case QTE_SPRINT: fish_input(g, "w -12"); break;
+    case QTE_MASH: if (g->frame % 2 == 0) fish_input(g, "k d 218"); break;
+    default: return 0;
+    }
+    return 1;
+}
 static u32 fb[WIDTH * HEIGHT];
 static const char *dir;
 static void shot(const struct fish *g, const char *name) {
@@ -17,7 +28,7 @@ static void shot(const struct fish *g, const char *name) {
 }
 static void ticks(struct fish *g, int n) { while (n-- > 0) fish_tick(g); }
 static void reel(struct fish *g) {
-    while (g->state == ST_FIGHT) { if (g->fish_pos > g->bar_pos + 100 || g->bar_vel < -12) fish_input(g, "w -14"); fish_tick(g); }
+    while (g->state == ST_FIGHT) { if (!play_qte(g) && (g->fish_pos > g->bar_pos + 100 || g->bar_vel < -12)) fish_input(g, "w -14"); fish_tick(g); }
 }
 static void bite(struct fish *g) {
     fish_input(g, "k d 218"); ticks(g, 16);
@@ -37,8 +48,18 @@ int main(int argc, char **argv) {
     while (g.state == ST_WAIT) fish_tick(&g);
     ticks(&g, 2); shot(&g, "05-bite");
     fish_input(&g, "k d 218");
-    for (int i = 0; i < 70; i++) { if (g.fish_pos > g.bar_pos + 100) fish_input(&g, "w -14"); fish_tick(&g); }
+    for (int i = 0; i < 50 && !g.qte; i++) { if (g.fish_pos > g.bar_pos + 100) fish_input(&g, "w -14"); fish_tick(&g); }
     shot(&g, "06-reel");
+    /* one frame of each quick-time event */
+    { struct fish q = g; static const char *names[QTE_KINDS] = { "", "06a-jump", "06b-run", "06c-sprint", "06d-tug" };
+      for (int k = 1; k < QTE_KINDS; k++) {
+          q = g; q.qte = k; q.qte_t = 0; q.qte_val = 0;
+          q.qte_len = k == QTE_JUMP ? 30 : 60; q.qte_need = k == QTE_RUN ? 1000 : k == QTE_SPRINT ? 300 : 8;
+          int t = k == QTE_JUMP ? 17 : 24;
+          for (int i = 0; i < t; i++) { q.qte_t++; q.frame++; if (k == QTE_RUN) q.qte_val += 22; if (k == QTE_SPRINT) q.qte_val += 7; if (k == QTE_MASH && i % 5 == 0) q.qte_val++; }
+          shot(&q, names[k]);
+      }
+      q = g; q.qte = 0; q.qte_flash = 28; q.qte_result = QTE_PERFECT; shot(&q, "06e-perfect"); }
     reel(&g);
     if (g.state == ST_LANDING) { ticks(&g, 9); shot(&g, "07-pullup"); ticks(&g, 20); shot(&g, "08-reveal"); ticks(&g, LAND_TICKS); }
     if (g.state == ST_CAUGHT) { ticks(&g, 24); shot(&g, "09-caught"); }

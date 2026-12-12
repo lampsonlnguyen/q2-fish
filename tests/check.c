@@ -2,6 +2,17 @@
 #include "fish.h"
 #include <assert.h>
 #include <stdio.h>
+/* answer a quick-time event the way a decent player would; 1 if one is running */
+static int play_qte(struct fish *g) {
+    switch (g->qte) {
+    case QTE_JUMP: { int r = fish_jump_ring(g); if (r <= (JUMP_PERFECT_LO + JUMP_PERFECT_HI) / 2) fish_input(g, "k d 218"); break; }
+    case QTE_RUN: fish_input(g, "w 4"); break;            /* ease off, give line */
+    case QTE_SPRINT: fish_input(g, "w -12"); break;
+    case QTE_MASH: if (g->frame % 2 == 0) fish_input(g, "k d 218"); break;
+    default: return 0;
+    }
+    return 1;
+}
 static u32 frame[WIDTH * HEIGHT];
 static void ticks(struct fish *g, int n) { while (n-- > 0) fish_tick(g); }
 static void render(struct fish *g) { fish_render(g, frame, HEIGHT); }
@@ -10,7 +21,7 @@ static void render(struct fish *g) { fish_render(g, frame, HEIGHT); }
 static void autoplay(struct fish *g, int limit) {
     while (g->state == ST_FIGHT && limit-- > 0) {
         float mid = g->bar_pos + g->bar_size / 2.0f;
-        if (g->fish_pos > mid - 40 || g->bar_vel < -12) fish_input(g, "w -14"); /* clockwise */
+        if (!play_qte(g) && (g->fish_pos > mid - 40 || g->bar_vel < -12)) fish_input(g, "w -14"); /* clockwise */
         fish_tick(g);
     }
 }

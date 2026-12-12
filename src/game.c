@@ -233,9 +233,10 @@ static void start_fight(struct fish *g) {
     g->bar_pos = 0; g->bar_vel = 0;
     g->fish_pos = 180; g->fish_vel = 0;
     g->fish_target = (float)range(g, 150, 600);
-    (void)sp;
     g->progress = 300;
     g->grace = 30;
+    g->qte = QTE_NONE; g->qte_flash = 0; g->qte_result = 0;
+    g->next_qte = range(g, 45, 70) + (sp->difficulty < 15 ? 45 : 0);
     g->dip = 0;
     ripple(g, g->bob_x, g->bob_y, 1);
     set_state(g, ST_FIGHT);
@@ -338,10 +339,105 @@ static void update_wait(struct fish *g) {
     }
 }
 
+/* ---- quick-time events ----
+ * Every few seconds the fish does something and the catch meter pauses:
+ *   JUMP   it leaps: press Centre as the ring meets the target
+ *   RUN    it takes line: stop reeling (or turn back) or the line tension snaps it
+ *   SPRINT it tires: spin clockwise fast to fill the bar in time
+ *   MASH   tug-of-war: press Centre again and again
+ * Winning moves the catch gauge on; failing sets it back. */
+static void start_qte(struct fish *g, const struct species_info *sp) {
+    static const int weight[5][QTE_KINDS] = {
+        /* none jump run sprint mash */
+        { 0, 15, 15, 40, 30 },   /* smooth  */
+        { 0, 25, 25, 25, 25 },   /* mixed   */
+        { 0, 40, 20, 25, 15 },   /* dart    */
+        { 0, 10, 45, 20, 25 },   /* sinker  */
+        { 0, 45, 10, 25, 20 },   /* floater */
+    };
+    const int *w = weight[sp->behavior < 5 ? sp->behavior : 1];
+    int r = range(g, 0, 99), k = QTE_JUMP;
+    while (k < QTE_KINDS - 1 && r >= w[k]) { r -= w[k]; k++; }
+    if (k == g->qte_last && range(g, 0, 1)) k = k % (QTE_KINDS - 1) + 1;   /* mix it up */
+    int d = sp->difficulty;
+    g->qte = k; g->qte_t = 0; g->qte_val = 0;
+    switch (k) {
+    case QTE_JUMP: g->qte_len = 34 - d / 7; g->qte_need = 0; break;
+    case QTE_RUN: g->qte_len = 45 + d / 4; g->qte_val = 250; g->qte_need = 1000; break;
+    case QTE_SPRINT: g->qte_len = 66; g->qte_need = 230 + d * 5 / 2; break;
+    default: g->qte_len = 60; g->qte_need = 6 + d / 14; break;
+    }
+}
+
+static void finish_qte(struct fish *g, int result, int d) {
+    static const int bonus[QTE_KINDS] = { 0, 130, 90, 150, 120 };
+    static const int penalty[QTE_KINDS] = { 0, 220, 280, 200, 220 };
+    int k = g->qte;
+    if (result == QTE_FAIL && k == QTE_RUN && d >= 60) {   /* big fish: the line snaps */
+        g->qte = QTE_NONE;
+        escape(g, ESC_SNAP);
+        return;
+    }
+    if (result == QTE_FAIL) g->progress -= penalty[k] + d;
+    else g->progress += bonus[k] + (result == QTE_PERFECT ? 70 : 0);
+    if (result == QTE_FAIL) ripple(g, g->bob_x, g->bob_y, 1);
+    g->qte_last = k;
+    g->qte = QTE_NONE;
+    g->qte_result = result;
+    g->qte_flash = 30;
+    g->grace = 12;
+    g->next_qte = range(g, 70, 120) - d / 2 + (d < 15 ? 45 : 0);
+    if (g->next_qte < 45) g->next_qte = 45;
+}
+
+static void update_qte(struct fish *g, int d) {
+    g->qte_t++;
+    int cw = g->wheel_tick;
+    switch (g->qte) {
+    case QTE_JUMP:
+        if (g->qte_t > g->qte_len) finish_qte(g, QTE_FAIL, d);
+        break;
+    case QTE_RUN:
+        g->qte_val += 3 + (cw > 0 ? cw * 6 : cw * 4);
+        if (g->qte_val < 0) g->qte_val = 0;
+        if (g->qte_val >= g->qte_need) finish_qte(g, QTE_FAIL, d);
+        else if (g->qte_t >= g->qte_len) finish_qte(g, QTE_OK, d);
+        break;
+    case QTE_SPRINT:
+        if (cw > 0) g->qte_val += cw;
+        if (g->qte_val >= g->qte_need) finish_qte(g, g->qte_t < g->qte_len * 2 / 3 ? QTE_PERFECT : QTE_OK, d);
+        else if (g->qte_t >= g->qte_len) finish_qte(g, QTE_FAIL, d);
+        break;
+    case QTE_MASH:
+        if (g->qte_val >= g->qte_need) finish_qte(g, QTE_OK, d);
+        else if (g->qte_t >= g->qte_len) finish_qte(g, QTE_FAIL, d);
+        break;
+    default: break;
+    }
+}
+
+int fish_jump_ring(const struct fish *g) {
+    if (g->qte != QTE_JUMP || g->qte_len <= 0) return 0;
+    int r = 1000 - g->qte_t * 1000 / g->qte_len;
+    return r < 0 ? 0 : r;
+}
+
+static void fight_press(struct fish *g) {
+    if (g->qte == QTE_JUMP) {
+        const struct species_info *sp = &species_table[g->sh[g->hooked].species];
+        int r = fish_jump_ring(g);
+        int res = r >= JUMP_PERFECT_LO && r <= JUMP_PERFECT_HI ? QTE_PERFECT : r >= JUMP_LO && r <= JUMP_HI ? QTE_OK : QTE_FAIL;
+        finish_qte(g, res, sp->difficulty);
+    } else if (g->qte == QTE_MASH) g->qte_val++;
+}
+
 static void update_fight(struct fish *g) {
     struct shadow *s = &g->sh[g->hooked];
     const struct species_info *sp = &species_table[s->species];
     float d = sp->difficulty;
+    if (g->qte_flash > 0) g->qte_flash--;
+    if (g->qte) { update_qte(g, (int)d); goto water; }
+    if (--g->next_qte <= 0 && g->progress < 880 && g->grace <= 0) { start_qte(g, sp); goto water; }
     /* player: reel clockwise to lift the catch bar, gravity pulls it down */
     float thrust = g->wheel_tick * 0.55f * wheel_pct[g->wheel_speed] / 100.0f;
     thrust = clampf(thrust, -6, 7);
@@ -373,8 +469,9 @@ static void update_fight(struct fish *g) {
     if (g->in_bar) g->progress += gear(g, GEAR_REEL)->stat;
     else if (g->grace <= 0) g->progress -= 4 + (int)d / 25 - gear(g, GEAR_HOOK)->bonus;
     if (g->grace > 0) g->grace--;
+water:;
     /* the fish thrashes on the water and is dragged toward the dock */
-    float p = g->progress / 1000.0f;
+    float p = clampi(g->progress, 0, 1000) / 1000.0f;
     float px = g->hook_x + (148 - g->hook_x) * p * 0.85f;
     float py = g->hook_y + (262 - g->hook_y) * p * 0.85f;
     s->x = px + (g->fish_pos - 500) * 0.05f + fsin(g->frame * 0.7f) * 2;
@@ -475,6 +572,7 @@ void fish_press(struct fish *g) {
         else to_aim(g);                            /* nothing biting: reel back in */
         break;
     case ST_BITE: start_fight(g); break;
+    case ST_FIGHT: fight_press(g); break;
     case ST_LANDING:
         if (g->state_t > LAND_FLY) set_state(g, ST_CAUGHT);   /* skip the hold, not the leap */
         break;

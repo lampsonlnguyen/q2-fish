@@ -60,3 +60,7 @@ sheet([shot(n) for n in ("01-title", "14-travel-unlocked", "10-pause", "11-fishp
 # the three locations in play
 sheet([shot(n) for n in ("03-aim", "15-river", "16-sea")],
       ["Sunset Lake", "Pine River", "Coral Bay (shark fin)"], 3, OUT / "locations.png")
+# quick-time events during the fight
+sheet([shot(n) for n in ("06a-jump", "06b-run", "06c-sprint", "06d-tug", "06e-perfect", "06-reel")],
+      ["JUMP! Press Centre as the rings meet", "RUNNING! Stop reeling, give line", "REEL! Spin as fast as you can",
+       "TUG OF WAR! Press Centre again and again", "Result banner", "Between events: the catch bar"], 3, OUT / "challenges.png")

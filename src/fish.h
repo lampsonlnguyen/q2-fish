@@ -19,7 +19,12 @@ enum state {
     ST_TITLE, ST_OPTIONS, ST_AIM, ST_CAST, ST_WAIT, ST_BITE, ST_FIGHT,
     ST_LANDING, ST_CAUGHT, ST_ESCAPED, ST_PAUSE, ST_SHOP, ST_TRAVEL, ST_DEX, ST_EXIT
 };
-enum escape_reason { ESC_NONE, ESC_EARLY, ESC_SLOW, ESC_LOST, ESC_RECALL };
+/* Quick-time events during the fight. */
+enum qte { QTE_NONE, QTE_JUMP, QTE_RUN, QTE_SPRINT, QTE_MASH, QTE_KINDS };
+enum { QTE_OK = 1, QTE_FAIL, QTE_PERFECT };
+/* JUMP: press Centre while the shrinking ring (1000 -> 0) is inside this window. */
+enum { JUMP_LO = 220, JUMP_HI = 380, JUMP_PERFECT_LO = 265, JUMP_PERFECT_HI = 335 };
+enum escape_reason { ESC_NONE, ESC_EARLY, ESC_SLOW, ESC_LOST, ESC_RECALL, ESC_SNAP };
 /* Shadow classes, as in Animal Crossing. */
 enum { SHADOW_TINY = 1, SHADOW_SMALL, SHADOW_MEDIUM, SHADOW_LARGE, SHADOW_XLARGE, SHADOW_HUGE, SHADOW_NARROW, SHADOW_FIN };
 enum { PAUSE_RESUME, PAUSE_DEX, PAUSE_SHOP, PAUSE_TRAVEL, PAUSE_OPTIONS, PAUSE_TITLE, PAUSE_ITEMS };
@@ -77,6 +82,8 @@ struct fish {
     int progress;          /* 0..1000 */
     int in_bar, grace;
     int wheel_tick;        /* clockwise wheel units received this tick */
+    int qte, qte_t, qte_len, qte_val, qte_need, next_qte;
+    int qte_result, qte_flash, qte_last;   /* last finished event, for its banner */
     int reel_angle;        /* 0..1023, spins with the wheel */
     float hook_x, hook_y;  /* where the fish was hooked */
     float land_x, land_y;  /* where it left the water */
@@ -102,7 +109,8 @@ int fish_scene_needs(int scene);              /* species needed to unlock */
 int fish_scene_unlocked(const struct fish *, int scene);
 int fish_habitat_found(const struct fish *, int habitat, int *total);
 int fish_dex_order(int i);                    /* Fishpedia position -> species */
-float fish_shadow_half(int size);             /* shadow half-length in px */
+float fish_shadow_half(int size);
+int fish_jump_ring(const struct fish *);        /* JUMP ring, 1000 -> 0 */             /* shadow half-length in px */
 void fish_aim_point(int aim, float *x, float *y);
 int fish_meter_y(int units);
 
