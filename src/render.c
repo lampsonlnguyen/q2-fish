@@ -1596,7 +1596,7 @@ static void qte_panel(canvas c, const struct fish *g) {
     rect(c, x + 6, y + h - 8, (w - 12) * left / (g->qte_len > 0 ? g->qte_len : 1), 3, left * 3 < g->qte_len ? 0xff8060 : 0xa8c8e0);
 }
 
-void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
+static void draw_frame(const struct fish *g, u32 *fb, unsigned stride) {
     canvas c = { fb, stride };
     if (g->state == ST_TITLE) {
         title_screen(c, g);
@@ -1701,4 +1701,15 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
         text_c(c, WIDTH / 2, 32, m, 1, 0xffffff);
     } else if (g->dex_toast >= 0 && g->dex_toast_t > 0) dex_toast(c, g);
     else daily_toast(c, g);
+}
+
+/* The Q2's display controller (Ingenic X2000) reads a pixel's top byte as
+ * alpha: 0 shows black. Everything above draws plain 0xRRGGBB, so the frame is
+ * made opaque in one pass at the end (as QUIIZ, 2048 and Arcade do). */
+void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
+    draw_frame(g, fb, stride);
+    for (int x = 0; x < WIDTH; x++) {
+        u32 *row = fb + (unsigned)x * stride;
+        for (int y = 0; y < HEIGHT; y++) row[y] |= 0xff000000u;
+    }
 }

@@ -552,6 +552,19 @@ int main(void) {
         assert(!h.dex_claimed && !h.dex_pending);
     }
 
+    /* every pixel leaves opaque: the Q2's display reads alpha 0 as black */
+    {
+        static u32 frame[WIDTH * HEIGHT];
+        struct fish f; fish_init(&f, 2);
+        int states[] = { ST_TITLE, ST_AIM, ST_DEX, ST_SHOP, ST_OPTIONS };
+        for (int k = 0; k < 5; k++) {
+            f.state = states[k];
+            for (int i = 0; i < WIDTH * HEIGHT; i++) frame[i] = 0;
+            fish_render(&f, frame, HEIGHT);
+            for (int i = 0; i < WIDTH * HEIGHT; i++) assert(frame[i] >> 24 == 0xff);
+        }
+    }
+
     puts("Q2 Fishing gameplay and renderer tests passed");
     return 0;
 }
