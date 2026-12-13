@@ -635,17 +635,23 @@ static void draw_meter(canvas c, const struct fish *g) {
 }
 
 static void dur_bar(canvas c, int x, int y, int w, int h, int cur, int max);
+/* The Q2's glass has very rounded corners: anything within about 30 px of a
+ * corner is hidden. Text and controls along the top and bottom edges keep
+ * at least SAFE_X from the sides. */
+enum { SAFE_X = 26 };
+
 static void hud(canvas c, const struct fish *g) {
     char buf[32], n[12];
     rect_blend(c, 0, 0, WIDTH, 22, 0x0a1a2c, 170);
     rect_blend(c, 0, 22, WIDTH, 1, 0x000000, 90);
-    coin(c, 8, 7);
-    fmt_u(buf, g->coins); text(c, 20, 7, buf, 1, 0xffd86a);
-    icon_fish(c, 70, 7, 0x9ad0f0, 0x183048);
+    /* the screen's corners are rounded: the bar keeps to x SAFE_X..WIDTH-SAFE_X */
+    coin(c, SAFE_X, 7);
+    fmt_u(buf, g->coins); text(c, SAFE_X + 12, 7, buf, 1, 0xffd86a);
+    icon_fish(c, 84, 7, 0x9ad0f0, 0x183048);
     buf[0] = 0; fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)species_count); cat(buf, n);
-    text(c, 90, 7, buf, 1, 0xd8f0ff);
+    text(c, 104, 7, buf, 1, 0xd8f0ff);
     /* equipped lure */
-    int lx = 140;
+    int lx = 152;
     if (g->lure_eq) {
         int k = g->lure_eq - 1;
         ellipse(c, lx + 4, 10.5f, 4, 4, 0x0a1424, 256); ellipse(c, lx + 4, 10.5f, 3, 3, lure_table[k].color, 256);
@@ -655,14 +661,14 @@ static void hud(canvas c, const struct fish *g) {
     /* bait ball timer */
     if (g->ball_on) {
         int sec = g->ball_left / TICK_HZ;
-        ellipse(c, 268, 10.5f, 4, 4, 0x0a1424, 256); ellipse(c, 268, 10.5f, 3, 3, ball_table[g->ball_on - 1].color, 256);
+        ellipse(c, 270, 10.5f, 4, 4, 0x0a1424, 256); ellipse(c, 270, 10.5f, 3, 3, ball_table[g->ball_on - 1].color, 256);
         buf[0] = 0; fmt_u(n, (unsigned)sec); cat(buf, n); cat(buf, "S");
-        text(c, 276, 7, buf, 1, 0xb8ffa0);
+        text(c, 278, 7, buf, 1, 0xb8ffa0);
     }
     /* rod condition */
-    if (g->rod_dur > 0) dur_bar(c, 314, 9, 50, 5, g->rod_dur, fish_rod_max(g));
-    else if ((g->frame / 10) % 2) text(c, 300, 7, "ROD BROKEN", 1, 0xff6050);
-    if (g->save_failed) text(c, 8, 28, "SAVE ERROR", 1, 0xffa080);
+    if (g->rod_dur > 0) dur_bar(c, WIDTH - SAFE_X - 44, 9, 44, 5, g->rod_dur, fish_rod_max(g));
+    else if ((g->frame / 10) % 2) text(c, WIDTH - SAFE_X - text_w("ROD BROKEN", 1), 7, "ROD BROKEN", 1, 0xff6050);
+    if (g->save_failed) text(c, SAFE_X, 28, "SAVE ERROR", 1, 0xffa080);
     /* time of day and season, under the bar on the right */
     int p = fish_period(g), se = fish_season(g);
     int banner = (g->dex_toast >= 0 && g->dex_toast_t > 0) || (g->toast >= 0 && g->toast_t > 0) || g->music_toast_t > 0;
@@ -671,7 +677,7 @@ static void hud(canvas c, const struct fish *g) {
         static const char *const sn[SEASONS] = { "SPRING", "SUMMER", "AUTUMN", "WINTER" };
         buf[0] = 0; cat(buf, tn[p]);
         if (se >= 0) { cat(buf, " - "); cat(buf, sn[se]); }
-        int w = text_w(buf, 1), x = WIDTH - 8 - w;
+        int w = text_w(buf, 1), x = WIDTH - 14 - w;
         rect_blend(c, x - 18, 25, w + 24, 13, 0x0a1a2c, 140);
         if (p == PERIOD_NIGHT) { ellipse(c, x - 9, 31.5f, 4, 4, 0xe8ecff, 256); ellipse(c, x - 7, 30.5f, 3.4f, 3.4f, 0x16243a, 256); }
         else ellipse(c, x - 9, 31.5f, 4, 4, p == PERIOD_DAY ? 0xffe070 : 0xffa060, 256);
@@ -1412,15 +1418,16 @@ static void dex_screen(canvas c, const struct fish *g) {
     rect(c, 0, 0, WIDTH, HEIGHT, 0x10283e);
     for (int y = 0; y < HEIGHT; y += 4) rect(c, 0, y, WIDTH, 1, 0x132e46);
     rect(c, 0, 0, WIDTH, 26, 0x8a5a2e); rect(c, 0, 26, WIDTH, 2, 0x5a3a1e);
-    text(c, 12, 6, "FISHPEDIA", 2, 0xffe070);
+    text(c, SAFE_X + 4, 6, "FISHPEDIA", 2, 0xffe070);
     buf[0] = 0; fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)species_count); cat(buf, n);
-    text(c, WIDTH - 12 - text_w(buf, 2), 6, buf, 2, 0xffffff);
+    text(c, WIDTH - SAFE_X - 4 - text_w(buf, 2), 6, buf, 2, 0xffffff);
     {   /* rewards paid so far; a crown once the Fishpedia is complete */
         int paid = 0;
         for (int k = 0; k < DEX_REWARDS; k++) paid += g->dex_claimed >> k & 1;
-        buf[0] = 0; cat(buf, g->dex_view ? "CENTRE: FISH  " : "CENTRE: REWARDS "); fmt_u(n, (unsigned)paid); cat(buf, n); cat(buf, "/"); fmt_u(n, DEX_REWARDS); cat(buf, n);
-        text(c, 128, 10, buf, 1, 0xffe9a8);
-        if (g->dex_claimed >> (DEX_REWARDS - 1) & 1) crown(c, 112, 8);
+        text(c, 146, 5, g->dex_view ? "CENTRE: FISH" : "CENTRE: REWARDS", 1, 0xffe9a8);
+        buf[0] = 0; fmt_u(n, (unsigned)paid); cat(buf, n); cat(buf, "/"); fmt_u(n, DEX_REWARDS); cat(buf, n); cat(buf, " PAID");
+        text(c, 146, 15, buf, 1, 0xc8b070);
+        if (g->dex_claimed >> (DEX_REWARDS - 1) & 1) crown(c, 214, 13);
     }
     if (g->dex_view) { dex_rewards_view(c, g); return; }
     int count = species_count < MAX_SPECIES ? species_count : MAX_SPECIES;
@@ -1578,7 +1585,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     canvas c = { fb, stride };
     if (g->state == ST_TITLE) {
         title_screen(c, g);
-        text(c, WIDTH - 6 - text_w("V" FISH_VERSION, 1), HEIGHT - 11, "V" FISH_VERSION, 1, 0xa8c8e0);   /* testers report this */
+        text_c(c, WIDTH / 2, HEIGHT - 10, "V" FISH_VERSION, 1, 0xa8c8e0);   /* testers report this; clear of the round corners */
         return;
     }
     if (g->state == ST_OPTIONS) { options_screen(c, g); return; }
