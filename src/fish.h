@@ -65,11 +65,15 @@ struct shadow {
 
 struct ripple { float x, y; int age, big; };
 
-/* Options > Sound. OVER MUSIC: the music keeps the sound and its buttons and the
- * effects are mixed over it where the output can share (Bluetooth). EFFECTS
- * ONLY: the game takes the sound (any output) and the music pauses. OFF. */
-enum sound_mode { SOUND_MIX, SOUND_TAKE, SOUND_OFF, SOUND_MODES };
-enum audio_status { AUDIO_MUSIC, AUDIO_ASKING, AUDIO_EFFECTS, AUDIO_MIXING, AUDIO_OLD_FIRMWARE, AUDIO_FAILED };
+/* Options > Sound. JINGLES: the music keeps the sound and its buttons; for a
+ * big moment (a catch, a new entry, a mythic, a reward) the game takes the
+ * sound, plays the jingle and gives it straight back, so the music pauses
+ * for a few seconds (as QUIIZ does for its cues). ALL EFFECTS: the game keeps
+ * the sound and plays everything; the music pauses. OFF. Q2 Pod has no way
+ * yet to mix a game's sound over the music. */
+enum sound_mode { SOUND_JINGLES, SOUND_TAKE, SOUND_OFF, SOUND_MODES };
+enum audio_status { AUDIO_MUSIC, AUDIO_ASKING, AUDIO_EFFECTS, AUDIO_JINGLE, AUDIO_OLD_FIRMWARE, AUDIO_FAILED };
+int fish_sfx_jingle(int id);   /* worth pausing the music for */
 enum { KEY_PLAY = 171, KEY_PREV = 222, KEY_NEXT = 223 };
 enum { OPT_WHEEL, OPT_SOUND, OPT_HINTS, OPT_RESET, OPT_BACK, OPT_ROWS };
 

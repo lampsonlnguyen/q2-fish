@@ -23,7 +23,7 @@ Only the clickwheel and the two centre buttons play the game. Play/Pause and the
 | Clickwheel | Move up/down on the title menu; other menus; aim the cast; **reel** on the catch meter (clockwise lifts the bar) |
 | Centre | Start, cast, strike, select, buy |
 | Return | Pause menu (Resume, Daily Challenges, Tackle Box, Fishpedia, Tackle Shop, Travel, Options, Title screen); back out of a screen; quit from the title |
-| Play/Pause, Previous, Next | Your music, as everywhere on Q2 Pod. Only with Sound set to EFFECTS ONLY do they reach the game: then Play/Pause gives the music back |
+| Play/Pause, Previous, Next | Your music, as everywhere on Q2 Pod. With Sound on ALL EFFECTS they reach the game: then Play/Pause gives the music back |
 
 Touch is not used.
 
@@ -365,13 +365,15 @@ Fishing has 21 sound effects, all synthesised in code (no sample files): cast wh
 
 | Options → Sound | What happens |
 | --- | --- |
-| **OVER MUSIC** (default) | Your music keeps playing and Play/Pause/Prev/Next keep controlling it. The game never takes the sound, so for now **the effects are silent**: the music player holds the output (jack, Bluetooth or USB) and none of them takes a second stream. The game still tries Bluetooth, quietly, and drops the effects when it can't open it. Effects over music need a Q2 Pod feature that mixes a game's sound into the player's output (see [Roadmap](#roadmap)). |
-| **EFFECTS ONLY** | The game asks Q2 Pod for the sound: the music pauses and the effects play on any output (jack, Bluetooth, USB) at your volume. Play/Pause brings the music back and switches to OVER MUSIC. Needs a Q2 Pod with the `audio2` capability. |
-| **OFF** | No effects, nothing tried. |
+| **JINGLES** (default) | Your music keeps playing and Play/Pause/Prev/Next keep controlling it. For the big moments (a catch, a new Fishpedia entry, a mythic, a daily challenge or Fishpedia reward) the game takes the sound, plays the jingle and gives it straight back: the music pauses for a second or two and carries on from where it was. Other effects are skipped. |
+| **ALL EFFECTS** | The game keeps the sound and plays every effect (reel clicks, splashes, menus...). The music pauses; Play/Pause brings it back and switches to JINGLES. |
+| **OFF** | No effects; the music is never touched. |
 
-Leaving the game always gives the sound back.
+JINGLES and ALL EFFECTS need a Q2 Pod with the `audio2` capability; on older firmware Options says so and the game stays silent. Leaving the game always gives the sound back.
 
-How it works: `q2app` has `audio=2`, so the game starts without the sound. In EFFECTS ONLY the game writes `game` to `/tmp/q2-fish.audio`; Q2 Pod pauses the music and answers with the output device (and the volume on Bluetooth/USB). The game then starts `.fish/q2-fish-sfx`, a small worker linked against the Q2's own glibc and alsa-lib, and sends it one byte per effect over a socket. The worker renders every effect into memory once at startup, mixes up to six at a time, and exits when the game closes the socket; the game then writes `music`. In OVER MUSIC the worker runs in `mix` mode: it never asks for the sound, never opens the jack or a USB DAC, and tries `plug:bluealsa` only while an effect is due (Q2 Pod's notes describe bluealsa as one client per PCM, so with music playing this is expected to fail). The worker and its synth are written from scratch against Q2 Pod's documented contract (`docs/internals.md`), so the project stays MIT.
+Why not effects over the music? The music player holds the output (jack, Bluetooth or USB), and none of them takes a second stream, so a game can only play by pausing the music. JINGLES does what QUIIZ does for its cues, but only for the few moments worth the pause.
+
+How it works: `q2app` has `audio=2`, so the game starts without the sound. To play, the game writes `game` to `/tmp/q2-fish.audio`; Q2 Pod pauses the music and answers with the output device (and the volume on Bluetooth/USB). The game then starts `.fish/q2-fish-sfx`, a small worker linked against the Q2's own glibc and alsa-lib, and sends it one byte per effect over a socket. The worker renders every effect into memory once at startup and mixes up to six at a time. In ALL EFFECTS it runs until the game closes the socket; in JINGLES (`jFD`) it exits 0.4 s after the last jingle, and any jingle that comes while the game is asking or playing joins it. The game then writes `music`, and Q2 Pod resumes the music from its place. The worker and its synth are written from scratch against Q2 Pod's documented contract (`docs/internals.md`), so the project stays MIT.
 
 ## Roadmap
 
@@ -383,7 +385,7 @@ Done
 - [x] Catalogue: 160 catches, five locations with unlocks, Fishpedia
 - [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick) and Nessy
 - [x] Daily challenges with coin and item rewards, local-midnight reset
-- [x] Sound effects: 21 synthesised effects, EFFECTS ONLY through Q2 Pod's `audio=2` hand-over
+- [x] Sound: 21 synthesised effects through Q2 Pod's `audio=2` hand-over; JINGLES pauses the music only for the big moments
 - [x] Time of day and seasons: graded scenes, night/dawn/dusk fish, seasonal fish
 - [x] Fishpedia completion rewards
 
@@ -391,11 +393,11 @@ Next
 
 - [ ] **Play-test on a Q2**: wheel feel, catch-meter and QTE difficulty, rod wear, prices, time-of-day colours, effect levels
 - [x] Release pipeline: `VERSION` on main publishes `v<VERSION>` with the zip; a dashed version is a pre-release
-- [ ] **Beta test** (v0.9.0-beta.1, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
+- [ ] **Beta test** (v0.9.0-beta.2, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
 
 Later
 
-- [ ] **Effects over music** (parked until gameplay is done): a Q2 Pod firmware feature, as a PR to DiamondBond/q2-pod, that mixes a game's short sounds into the music player's output on every output (jack, Bluetooth, USB), modelled on Q2 Pod's Crossfade mixing. Fishing's OVER MUSIC would use it, and take the free output when the music is paused
+- [ ] **Effects over music** (parked until gameplay is done): a Q2 Pod firmware feature, as a PR to DiamondBond/q2-pod, that mixes a game's short sounds into the music player's output on every output (jack, Bluetooth, USB), modelled on Q2 Pod's Crossfade mixing. Fishing would then play every effect over the music, with no pauses
 - [ ] Ambient sound per location (water, wind, gulls, frogs at night), once effects over music work
 
 ## Adding a fish
@@ -441,7 +443,7 @@ The sound worker links the Q2's glibc and alsa-lib, so it needs a sysroot made f
 | Input | Q2 Pod datagrams on `/tmp/q2-fish.input.sock`: wheel, Centre (218), Return (170); Play (171) while the game has the sound |
 | Clock | Q2 RTC (UTC) + `TIMEZONE=` index from `/mnt/data/config.ini`, mapped with DST rules in `src/clock.c`: daily challenges, time of day, seasons |
 | Save | `.fish/state`, version 8, checksummed, temp file + rename |
-| Sound | `audio=2` hand-over (EFFECTS ONLY); `q2-fish-sfx` worker (dynamic, Q2 glibc + alsa-lib), 44.1 kHz stereo, 6-voice mixer, effects synthesised in `src/sfx_synth.c` |
+| Sound | `audio=2` hand-over (per jingle, or for the whole game); `q2-fish-sfx` worker (dynamic, Q2 glibc + alsa-lib), 44.1 kHz stereo, 6-voice mixer, effects synthesised in `src/sfx_synth.c` |
 | Art | PNGs converted at build time by `tools/gen_assets.py` (palette + RLE for full screens) |
 
 ```text

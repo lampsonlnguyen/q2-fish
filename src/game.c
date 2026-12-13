@@ -6,7 +6,10 @@
 
 #define PI 3.14159265f
 
+int fish_sfx_jingle(int id) { return id == SFX_CATCH || id == SFX_NEW || id == SFX_MYTHIC || id == SFX_DAILY; }
+
 void fish_sfx(struct fish *g, int id) {
+    if (g->sound_mode == SOUND_JINGLES && !fish_sfx_jingle(id)) return;
     if (g->sound_mode == SOUND_OFF || id <= SFX_NONE || id >= SFX_COUNT || g->sfx_n >= (int)sizeof g->sfx_q) return;
     g->sfx_q[g->sfx_n++] = (unsigned char)id;
 }
@@ -985,7 +988,7 @@ void fish_input(struct fish *g, const char *s) {
     if (a == KEY_CENTRE && kind == 'd') fish_press(g);
     else if (a == KEY_RETURN && kind == 'u') fish_back(g);
     else if (a == KEY_PLAY && kind == 'u' && g->sound_mode == SOUND_TAKE) {   /* reaches us only while we have the sound */
-        g->sound_mode = SOUND_MIX; g->dirty = 1;                        /* music back, effects over it */
+        g->sound_mode = SOUND_JINGLES; g->dirty = 1;                    /* music back; jingles still play */
         g->music_toast_t = 90;                                /* music back; effects return from Options */
     }
 }

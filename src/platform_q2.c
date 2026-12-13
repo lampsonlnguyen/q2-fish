@@ -163,7 +163,7 @@ static void load(void) {
                 for(int i=0;i<DAILY_COUNT;i++) g.daily[i]=io.v8.daily[i];
                 for(int i=0;i<MAX_SPECIES/32;i++) g.caught_today[i]=io.v8.caught_today[i];
             }
-            g.sound_mode=io.v8.pad[0]==1?SOUND_OFF:io.v8.pad[0]==2?SOUND_TAKE:SOUND_MIX;
+            g.sound_mode=io.v8.pad[0]==1?SOUND_OFF:io.v8.pad[0]==2?SOUND_TAKE:SOUND_JINGLES;
             g.dex_claimed=(unsigned short)(io.v8.pad[1]|io.v8.pad[2]<<8);
         }
     } else if(n==(long)sizeof io.v5 && io.v5.magic==SAVE_MAGIC_V5 && io.v5.check==fnv(&io.v5,sizeof io.v5-4)) {
@@ -274,7 +274,7 @@ static void update_day(void) {
 #define AUDIO_TEMP "/tmp/q2-fish.audio.new"
 #define SFX_WORKER "/mnt/mmc/.fish/q2-fish-sfx"
 static char **env_vars;
-static int audio_caps, sfx_fd=-1, sfx_pid=-1, asked_ms;
+static int audio_caps, sfx_fd=-1, sfx_pid=-1, asked_ms, sfx_jingle;
 static unsigned read_text(const char *path,char *out,unsigned size) {
     int fd=(int)sc(SYS_open,(long)path,O_CLOEXEC,0,0,0,0);
     if(fd<0) return 0;
@@ -330,6 +330,7 @@ static int sfx_start(char *answer) {
         sc(SYS_close,fd[0],0,0,0,0,0);
         char digits[12]; unsigned n=(unsigned)fd[1],i=sizeof digits-1;
         digits[i]=0; do { digits[--i]=(char)('0'+n%10); n/=10; } while(n);
+        if(sfx_jingle) digits[--i]='j';                             /* play what comes, then exit */
         const char *argv[]={SFX_WORKER,digits+i,dev,vol,0};
         sc(SYS_execve,(long)SFX_WORKER,(long)argv,(long)env_vars,0,0,0);
         sc(SYS_exit_group,127,0,0,0,0,0);
@@ -340,60 +341,63 @@ static int sfx_start(char *answer) {
     sfx_fd=fd[0]; sfx_pid=(int)pid;
     return 1;
 }
-/* OVER MUSIC never writes the request file: the music player keeps the sound,
- * the DAC and Play/Pause/Prev/Next. The worker ("mix") opens Bluetooth's
- * output beside the player only while an effect plays and leaves the jack and
- * USB alone, as only Bluetooth's daemon takes more than one stream. */
-static u32 retry_at;
+/* JINGLES asks for the sound only when a jingle is due, keeps the jingles
+ * that come while it waits, and starts the worker in jingle mode ("jFD"),
+ * which exits once they have played; the sound then goes straight back. */
+static unsigned char jingles[8];
+static int jingle_n;
 static void sound_update(u32 now) {
     int mode=g.sound_mode;
+    if(mode==SOUND_JINGLES)                                     /* collect what is due */
+        for(int i=0;i<g.sfx_n;i++) if(fish_sfx_jingle(g.sfx_q[i]) && jingle_n<(int)sizeof jingles) jingles[jingle_n++]=g.sfx_q[i];
     switch(g.audio_status) {
-    case AUDIO_OLD_FIRMWARE: if(mode!=SOUND_TAKE) g.audio_status=AUDIO_MUSIC; break;
-    case AUDIO_FAILED:                                         /* a mode change tries again */
-        if(mode!=SOUND_TAKE) g.audio_status=AUDIO_MUSIC;
+    case AUDIO_OLD_FIRMWARE:
+    case AUDIO_FAILED:                                          /* a mode change tries again */
+        if(mode==SOUND_OFF) g.audio_status=AUDIO_MUSIC;
+        jingle_n=0;
         break;
     case AUDIO_MUSIC:
-        if(mode==SOUND_MIX) {
-            if((int)(now-retry_at)<0) break;
-            char arg[]="mix";
-            if(sfx_start(arg)) g.audio_status=AUDIO_MIXING;
-            else retry_at=now+10000u;
-        } else if(mode==SOUND_TAKE) {
-            if(!audio_caps) { g.audio_status=AUDIO_OLD_FIRMWARE; break; }
-            audio_request("game\n"); asked_ms=(int)now; g.audio_status=AUDIO_ASKING;
-        }
+        if(mode==SOUND_OFF || (mode==SOUND_JINGLES && !jingle_n)) break;
+        if(!audio_caps) { g.audio_status=AUDIO_OLD_FIRMWARE; break; }
+        audio_request("game\n"); asked_ms=(int)now; g.audio_status=AUDIO_ASKING;
         break;
     case AUDIO_ASKING: {
         char answer[96];
         unsigned n=read_text(AUDIO_FILE,answer,sizeof answer);
-        int want=mode==SOUND_TAKE;
+        int jingle=mode==SOUND_JINGLES, want=mode==SOUND_TAKE || (jingle && jingle_n);
         if(n && !(answer[0]=='g'&&answer[1]=='a'&&answer[2]=='m'&&answer[3]=='e')) {
-            if(want && sfx_start(answer)) g.audio_status=AUDIO_EFFECTS;
-            else { audio_request("music\n"); g.audio_status=want?AUDIO_FAILED:AUDIO_MUSIC; }
+            sfx_jingle=jingle;
+            if(want && sfx_start(answer)) g.audio_status=jingle?AUDIO_JINGLE:AUDIO_EFFECTS;
+            else { audio_request("music\n"); g.audio_status=want?AUDIO_FAILED:AUDIO_MUSIC; jingle_n=0; }
         } else if(now-(u32)asked_ms>3000u) {                 /* no answer: leave the music alone */
             sc(SYS_unlink,(long)AUDIO_FILE,0,0,0,0,0);
-            g.audio_status=AUDIO_FAILED;
+            g.audio_status=AUDIO_FAILED; jingle_n=0;
         }
         break;
     }
     case AUDIO_EFFECTS:
-    case AUDIO_MIXING: {
-        int held=g.audio_status==AUDIO_EFFECTS;
+    case AUDIO_JINGLE: {
+        int jingle=g.audio_status==AUDIO_JINGLE;
         long status=0;
         int dead=sfx_pid<=0 || sc(SYS_wait4,sfx_pid,(long)&status,1,0,0,0)==sfx_pid;
         if(dead) sfx_pid=-1;
-        int keep=held?mode==SOUND_TAKE:mode==SOUND_MIX;
+        int keep=jingle?mode==SOUND_JINGLES:mode==SOUND_TAKE;
         if(!keep || dead) {
+            int done=jingle && dead && status==0;            /* jingles played: a normal end */
             sfx_stop();
-            if(held) audio_request("music\n");
-            g.audio_status=dead&&keep&&held?AUDIO_FAILED:AUDIO_MUSIC;
-            if(dead&&!held) retry_at=now+10000u;               /* mix worker gone: try again later */
+            audio_request("music\n");
+            g.audio_status=dead&&keep&&!done?AUDIO_FAILED:AUDIO_MUSIC;
+            if(!done) jingle_n=0;                            /* jingles that came late go next */
         }
         break;
     }
     }
-    if(g.sfx_n && sfx_fd>=0 && (g.audio_status==AUDIO_EFFECTS||g.audio_status==AUDIO_MIXING))
+    if(sfx_fd>=0 && g.audio_status==AUDIO_EFFECTS && g.sfx_n)
         sc(SYS_send,sfx_fd,(long)g.sfx_q,g.sfx_n,0x4040,0,0);  /* MSG_DONTWAIT|MSG_NOSIGNAL */
+    if(sfx_fd>=0 && g.audio_status==AUDIO_JINGLE && jingle_n) {
+        sc(SYS_send,sfx_fd,(long)jingles,jingle_n,0x4040,0,0);
+        jingle_n=0;
+    }
     g.sfx_n=0;
 }
 int q2_main(int argc, char **argv) {

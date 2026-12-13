@@ -429,19 +429,24 @@ int main(void) {
     /* sound effects: queue, Options toggle, Play hands the sound back */
     {
         struct fish f; fish_init(&f, 7);
-        assert(f.sound_mode == SOUND_MIX && f.sfx_n == 0);       /* default: over the music */
+        assert(f.sound_mode == SOUND_JINGLES && f.sfx_n == 0);   /* default: music, with jingles */
+        fish_sfx(&f, SFX_CAST); fish_sfx(&f, SFX_REEL);
+        assert(f.sfx_n == 0);                                     /* not worth pausing the music for */
+        fish_sfx(&f, SFX_CATCH); fish_sfx(&f, SFX_DAILY);
+        assert(f.sfx_n == 2 && f.sfx_q[0] == SFX_CATCH && f.sfx_q[1] == SFX_DAILY);
+        f.sfx_n = 0; f.sound_mode = SOUND_TAKE;
         fish_sfx(&f, SFX_CAST); fish_sfx(&f, SFX_NONE); fish_sfx(&f, SFX_COUNT);
         assert(f.sfx_n == 1 && f.sfx_q[0] == SFX_CAST);
         for (int i = 0; i < 40; i++) fish_sfx(&f, SFX_MOVE);
         assert(f.sfx_n == (int)sizeof f.sfx_q);                  /* full queue drops, never overruns */
-        f.sfx_n = 0;
-        fish_input(&f, "k u 171"); assert(f.sound_mode == SOUND_MIX && !f.music_toast_t);  /* the music's key */
+        f.sfx_n = 0; f.sound_mode = SOUND_JINGLES;
+        fish_input(&f, "k u 171"); assert(f.sound_mode == SOUND_JINGLES && !f.music_toast_t);  /* the music's key */
         f.sound_mode = SOUND_TAKE;
         fish_input(&f, "k u 171");
-        assert(f.sound_mode == SOUND_MIX && f.music_toast_t > 0);  /* Play hands the music back */
+        assert(f.sound_mode == SOUND_JINGLES && f.music_toast_t > 0);  /* Play hands the music back */
         f.sound_mode = SOUND_OFF;
         fish_sfx(&f, SFX_CAST); assert(f.sfx_n == 0);             /* off: nothing queued */
-        f.sound_mode = SOUND_MIX;
+        f.sound_mode = SOUND_JINGLES;
         for (int id = SFX_NONE + 1; id < SFX_COUNT; id++) {
             static short pcm[SFX_RATE * 3];
             int n = sfx_render(id, pcm, SFX_RATE * 3);

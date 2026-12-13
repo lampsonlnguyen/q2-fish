@@ -1165,7 +1165,7 @@ static void options_screen(canvas c, const struct fish *g) {
         text(c, 60, ry + 10, labels[i], 2, 0xffffff);
         const char *v = 0;
         if (i == OPT_WHEEL) v = speed[g->wheel_speed];
-        static const char *mode[SOUND_MODES] = { "OVER MUSIC", "EFFECTS ONLY", "OFF" };
+        static const char *mode[SOUND_MODES] = { "JINGLES", "ALL EFFECTS", "OFF" };
         if (i == OPT_SOUND) v = mode[g->sound_mode];
         if (i == OPT_HINTS) v = g->hints ? "ON" : "OFF";
         if (v) text(c, 316 - text_w(v, 2), ry + 10, v, 2, 0xffe070);
@@ -1174,8 +1174,8 @@ static void options_screen(canvas c, const struct fish *g) {
     const char *note = 0; int warn = 0;
     if (g->opt_sel == OPT_SOUND || g->audio_status >= AUDIO_OLD_FIRMWARE) {
         if (g->sound_mode == SOUND_OFF) note = "NO EFFECTS. YOUR MUSIC PLAYS AS USUAL.";
-        else if (g->sound_mode == SOUND_MIX) note = "MUSIC KEEPS PLAYING. EFFECTS ON BLUETOOTH.";
-        else if (g->audio_status == AUDIO_OLD_FIRMWARE) { note = "EFFECTS ONLY NEEDS A NEWER Q2 POD"; warn = 1; }
+        else if (g->sound_mode == SOUND_JINGLES && g->audio_status != AUDIO_OLD_FIRMWARE) note = "MUSIC PAUSES A MOMENT FOR CATCH JINGLES.";
+        else if (g->audio_status == AUDIO_OLD_FIRMWARE) { note = "SOUND NEEDS A NEWER Q2 POD"; warn = 1; }
         else if (g->audio_status == AUDIO_FAILED) { note = "COULDN'T OPEN THE SOUND. MUSIC KEEPS PLAYING."; warn = 1; }
         else note = "MUSIC PAUSES. PLAY/PAUSE BRINGS IT BACK.";
     }
@@ -1673,7 +1673,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     }
     if (g->state == ST_PAUSE) pause_menu(c, g);
     else if (g->music_toast_t > 0) {
-        const char *m = "MUSIC IS BACK - EFFECTS PLAY OVER IT";
+        const char *m = "MUSIC IS BACK - JINGLES STILL PLAY";
         int w = text_w(m, 1) + 20;
         panel(c, (WIDTH - w) / 2, 26, w, 20, 0x1f4a2a, 0x8ae070);
         text_c(c, WIDTH / 2, 32, m, 1, 0xffffff);
