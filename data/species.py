@@ -578,13 +578,31 @@ ACTIVE = {
     "snappingturtle": ("", "spring summer autumn"), "watersnake": ("day dusk", "spring summer autumn"),
     "seasnake": ("day", ""), "scallop": ("", "winter spring"), "oyster": ("", "autumn winter"),
 }
+# How deep a fish swims: bottom-dwellers (sinker) deep, surface feeders
+# (floater) shallow, the rest mid-water; these override the behaviour's guess.
+# Mythic fish come at any depth.
+DEPTHS = ["shallow", "mid", "deep", "any"]
+DEPTH = {
+    "killifish": "shallow", "guppy": "shallow", "neontetra": "shallow", "zebradanio": "shallow", "mosquitofish": "shallow",
+    "whitecloud": "shallow", "cherrybarb": "shallow", "rasbora": "shallow", "tadpole": "shallow", "dorado": "shallow",
+    "mudskipper": "shallow", "medaka": "shallow", "molly": "shallow", "platy": "shallow", "bullfrog": "shallow",
+    "platypus": "shallow", "seaotter": "shallow", "caiman": "shallow", "toad": "shallow", "slider": "shallow",
+    "anchovy": "shallow", "fiddlercrab": "shallow", "trashbottle": "shallow", "kelp": "mid",
+    "mobydick": "deep", "hammerhead": "deep", "oarfish": "deep", "nautilus": "deep", "sunfish": "mid", "mantaray": "mid",
+    "seaturtle": "mid", "laketurtle": "mid", "alligator": "mid", "crocodile": "mid", "hippo": "mid", "walrus": "mid",
+    "seal": "mid", "manatee": "mid", "penguin": "mid", "squid": "deep", "greatwhite": "deep", "tuna": "mid",
+    "sturgeon": "deep", "electriceel": "mid", "fresheel": "deep", "pike": "mid", "gar": "shallow", "alligatorgar": "mid",
+}
 TIMES = ["dawn", "day", "dusk", "night"]
 SEASONS = ["spring", "summer", "autumn", "winter"]
 for _species in SPECIES:
+    _species["depth"] = "any" if _species["rarity"] == 5 else DEPTH.get(_species["id"], {"sinker": "deep", "floater": "shallow"}.get(_species["behavior"], "mid"))
+    assert _species["depth"] in DEPTHS
     _t, _s = ACTIVE.get(_species["id"], ("", ""))
     _species["times"] = _t.split() or TIMES
     _species["seasons"] = _s.split() or SEASONS
     assert set(_species["times"]) <= set(TIMES) and set(_species["seasons"]) <= set(SEASONS), _species["id"]
+assert set(DEPTH) <= {_s["id"] for _s in SPECIES}, set(DEPTH) - {_s["id"] for _s in SPECIES}
 assert set(ACTIVE) <= {_s["id"] for _s in SPECIES}, set(ACTIVE) - {_s["id"] for _s in SPECIES}
 for _species in SPECIES:
     _species["habitats"] = (_species["habitat"],) + EXTRA_HABITATS.get(_species["id"], ())

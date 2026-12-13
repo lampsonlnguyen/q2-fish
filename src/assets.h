@@ -18,6 +18,9 @@ struct sprite_asset {
 
 /* One scene per habitat, same order. */
 enum habitat { HABITAT_LAKE, HABITAT_RIVER, HABITAT_SEA, HABITAT_POND, HABITAT_SWAMP, HABITAT_COUNT };
+/* How deep a fish swims; the hook's depth runs 0 (surface) to 1000 (bottom). */
+enum depth_zone { DEPTH_SHALLOW, DEPTH_MID, DEPTH_DEEP, DEPTH_ANY };
+
 enum scene { SCENE_LAKE, SCENE_RIVER, SCENE_SEA, SCENE_POND, SCENE_SWAMP, SCENE_COUNT };
 enum behavior { BEHAVE_SMOOTH, BEHAVE_MIXED, BEHAVE_DART, BEHAVE_SINKER, BEHAVE_FLOATER };
 
@@ -27,6 +30,7 @@ struct species_info {
     unsigned short min_mm, max_mm, value;
     unsigned char bait;          /* bit mask of enum bait the fish bites on */
     unsigned char times, seasons; /* bit masks of enum period and enum season it is about in */
+    unsigned char depth;         /* enum depth_zone */
     const struct sprite_asset *sprite;
     const struct sprite_asset *thumb;  /* at most 28x19, for the Fishpedia grid */
 };

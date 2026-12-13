@@ -67,6 +67,13 @@ int main(int argc, char **argv) {
     ticks(&g, 3); shot(&g, "04-nibble");
     while (g.state == ST_WAIT) fish_tick(&g);
     ticks(&g, 2); shot(&g, "05-bite");
+    {   /* the depth gauge: a deep fish out of the split shot's reach */
+        struct fish d = g;
+        d.state = ST_WAIT; d.hooked = -1; d.wait_t = 50;
+        for (int i = 0; i < MAX_SHADOWS; i++) if (d.sh[i].mode != SH_EMPTY) { d.sh[i].mode = SH_WANDER; d.sh[i].alpha = 255; d.sh[i].depth = 120 + i * 170; }
+        d.depth_set = d.hook_depth = fish_depth_reach(&d); d.depth_block_t = 30;
+        shot(&d, "05b-depth");
+    }
     fish_input(&g, "k d 218");
     for (int i = 0; i < 50 && !g.qte; i++) { if (g.fish_pos > g.bar_pos + 100) fish_input(&g, "w -14"); fish_tick(&g); }
     shot(&g, "06-reel");
@@ -92,9 +99,12 @@ int main(int argc, char **argv) {
     pause_to(&g, PAUSE_DEX); fish_input(&g, "w -500"); shot(&g, "11-fishpedia");
     g.dex_sel = 2; shot(&g, "12-fishpedia-unknown");
     pause_to(&g, PAUSE_SHOP); fish_input(&g, "w -34"); shot(&g, "13-shop");
-    fish_input(&g, "w -238"); shot(&g, "13b-shop-lures");
-    fish_input(&g, "w -170"); shot(&g, "13c-shop-balls");
-    pause_to(&g, PAUSE_BOX); g.box_sel = BOX_LURE0 + 3; shot(&g, "19-tackle-box");
+    g.shop_sel = GEAR_WEIGHT; shot(&g, "13a-shop-weight");
+    g.shop_sel = SHOP_HOOK0 + 1; shot(&g, "13d-shop-hooks");
+    g.shop_sel = SHOP_LURE0 + 2; shot(&g, "13b-shop-lures");
+    g.shop_sel = SHOP_BALL0 + 1; shot(&g, "13c-shop-balls");
+    pause_to(&g, PAUSE_BOX); g.box_sel = BOX_HOOK0 + 1; shot(&g, "19a-tackle-box-hooks");
+    g.box_sel = BOX_LURE0 + 3; shot(&g, "19-tackle-box");
     g.box_sel = BOX_BALL0; fish_input(&g, "k d 218"); g.box_msg_t = 99; shot(&g, "19b-tackle-box-ball");
     while (g.state != ST_AIM) fish_input(&g, "k u 170");
     ticks(&g, 300); shot(&g, "20-bait-ball");
@@ -114,8 +124,8 @@ int main(int argc, char **argv) {
     /* Moby Dick surfaces: a massive glinting shadow with a spout */
     { int moby = -1; for (int i = 0; i < species_count; i++) if (species_table[i].shadow == SHADOW_MASSIVE && species_table[i].habitat == HABITAT_SEA && species_table[i].value >= 10000) moby = i;
       for (int i = 0; i < MAX_SHADOWS; i++) if (g.sh[i].mode != SH_EMPTY) g.sh[i].mode = SH_EMPTY;
-      g.sh[0] = (struct shadow){ SH_WANDER, moby, SHADOW_MASSIVE, 9999, 255, 99999, 230, 205, 230, 205, 0.2f, -1 };
-      g.sh[1] = (struct shadow){ SH_WANDER, 0, SHADOW_SMALL, 9999, 255, 99999, 170, 250, 170, 250, 0.2f, 1 };
+      g.sh[0] = (struct shadow){ SH_WANDER, moby, SHADOW_MASSIVE, 9999, 255, 99999, 230, 205, 230, 205, 0.2f, -1, 300 };
+      g.sh[1] = (struct shadow){ SH_WANDER, 0, SHADOW_SMALL, 9999, 255, 99999, 170, 250, 170, 250, 0.2f, 1, 100 };
       g.spawn_t = 99999; g.frame = 90 * 3 + 12; shot(&g, "21-mythic-shadow");
       /* and the card for landing it */
       g.state = ST_CAUGHT; g.state_t = 30; g.catch_species = moby; g.catch_mm = 22100; g.catch_new = 1; g.catch_coins = 20000; g.rod_broke = 1;

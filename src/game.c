@@ -31,7 +31,7 @@ static float fsin(float x) {
 
 static const int wheel_pct[3] = { 65, 100, 150 };
 
-const char *const gear_line_names[GEAR_LINES] = { "ROD", "REEL", "HOOK", "BOBBER" };
+const char *const gear_line_names[GEAR_LINES] = { "ROD", "REEL", "LINE", "BOBBER", "WEIGHT" };
 const struct gear_tier gear_table[GEAR_LINES][GEAR_TIERS] = {
     { { "BAMBOO ROD",     "BIGGER CATCH BAR",       0, 300, 0, 0xc89a50 },
       { "FIBERGLASS ROD", "BIGGER CATCH BAR",     120, 340, 0, 0x4a9ad8 },
@@ -43,17 +43,72 @@ const struct gear_tier gear_table[GEAR_LINES][GEAR_TIERS] = {
       { "BAITCASTER",     "FASTER REELING",      350,   6, 0, 0x3c3c4c },
       { "PRO REEL",       "FASTER REELING",     1100,   7, 0, 0xd8402a },
       { "GOLDEN REEL",    "FASTER REELING",     3200,   8, 0, 0xffc83a } },
-    { { "RUSTY HOOK",     "MORE TIME TO STRIKE",    0,   0, 0, 0x9a6a4a },
-      { "STEEL HOOK",     "MORE TIME TO STRIKE",  70,   4, 0, 0xc8d0d8 },
-      { "BARBED HOOK",    "+ FISH SLIP OFF LESS", 280,   7, 1, 0x8a9aa8 },
-      { "CIRCLE HOOK",    "+ FISH SLIP OFF LESS", 900,  10, 2, 0xd8402a },
-      { "DIAMOND HOOK",   "+ FISH SLIP OFF LESS",2600,  14, 3, 0x9ae8ff } },
+    { { "OLD MONO LINE",  "FEEL BITES SOONER",      0,   0, 0, 0xc8c0a0 },
+      { "MONO LINE",      "FEEL BITES SOONER",     70,   4, 0, 0x9ad0e8 },
+      { "BRAIDED LINE",   "+ FISH SLIP OFF LESS", 280,   7, 1, 0x6ab04a },
+      { "FLUORO LINE",    "+ FISH SLIP OFF LESS", 900,  10, 2, 0xe8e8f0 },
+      { "KEVLAR LINE",    "+ FISH SLIP OFF LESS",2600,  14, 3, 0xffc83a } },
     { { "CORK BOBBER",    "ATTRACTS FISH",          0,  80, 0, 0xc89a64 },
       { "RED BOBBER",     "ATTRACTS FISH",        60,  95, 10, 0xe2463a },
       { "GLOW BOBBER",    "+ MORE RARE FISH",    240, 110, 30, 0x6af06a },
       { "FEATHER BOBBER", "+ MORE RARE FISH",    800, 125, 60, 0xa86ae8 },
       { "GOLDEN BOBBER",  "+ MORE RARE FISH",   2400, 145, 100, 0xffc83a } },
+    { { "SPLIT SHOT",     "SINKS THE HOOK",         0,  20, 0, 0x8a8e94 },
+      { "EGG SINKER",     "SINKS THE HOOK DEEPER", 100,  30, 0, 0x9aa0a8 },
+      { "BANK SINKER",    "SINKS THE HOOK DEEPER", 450,  60, 0, 0x6e747c },
+      { "PYRAMID SINKER", "SINKS THE HOOK DEEPER",1600, 150, 0, 0x4a5058 },
+      { "DEEP-SEA LEAD",  "SINKS THE HOOK DEEPER",5200, 300, 0, 0x2e3238 } },
 };
+/* name, effect, price per pack, pack size, smallest .. biggest fish class, double catch */
+const struct hook_info hook_table[HOOK_KINDS] = {
+    { "BENT PIN",      "FREE - SMALL FISH ONLY",           0,  0, SIZE_LIGHT,  SIZE_LIGHT,  0, 0xa8aeb4 },
+    { "SMALL HOOKS",   "SMALL AND MEDIUM FISH",           30, 10, SIZE_LIGHT,  SIZE_MEDIUM, 0, 0xc8d0d8 },
+    { "LARGE HOOKS",   "MEDIUM AND BIG FISH",             90, 10, SIZE_MEDIUM, SIZE_HEAVY,  0, 0x8a9aa8 },
+    { "BIG-GAME HOOKS","BIG FISH, GIANTS AND MYTHICS",   300,  5, SIZE_HEAVY,  SIZE_GIANT,  0, 0xd8402a },
+    { "TREBLE HOOKS",  "RARE: MAY LAND TWO FISH AT ONCE", 900,  3, SIZE_LIGHT,  SIZE_HEAVY,  1, 0xffc83a },
+};
+
+/* light: tiny/small shadows; medium: medium and eels; heavy: large, fins;
+ * giant: huge and massive, and every mythic */
+int fish_size_class(int species) {
+    const struct species_info *sp = &species_table[species];
+    if (sp->rarity == 5) return SIZE_GIANT;
+    switch (sp->shadow) {
+    case SHADOW_TINY: case SHADOW_SMALL: return SIZE_LIGHT;
+    case SHADOW_MEDIUM: case SHADOW_NARROW: return SIZE_MEDIUM;
+    case SHADOW_LARGE: case SHADOW_XLARGE: case SHADOW_FIN: return SIZE_HEAVY;
+    default: return SIZE_GIANT;
+    }
+}
+
+/* the heaviest weight each rod can cast: bamboo bends under an egg sinker */
+const unsigned char rod_max_weight[GEAR_TIERS] = { 1, 2, 3, 4, 4 };
+/* pond, swamp and river are shallow; the bay drops to 30 m */
+const unsigned char scene_depth_m[SCENE_COUNT] = { 6, 4, 30, 2, 3 };
+
+int fish_weight_ok(const struct fish *g, int tier) {
+    int r = g->gear[GEAR_ROD] < GEAR_TIERS ? g->gear[GEAR_ROD] : 0;
+    return tier <= rod_max_weight[r];
+}
+
+/* how deep the hook can go here: the weight's reach over the water's depth */
+int fish_depth_reach(const struct fish *g) {
+    int w = g->gear[GEAR_WEIGHT] < GEAR_TIERS ? g->gear[GEAR_WEIGHT] : 0;
+    int dm = gear_table[GEAR_WEIGHT][w].stat;          /* decimetres */
+    int reach = dm * 100 / scene_depth_m[g->scene < SCENE_COUNT ? g->scene : 0];
+    return reach > 1000 ? 1000 : reach;
+}
+
+void fish_depth_band(int zone, int *lo, int *hi) {
+    static const short band[4][2] = { { 0, 380 }, { 300, 720 }, { 620, 1000 }, { 0, 1000 } };
+    *lo = band[zone & 3][0]; *hi = band[zone & 3][1];
+}
+
+int fish_depth_ok(int species, int depth) {
+    int lo, hi;
+    fish_depth_band(species_table[species].depth, &lo, &hi);
+    return depth >= lo && depth <= hi;
+}
 static const struct gear_tier *gear(const struct fish *g, int line) {
     int t = g->gear[line] < GEAR_TIERS ? g->gear[line] : GEAR_TIERS - 1;
     return &gear_table[line][t];
@@ -62,6 +117,7 @@ static const struct gear_tier *gear(const struct fish *g, int line) {
 int fish_buy(struct fish *g, int line) {
     if (line < 0 || line >= GEAR_LINES) return 0;
     if (g->gear[line] + 1 >= GEAR_TIERS) return 3;
+    if (line == GEAR_WEIGHT && !fish_weight_ok(g, g->gear[line] + 1)) return 7;   /* needs a stronger rod */
     unsigned price = gear_table[line][g->gear[line] + 1].price;
     if (g->coins < price) return 2;
     g->coins -= price;
@@ -87,6 +143,13 @@ int fish_shop_activate(struct fish *g, int row) {
         g->coins -= (unsigned)rod_repair[k]; g->rod_dur = fish_rod_max(g); g->dirty = 1;
         return 4;
     }
+    if (row >= SHOP_HOOK0 && row < SHOP_LURE0) {        /* a pack of hooks */
+        int k = row - SHOP_HOOK0 + 1;
+        if (g->hooks[k] + hook_table[k].pack > ITEM_MAX) return 6;
+        if (g->coins < hook_table[k].price) return 2;
+        g->coins -= hook_table[k].price; g->hooks[k] = (unsigned char)(g->hooks[k] + hook_table[k].pack); g->dirty = 1;
+        return 1;
+    }
     if (row >= SHOP_LURE0 && row < SHOP_LURE0 + LURE_KINDS) return buy_item(g, &g->lures[row - SHOP_LURE0], lure_table[row - SHOP_LURE0].price);
     if (row >= SHOP_BALL0 && row < SHOP_BALL0 + BALL_KINDS) return buy_item(g, &g->balls[row - SHOP_BALL0], ball_table[row - SHOP_BALL0].price);
     return 0;
@@ -111,23 +174,30 @@ const int rod_repair[5] = { 5, 40, 120, 350, 900 };
 
 int fish_rod_max(const struct fish *g) { return rod_durability[g->gear[GEAR_ROD] < 5 ? g->gear[GEAR_ROD] : 0]; }
 
+/* the bait that counts: what is in the water while the line is out (the cast
+ * used it up), else what is equipped */
+static int lure_on(const struct fish *g) {
+    return g->state >= ST_CAST && g->state <= ST_LANDING ? g->bite_lure : g->lure_eq;
+}
+
 int fish_accepts(const struct fish *g, int species) {
     const struct species_info *sp = &species_table[species];
-    if (g->lure_eq == LURE_GOLDEN + 1) return 1;
-    int bait = g->lure_eq ? lure_table[g->lure_eq - 1].bait : BAIT_PLAIN;
+    int lure = lure_on(g);
+    if (lure == LURE_GOLDEN + 1) return 1;
+    int bait = lure ? lure_table[lure - 1].bait : BAIT_PLAIN;
     return (sp->bait >> bait) & 1;
 }
 
 static int rare_boost(const struct fish *g) {
     int b = gear(g, GEAR_BOBBER)->bonus;
-    if (g->lure_eq) b += lure_table[g->lure_eq - 1].rare;
+    if (lure_on(g)) b += lure_table[lure_on(g) - 1].rare;
     if (g->ball_on) b += ball_table[g->ball_on - 1].rare;
     return b;
 }
 
 static int mythic_mul(const struct fish *g) {
     int m = 1;
-    if (g->lure_eq) m *= lure_table[g->lure_eq - 1].mythic;
+    if (lure_on(g)) m *= lure_table[lure_on(g) - 1].mythic;
     if (g->ball_on) m *= ball_table[g->ball_on - 1].mythic;
     return m;
 }
@@ -234,18 +304,22 @@ int fish_active(const struct fish *g, int i) {
 
 /* Fish that won't take the equipped lure still swim by (fewer of them) but
  * never bite. Better lures and bait balls tilt the odds toward rare fish. */
-static int pick_species(struct fish *g, float y, int must_accept) {
+static int pick_species_at(struct fish *g, float y, int must_accept, int depth);
+static int pick_species(struct fish *g, float y, int must_accept) { return pick_species_at(g, y, must_accept, -1); }
+/* depth >= 0: only fish that swim at that depth (one swimming in to the hook) */
+static int pick_species_at(struct fish *g, float y, int must_accept, int depth) {
     int total = 0, w[MAX_SPECIES], boost = rare_boost(g);
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++) {
         const struct species_info *s = &species_table[i];
-        w[i] = (s->habitat_mask & (1u << g->scene)) && fish_active(g, i) ? s->weight * 4 : 0;
+        w[i] = (s->habitat_mask & (1u << g->scene)) && fish_active(g, i) && (depth < 0 || fish_depth_ok(i, depth)) ? s->weight * 4 : 0;
+        if (depth >= 0 && (fish_size_class(i) < hook_table[g->hook_eq].min || fish_size_class(i) > hook_table[g->hook_eq].max)) w[i] = 0;
         if (s->rarity >= 3 && y < 205) w[i] *= 2;          /* rarer fish out deep */
         if (s->rarity >= 2) w[i] += w[i] * boost / 100;
         if (s->rarity == 1 && y > 240) w[i] += w[i] / 2;   /* small fry near shore */
         if (!fish_accepts(g, i)) w[i] = must_accept ? 0 : w[i] / 4;
         total += w[i];
     }
-    if (!total) return must_accept ? pick_species(g, y, 0) : 0;
+    if (!total) return depth >= 0 ? pick_species_at(g, y, must_accept, -1) : must_accept ? pick_species(g, y, 0) : 0;
     int r = (int)(rnd(g) % (unsigned)total);
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++) { if (r < w[i]) return i; r -= w[i]; }
     return 0;
@@ -281,15 +355,26 @@ static void new_wander_target(struct fish *g, struct shadow *s) {
     s->timer = range(g, 60, 200);
 }
 
-static void spawn_shadow_ex(struct fish *g, struct shadow *s, int must_accept) {
+/* a shadow's depth: somewhere in its species' band */
+static int shadow_depth(struct fish *g, int species, int near) {
+    int lo, hi;
+    fish_depth_band(species_table[species].depth, &lo, &hi);
+    if (near >= lo && near <= hi) return clampi(near + range(g, -60, 60), lo, hi);
+    return range(g, lo + (hi - lo) / 6, hi - (hi - lo) / 6);
+}
+
+static void spawn_shadow_at(struct fish *g, struct shadow *s, int must_accept, int depth);
+static void spawn_shadow_ex(struct fish *g, struct shadow *s, int must_accept) { spawn_shadow_at(g, s, must_accept, -1); }
+static void spawn_shadow_at(struct fish *g, struct shadow *s, int must_accept, int depth) {
     *s = (struct shadow){0};
     s->mode = SH_WANDER;
     s->x = (float)range(g, WATER_X0 + 10, WATER_X1 - 10);
     s->y = (float)range(g, WATER_Y0 + 6, WATER_Y1 - 6);
     int m = pick_mythic(g);
     if (m < 0) m = pick_nessy(g, must_accept);
-    s->species = m >= 0 ? m : pick_species(g, s->y, must_accept);
+    s->species = m >= 0 ? m : pick_species_at(g, s->y, must_accept, depth);
     s->size = species_table[s->species].shadow;
+    s->depth = shadow_depth(g, s->species, depth);
     s->speed = 0.25f + (float)range(g, 0, 20) / 100.0f;
     s->facing = rnd(g) & 1 ? 1 : -1;
     s->alpha = 0;
@@ -311,11 +396,14 @@ void fish_init(struct fish *g, unsigned seed) {
     g->wheel_speed = 1;
     g->hints = 1;
     g->aim_dist = 450; g->aim_side = 500; g->aim_snap = -1;
+    g->depth_set = 250;
     g->hooked = -1;
     g->daily_day = -1; g->day_sec = -1; g->toast = -1; g->today = -1; g->dex_toast = -1;
     g->bar_size = 300;
     g->rod_dur = rod_durability[0];
     g->lures[0] = 5;   /* a starter tin of worms */
+    g->hooks[1] = 10;  /* and a pack of small hooks */
+    g->hook_eq = 1; g->bonus_species = -1;
     fish_aim_point(g, &g->bob_x, &g->bob_y);
     spawn_all(g);
 }
@@ -356,7 +444,7 @@ static void escape(struct fish *g, int why) {
 }
 
 static void to_aim(struct fish *g) {
-    g->rod_broke = 0; g->lure_ran_out = 0;
+    g->rod_broke = 0; g->lure_ran_out = 0; g->hook_ran_out = 0; g->bonus_species = -1;
     if (g->hooked >= 0 && g->sh[g->hooked].mode != SH_EMPTY) g->sh[g->hooked].mode = SH_WANDER;
     g->hooked = -1;
     g->dip = 0;
@@ -366,12 +454,21 @@ static void to_aim(struct fish *g) {
 
 static void cast(struct fish *g) {
     fish_aim_point(g, &g->cast_x, &g->cast_y);
+    g->bite_lure = g->lure_eq;                  /* the bait goes in the water: used up on this cast */
+    if (g->lure_eq) {
+        int k = g->lure_eq - 1;
+        if (g->lures[k]) g->lures[k]--;
+        if (!g->lures[k]) { g->lure_eq = 0; g->lure_ran_out = 1; }
+        g->dirty = 1;
+    }
     fish_sfx(g, SFX_CAST);
     set_state(g, ST_CAST);
 }
 
 static void land(struct fish *g) {
     g->bob_x = g->cast_x; g->bob_y = g->cast_y;
+    g->hook_depth = 0;                                          /* sinks to depth_set */
+    g->depth_set = clampi(g->depth_set, 0, fish_depth_reach(g));
     ripple(g, g->bob_x, g->bob_y, 1);
     fish_sfx(g, SFX_PLOP);
     for (int i = 0; i < MAX_SHADOWS; i++)   /* plopping right on a fish spooks it */
@@ -397,6 +494,14 @@ static void approach(struct fish *g, int i) {
 
 static void start_fight(struct fish *g) {
     const struct species_info *sp = &species_table[g->sh[g->hooked].species];
+    int hk = g->hook_eq, too_big = fish_size_class(g->sh[g->hooked].species) > hook_table[hk].max;
+    if (hk != HOOK_PIN) {                       /* the hook is spent on this fish */
+        if (g->hooks[hk]) g->hooks[hk]--;
+        if (!g->hooks[hk]) { g->hook_eq = HOOK_PIN; g->hook_ran_out = 1; }
+        g->dirty = 1;
+    }
+    g->fight_hook = hk;
+    if (too_big) { escape(g, ESC_BENT); return; }   /* it straightens the hook */
     g->sh[g->hooked].mode = SH_HOOKED;
     g->hook_x = g->sh[g->hooked].x; g->hook_y = g->sh[g->hooked].y;
     g->bar_size = g->rod_dur > 0 ? gear(g, GEAR_ROD)->stat : BROKEN_BAR;
@@ -437,6 +542,21 @@ static void land_catch(struct fish *g) {
     if (g->catch_new) g->catch_coins += sp->value;
     g->coins = g->coins > 9999999u - (unsigned)g->catch_coins ? 9999999u : g->coins + (unsigned)g->catch_coins;
     fish_daily_catch(g, si, g->catch_mm, g->catch_coins);
+    g->bonus_species = -1;
+    if (hook_table[g->fight_hook].multi && range(g, 0, 99) < 40) {   /* a second fish on the treble */
+        int b = pick_species_at(g, g->bob_y, 0, g->hook_depth);
+        if (fish_size_class(b) <= SIZE_HEAVY && species_table[b].rarity < 5) {
+            const struct species_info *bs = &species_table[b];
+            int bmm = bs->min_mm + (bs->max_mm - bs->min_mm) / 3, bc = bs->value + (g->rec[b].count ? 0 : bs->value);
+            if (g->rec[b].count < 65535) g->rec[b].count++;
+            if (bmm > g->rec[b].best_mm) g->rec[b].best_mm = (unsigned short)bmm;
+            g->coins = g->coins > 9999999u - (unsigned)bc ? 9999999u : g->coins + (unsigned)bc;
+            if (g->total < 9999999u) g->total++;
+            fish_daily_catch(g, b, bmm, bc);
+            g->bonus_species = b;
+            fish_dex_check(g);
+        }
+    }
     if (g->catch_new) fish_dex_check(g);
     if (g->total < 9999999u) g->total++;
     g->dirty = 1;
@@ -496,13 +616,30 @@ static void update_shadows(struct fish *g) {
     }
 }
 
+/* The hook sinks to the set depth (a heavier weight sinks faster) and comes
+ * up as fast as the reel turns. */
+static void update_hook(struct fish *g) {
+    if (g->depth_block_t > 0) g->depth_block_t--;
+    int d = g->depth_set - g->hook_depth;
+    int down = 6 + 3 * g->gear[GEAR_WEIGHT], up = 30;
+    g->hook_depth += d > 0 ? (d < down ? d : down) : (d > -up ? d : -up);
+}
+
 static void update_wait(struct fish *g) {
     g->wait_t++;
+    update_hook(g);
+    if (g->hooked >= 0 && g->sh[g->hooked].mode != SH_HOOKED && !fish_depth_ok(g->sh[g->hooked].species, g->hook_depth)) {
+        g->sh[g->hooked].mode = SH_WANDER;      /* the bait went past it: it swims off */
+        new_wander_target(g, &g->sh[g->hooked]);
+        g->hooked = -1; g->dip = 0; g->wait_t = 0;
+        return;
+    }
     if (g->hooked < 0) {
         int best = -1; float bd = 1e9f;
         for (int i = 0; i < MAX_SHADOWS; i++) {
             struct shadow *s = &g->sh[i];
-            if (s->mode != SH_WANDER || s->alpha < 200 || !fish_accepts(g, s->species)) continue;
+            if (s->mode != SH_WANDER || s->alpha < 200 || !fish_accepts(g, s->species) || !fish_depth_ok(s->species, g->hook_depth)) continue;
+            if (fish_size_class(s->species) < hook_table[g->hook_eq].min) continue;   /* too small for this hook */
             float d = dist2(s->x, s->y, g->bob_x, g->bob_y);
             if (d < bd) { bd = d; best = i; }
             int r = gear(g, GEAR_BOBBER)->stat;
@@ -513,7 +650,7 @@ static void update_wait(struct fish *g) {
             int slot = -1;
             for (int i = 0; i < MAX_SHADOWS; i++) if (g->sh[i].mode == SH_EMPTY) { slot = i; break; }
             if (slot < 0) for (int i = 0; i < MAX_SHADOWS; i++) if (g->sh[i].mode == SH_WANDER) { slot = i; break; }
-            if (slot >= 0) spawn_shadow_ex(g, &g->sh[slot], 1);
+            if (slot >= 0) spawn_shadow_at(g, &g->sh[slot], 1, g->hook_depth);
         }
         return;
     }
@@ -532,13 +669,6 @@ static void update_wait(struct fish *g) {
         fish_sfx(g, SFX_BITE);
         ripple(g, g->bob_x, g->bob_y, 1);
         g->bite_window = 26 - sp->difficulty / 9 + gear(g, GEAR_HOOK)->stat;
-        g->bite_lure = g->lure_eq;             /* for "catch N on a ..." challenges */
-        if (g->lure_eq) {                       /* the fish takes the lure */
-            int k = g->lure_eq - 1;
-            if (g->lures[k]) g->lures[k]--;
-            if (!g->lures[k]) { g->lure_eq = 0; g->lure_ran_out = 1; }
-            g->dirty = 1;
-        }
         set_state(g, ST_BITE);
     }
 }
@@ -742,7 +872,7 @@ void fish_open_shop(struct fish *g) {
 
 static void open_box(struct fish *g) {
     g->box_back = g->back_state;
-    g->box_sel = g->lure_eq;
+    g->box_sel = BOX_HOOK0 + g->hook_eq;
     g->box_msg = 0; g->box_msg_t = 99;
     g->state = ST_BOX; g->menu_acc = 0;
 }
@@ -751,6 +881,11 @@ static void box_activate(struct fish *g) {
     int r = g->box_sel;
     g->box_msg_t = 0;
     if (r >= BOX_BACK) { g->state = ST_PAUSE; g->menu_acc = 0; return; }
+    if (r < BOX_NONE) {                         /* a hook */
+        if (r != HOOK_PIN && !g->hooks[r]) { g->box_msg = 3; return; }
+        if (g->box_back == ST_FIGHT || g->box_back == ST_BITE || g->box_back == ST_LANDING || g->box_back == ST_WAIT || g->box_back == ST_CAST) { g->box_msg = 5; return; }
+        g->hook_eq = r; g->box_msg = 1; g->dirty = 1; return;
+    }
     if (r == BOX_NONE) { g->lure_eq = 0; g->box_msg = 1; g->dirty = 1; return; }
     if (r < BOX_BALL0) {
         int k = r - BOX_LURE0;
@@ -803,6 +938,8 @@ static void options_activate(struct fish *g) {
         for (int i = 0; i < LURE_KINDS; i++) g->lures[i] = 0;
         for (int i = 0; i < BALL_KINDS; i++) g->balls[i] = 0;
         g->lures[0] = 5; g->lure_eq = 0; g->ball_on = 0; g->ball_left = 0;
+        for (int i = 0; i < HOOK_KINDS; i++) g->hooks[i] = 0;
+        g->hooks[1] = 10; g->hook_eq = 1;
         g->rod_dur = rod_durability[0];
         g->coins = 0; g->total = 0; g->scene = 0; g->reset_armed = 0; g->dirty = 1;
         g->dex_claimed = g->dex_pending = 0; g->dex_toast = -1; g->dex_toast_t = 0;
@@ -973,6 +1110,13 @@ static void wheel(struct fish *g, int cw) {
         if (g->aim_step == 0) g->aim_dist = clampi(g->aim_dist + step, 0, 1000);
         else g->aim_side = clampi(g->aim_side + step, 0, 1000);
         g->aim_snap = aim_near_shadow(g);
+        break;
+    }
+    case ST_WAIT:
+    case ST_BITE: {    /* clockwise reels the hook up, anticlockwise lets line out */
+        int want = g->depth_set - cw * 2 * wheel_pct[g->wheel_speed] / 100, reach = fish_depth_reach(g);
+        if (want > reach) { want = reach; if (cw < 0) g->depth_block_t = 45; }
+        g->depth_set = clampi(want, 0, 1000);
         break;
     }
     case ST_FIGHT:

@@ -33,11 +33,12 @@ Touch is not used.
 
 1. **Pick a spot.** Start opens **Travel**. Sunset Lake and Lily Pond are open; Pine River opens at 6 unique catches, Coral Bay at 15 and Cypress Swamp at 25.
 2. **Aim**, in two turns over the whole water. Turn the wheel to set **how far** (a dashed line moves out from the shore; clockwise is farther) and press **Centre**; then turn to slide the target **left or right** and press **Centre** to cast. Return goes back to the distance. The target slows down over a fish shadow and rings it, so it is easy to stop on one. Cast near a shadow, not on it: landing right on top scares it off. The last spot is kept, so Centre twice casts there again.
-3. **Wait.** The fish swims over and nibbles (the bobber twitches). **Don't strike yet.**
-4. **Strike.** On the real bite the bobber plunges and a **!** appears. Press **Centre** quickly.
-5. **Reel.** Keep the fish icon inside the green bar by turning the wheel clockwise (stop and the bar sinks). Every few seconds the fish fights back with a challenge (below). The species stays hidden until you land it.
-6. **Catch.** The fish leaps out on your line, then the card shows its name, size, rarity and coins. **NEW!** catches pay double.
-7. **Stock up and upgrade** in the **Tackle Shop**: lures, bait balls, repairs and better gear. Equip in the **Tackle Box** and track your collection in the **Fishpedia**.
+3. **Set the depth.** The hook sinks to the depth you last used (the **DEPTH** gauge on the right). Turn the wheel **anticlockwise to let line out** (deeper) or **clockwise to reel up** (shallower). Fish keep to their depth: shallow, mid-water or deep, and a deeper shadow looks fainter. The gauge's blips show each fish's depth like a fish finder; the red line is as deep as your weight can go.
+4. **Wait.** A fish at your hook's depth swims over and nibbles (the bobber twitches). **Don't strike yet.** Move the hook out of its depth and it swims off.
+5. **Strike.** On the real bite the bobber plunges and a **!** appears. Press **Centre** quickly.
+6. **Reel.** Keep the fish icon inside the green bar by turning the wheel clockwise (stop and the bar sinks). Every few seconds the fish fights back with a challenge (below). The species stays hidden until you land it.
+7. **Catch.** The fish leaps out on your line, then the card shows its name, size, rarity and coins. **NEW!** catches pay double.
+8. **Stock up and upgrade** in the **Tackle Shop**: lures, bait balls, repairs and better gear. Equip in the **Tackle Box** and track your collection in the **Fishpedia**.
 
 ## Fighting the fish
 
@@ -306,8 +307,23 @@ A location's page counts the fish listed under it in the Fishpedia, leaving out 
 | --- | --- | --- |
 | Rod | Bigger green catch bar (300 → 480) | Bamboo, Fiberglass (120), Graphite (450), Carbon (1400), Legend (4000) |
 | Reel | Gauge fills faster while the fish is in the bar | Old, Spin (90), Baitcaster (350), Pro (1100), Golden (3200) |
-| Hook | Longer strike window; from Barbed up, the gauge also drains slower | Rusty, Steel (70), Barbed (280), Circle (900), Diamond (2600) |
+| Line | Longer strike window (you feel the bite sooner); from Braided up, the gauge also drains slower | Old Mono, Mono (70), Braided (280), Fluoro (900), Kevlar (2600) |
 | Bobber | Fish notice it from farther and bite sooner; from Glow up, rare fish are more common | Cork, Red (60), Glow (240), Feather (800), Golden (2400) |
+| Weight | How deep the hook can go: 2, 3, 6, 15 and 30 m | Split Shot, Egg Sinker (100), Bank Sinker (450), Pyramid Sinker (1600), Deep-Sea Lead (5200) |
+
+**Weights and depth.** The water is 2 m deep in Lily Pond, 3 m in Cypress Swamp, 4 m in Pine River, 6 m in Sunset Lake and 30 m in Coral Bay, so the starter split shot reaches the whole pond but only the top third of the lake, and the bay's deep water needs the Deep-Sea Lead. **Each rod carries only so heavy a weight**: Bamboo up to the Egg Sinker, Fiberglass the Bank Sinker, Graphite the Pyramid Sinker, Carbon and Legend the Deep-Sea Lead. The shop says ROD TOO LIGHT until your rod can take the next one.
+
+### Hooks (one per strike)
+
+| Hook | Price | Fits |
+| --- | --- | --- |
+| Bent Pin | free, endless | light fish only |
+| Small Hooks | 30 for 10 | light and medium fish |
+| Large Hooks | 90 for 10 | medium and heavy fish |
+| Big-Game Hooks | 300 for 5 | heavy fish, giants and every mythic |
+| Treble Hooks | 900 for 3 | light to heavy fish; 40% of catches bring up a second fish |
+
+**Every strike uses a hook**, landed or not. A fish too heavy for the hook **bends it** and gets away; a fish too small for it won't take it. The shadow's size tells you which hook to put on, and the Fishpedia shows each fish's depth and weight class. Out of hooks, you're back to the bent pin. You start with 10 small hooks; pick the hook in the **Tackle Box**.
 
 Each rod looks like its material: Bamboo is split cane with nodes and red silk wraps; Fiberglass is chunky translucent amber glass with white wraps; Graphite is slim matte charcoal with gold-trimmed wraps; Carbon shows the woven carbon-fibre pattern with red wraps and a black foam split grip; Legend is polished metallic blue with gold wraps, gold guides and a glowing tip.
 
@@ -325,7 +341,7 @@ Each rod looks like its material: Bamboo is split cane with nodes and red silk w
 | Big Game Plug | 120 | tuna, marlin, sharks, oarfish | +40%, mythic ×2 |
 | Golden Lure | 300 | every fish | +150%, mythic ×3 |
 
-A lure is **used up when a fish bites**, caught or not. Run out and you're back to a plain hook (common fish only). You start with 5 worms.
+**Every cast uses one bait**, whether a fish bites or not, so choose before you cast. Run out and you're back to a bare hook (common fish only). You start with 5 worms.
 
 | Bait ball | Price | Effect for 90 seconds |
 | --- | --- | --- |
@@ -388,12 +404,14 @@ Done
 - [x] Sound: 21 synthesised effects through Q2 Pod's `audio=2` hand-over; JINGLES pauses the music only for the big moments
 - [x] Time of day and seasons: graded scenes, night/dawn/dusk fish, seasonal fish
 - [x] Fishpedia completion rewards
+- [x] Depth: set the hook's depth with the wheel; fish keep to shallow, mid or deep water; weights (rod-limited) decide how deep you can go
+- [x] Hooks used up per strike, sized for light to giant fish, treble hooks for double catches; bait used up per cast
 
 Next
 
 - [ ] **Play-test on a Q2**: wheel feel, catch-meter and QTE difficulty, rod wear, prices, time-of-day colours, effect levels
 - [x] Release pipeline: `VERSION` on main publishes `v<VERSION>` with the zip; a dashed version is a pre-release
-- [ ] **Beta test** (v0.9.0-beta.6, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
+- [ ] **Beta test** (v0.9.0-beta.7, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
 
 Later
 

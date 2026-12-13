@@ -308,7 +308,7 @@ static void icon_fish(canvas c, int x, int y, u32 body, u32 edge) {
 /* ---- scene pieces ---- */
 static void draw_shadow(canvas c, const struct shadow *s, int frame) {
     if (s->mode == SH_EMPTY || s->alpha <= 0) return;
-    int a = s->alpha * 150 / 256;
+    int a = s->alpha * 150 / 256 * (1000 - s->depth * 11 / 20) / 1000;   /* deeper: fainter */
     float half = fish_shadow_half(s->size);
     float rx = half, ry = s->size == SHADOW_NARROW ? 1.6f : 1.2f + half * 0.32f;
     float wob = fsin(frame * 0.35f + s->x * 0.1f) * 1.2f;
@@ -684,6 +684,16 @@ static void hud(canvas c, const struct fish *g) {
     if (g->rod_dur > 0) dur_bar(c, WIDTH - SAFE_X - 44, 9, 44, 5, g->rod_dur, fish_rod_max(g));
     else if ((g->frame / 10) % 2) text(c, WIDTH - SAFE_X - text_w("ROD BROKEN", 1), 7, "ROD BROKEN", 1, 0xff6050);
     if (g->save_failed) text(c, SAFE_X, 28, "SAVE ERROR", 1, 0xffa080);
+    else {   /* the hook on the line */
+        int hk = g->hook_eq;
+        buf[0] = 0; cat(buf, hook_table[hk].name);
+        if (hk != HOOK_PIN) { cat(buf, " X"); fmt_u(n, g->hooks[hk]); cat(buf, n); }
+        int w = text_w(buf, 1);
+        rect_blend(c, SAFE_X - 4, 25, w + 18, 13, 0x0a1a2c, 140);
+        thick(c, SAFE_X + 3, 27, SAFE_X + 3, 33, 0.8f, hook_table[hk].color);
+        ring(c, SAFE_X + 1.5f, 33, 1.6f, 1.6f, hook_table[hk].color, 256);
+        text(c, SAFE_X + 9, 28, buf, 1, hk == HOOK_PIN ? 0xffa080 : 0xd8f0ff);
+    }
     /* time of day and season, under the bar on the right */
     int p = fish_period(g), se = fish_season(g);
     int banner = (g->dex_toast >= 0 && g->dex_toast_t > 0) || (g->toast >= 0 && g->toast_t > 0) || g->music_toast_t > 0;
@@ -750,13 +760,58 @@ static void fmt_size(char *out, int mm) {
 static void catch_notes(canvas c, const struct fish *g, int y) {
     char buf[48];
     const char *line1 = 0;
+    if (g->state == ST_CAUGHT && g->bonus_species >= 0) {   /* the treble's second fish */
+        buf[0] = 0; cat(buf, "TREBLE HOOK: +1 "); cat(buf, species_table[g->bonus_species].name);
+        int w = text_w(buf, 1) + 16;
+        panel(c, (WIDTH - w) / 2, y, w, 18, 0x1f4a2a, 0x8ae070);
+        text_c(c, WIDTH / 2, y + 5, buf, 1, 0xffffff);
+        y += 21;
+    }
     if (g->rod_broke) line1 = "YOUR ROD BROKE! REPAIR IT IN THE SHOP";
     else if (g->lure_ran_out) line1 = "THAT WAS YOUR LAST LURE OF THAT KIND";
+    else if (g->hook_ran_out) line1 = "OUT OF HOOKS - BACK TO THE BENT PIN";
     if (!line1) return;
     buf[0] = 0; cat(buf, line1);
     int w = text_w(buf, 1) + 16;
     panel(c, (WIDTH - w) / 2, y, w, 18, 0x5a1a14, 0xff8060);
     text_c(c, WIDTH / 2, y + 5, buf, 1, 0xffffff);
+}
+
+/* Depth gauge, beside the water while the line is out: the hook, how far the
+ * weight can take it, and a fish-finder blip for each fish and its depth. */
+static void depth_gauge(canvas c, const struct fish *g) {
+    char buf[24], n[12];
+    const int x = 340, y0 = 92, h = 150, w = 12;
+    int reach = fish_depth_reach(g), dm = scene_depth_m[g->scene];
+    panel_blend(c, x - 10, y0 - 22, w + 18, h + 42, 0x000000, 110, 0x0a1424);
+    text_c(c, x + w / 2 - 1, y0 - 16, "DEPTH", 1, 0xa8c8e0);
+    for (int j = 0; j < h; j++) {
+        u32 col = mixc(0x5ab0e0, 0x0a2440, j * 256 / h);
+        rect(c, x, y0 + j, w, 1, col);
+    }
+    int ry = y0 + reach * h / 1000;
+    for (int j = ry; j < y0 + h; j++)          /* out of the weight's reach */
+        for (int i = 0; i < w; i++) if (((i + j) & 3) == 0) put(c, x + i, j, 0x5a2a2a); else blend(c, x + i, j, 0x000000, 140);
+    if (reach < 1000) rect(c, x - 2, ry, w + 4, 1, 0xff8060);
+    for (int i = 0; i < MAX_SHADOWS; i++) {    /* fish finder */
+        const struct shadow *sh = &g->sh[i];
+        if (sh->mode == SH_EMPTY || sh->mode == SH_FLEE || sh->alpha < 120) continue;
+        int yy = y0 + sh->depth * h / 1000;
+        rect(c, x + 3, yy, 6, 2, i == g->hooked ? 0xffe070 : 0xe8f4ff);
+    }
+    int hy = y0 + g->hook_depth * h / 1000, sy = y0 + g->depth_set * h / 1000;
+    if (sy != hy) line(c, x - 6, sy, x - 3, sy, 0xffe070, 160);
+    for (int i = 0; i < 4; i++) line(c, x - 7 + i, hy - 3 + i, x - 7 + i, hy + 3 - i, 0xffe070, 256);   /* hook marker */
+    rect(c, x, hy, w, 1, 0xffe070);
+    int cm = g->hook_depth * dm / 100;             /* decimetres */
+    buf[0] = 0; fmt_u(n, (unsigned)(cm / 10)); cat(buf, n); cat(buf, "."); fmt_u(n, (unsigned)(cm % 10)); cat(buf, n); cat(buf, "M");
+    text_c(c, x + w / 2 - 1, y0 + h + 6, buf, 1, 0xffe070);
+    if (g->depth_block_t > 0) {
+        const char *m = "NEED A HEAVIER WEIGHT";
+        int tw = text_w(m, 1) + 10;
+        panel(c, x - 14 - tw, ry - 8, tw, 16, 0x5a1a14, 0xff8060);
+        text(c, x - 9 - tw, ry - 4, m, 1, 0xffffff);
+    }
 }
 
 static void catch_card(canvas c, const struct fish *g) {
@@ -815,7 +870,23 @@ static void gear_icon(canvas c, int ln, int tier, int x, int y) {
         thick(c, x + 13, y + 14, x + 24, y + 6, 1.4f, dark);
         ellipse(c, x + 24, y + 6, 3, 3, 0xd87a2a, 256);
         break;
-    case GEAR_HOOK:
+    case GEAR_HOOK:      /* the LINE line: a spool */
+        rect(c, x + 5, y + 5, 18, 3, dark); rect(c, x + 5, y + 20, 18, 3, dark);
+        rect(c, x + 8, y + 8, 12, 12, dark);
+        for (int k = 0; k < 6; k++) rect(c, x + 9, y + 9 + k * 2, 10, 1, col);
+        rect(c, x + 6, y + 6, 16, 1, 0x8a9098); rect(c, x + 6, y + 21, 16, 1, 0x8a9098);
+        line(c, x + 19, y + 12, x + 26, y + 26, col, 256);
+        break;
+    case GEAR_WEIGHT: {  /* a sinker: rounder and darker as it gets heavier */
+        float r = 5 + tier * 1.4f;
+        line(c, x + 14, y + 1, x + 14, y + 26 - (int)(r * 2), 0xd8d8d0, 256);
+        ellipse(c, x + 14, y + 25 - r, r + 1, r + 1.4f, dark, 256);
+        ellipse(c, x + 14, y + 25 - r, r, r + 0.4f, col, 256);
+        ellipse(c, x + 12, y + 23 - r * 1.3f, r * 0.35f, r * 0.35f, mixc(col, 0xffffff, 120), 256);
+        ellipse(c, x + 14, y + 25 - r * 2.1f, 1.6f, 1.6f, 0xb8a060, 256);
+        break;
+    }
+    case 99:
         thick(c, x + 16, y + 3, x + 16, y + 17, 1.9f, dark);
         thick(c, x + 16, y + 3, x + 16, y + 17, 1.0f, col);
         for (int k = 0; k <= 12; k++) {
@@ -842,6 +913,29 @@ static void gear_icon(canvas c, int ln, int tier, int x, int y) {
         if (tier == 3) { line(c, x + 14, y + 6, x + 20, y + 0, 0xe8d8ff, 256); line(c, x + 15, y + 6, x + 22, y + 2, 0xa86ae8, 256); }
         break;
     }
+}
+
+/* 28x28 hook icons, one per hook kind */
+static void hook_icon(canvas c, int k, int x, int y) {
+    u32 col = hook_table[k].color, dark = 0x14202c;
+    float sc = k == 1 ? 0.8f : k == 3 ? 1.2f : 1.0f;
+    int n = k == HOOK_TREBLE ? 3 : 1;
+    for (int h = 0; h < n; h++) {
+        float ox = x + 14 + (n > 1 ? (h - 1) * 6 : 0), top = y + 3;
+        thick(c, ox, top, ox, top + 15 * sc, 1.9f, dark);
+        thick(c, ox, top, ox, top + 15 * sc, 1.0f, col);
+        if (k == HOOK_PIN) { thick(c, ox, top + 15, ox - 5, top + 20, 1.0f, col); continue; }
+        for (int i = 0; i <= 12; i++) {
+            float a = PI * i / 12;
+            ellipse(c, ox - 5 * sc + fcos(a) * 5 * sc, top + 15 * sc + fsin(a) * 6 * sc, 1.6f, 1.6f, dark, 256);
+        }
+        for (int i = 0; i <= 12; i++) {
+            float a = PI * i / 12;
+            ellipse(c, ox - 5 * sc + fcos(a) * 5 * sc, top + 15 * sc + fsin(a) * 6 * sc, 0.9f, 0.9f, col, 256);
+        }
+        thick(c, ox - 10 * sc, top + 15 * sc, ox - 8 * sc, top + 10 * sc, 1.0f, col);
+    }
+    ellipse(c, x + 14, y + 3, 2.2f, 2.2f, dark, 256);
 }
 
 static void pips(canvas c, int x, int y, int level) {
@@ -974,6 +1068,7 @@ static void shop_screen(canvas c, const struct fish *g) {
             buf[0] = 0; cat(buf, "NEXT: "); cat(buf, maxed ? "FULLY UPGRADED" : next->name);
             text(c, 64, ry + 27, buf, 1, sel ? 0xbfe8ff : 0x7fa0b8);
             if (maxed) text(c, 340 - text_w("MAX", 2), ry + 12, "MAX", 2, 0x8ae070);
+            else if (i == GEAR_WEIGHT && !fish_weight_ok(g, lvl + 1)) text(c, 340 - text_w("ROD TOO LIGHT", 1), ry + 14, "ROD TOO LIGHT", 1, 0xffa080);
             else price_tag(c, 342, ry + 12, next->price, g->coins >= next->price);
         } else if (i == SHOP_REPAIR) {
             gear_icon(c, GEAR_ROD, rodk, 28, ry + 5);
@@ -984,6 +1079,16 @@ static void shop_screen(canvas c, const struct fish *g) {
             text(c, 64, ry + 27, g->rod_dur ? buf : "BROKEN!", 1, g->rod_dur ? (sel ? 0xbfe8ff : 0x7fa0b8) : 0xff8060);
             if (g->rod_dur >= max) text(c, 340 - text_w("OK", 2), ry + 12, "OK", 2, 0x8ae070);
             else price_tag(c, 342, ry + 12, (unsigned)rod_repair[rodk], g->coins >= (unsigned)rod_repair[rodk]);
+        } else if (i < SHOP_LURE0) {
+            int k = i - SHOP_HOOK0 + 1;
+            hook_icon(c, k, 28, ry + 5);
+            text(c, 64, ry + 5, "HOOKS", 1, 0xa8c8e0);
+            buf[0] = 0; cat(buf, "OWNED "); fmt_u(n, g->hooks[k]); cat(buf, n);
+            text(c, 64 + text_w("HOOKS", 1) + 10, ry + 5, buf, 1, 0xffe9a8);
+            buf[0] = 0; cat(buf, hook_table[k].name); cat(buf, " X"); fmt_u(n, hook_table[k].pack); cat(buf, n);
+            text(c, 64, ry + 16, buf, 1, 0xffffff);
+            text(c, 64, ry + 27, hook_table[k].effect, 1, sel ? 0xbfe8ff : 0x7fa0b8);
+            price_tag(c, 342, ry + 12, hook_table[k].price, g->coins >= hook_table[k].price);
         } else {
             int ball = i >= SHOP_BALL0, k = ball ? i - SHOP_BALL0 : i - SHOP_LURE0;
             item_icon(c, ball, k, 28, ry + 5);
@@ -1008,22 +1113,28 @@ static void shop_screen(canvas c, const struct fish *g) {
         if (lvl + 1 >= GEAR_TIERS) { cat(buf, gear_line_names[i]); cat(buf, " IS FULLY UPGRADED"); }
         else {
             const struct gear_tier *a2 = &gear_table[i][lvl], *b2 = &gear_table[i][lvl + 1];
-            static const char *what[GEAR_LINES] = { "CATCH BAR ", "REEL SPEED ", "STRIKE TIME +", "LURE RANGE " };
+            static const char *what[GEAR_LINES] = { "CATCH BAR ", "REEL SPEED ", "STRIKE TIME +", "LURE RANGE ", "REACHES " };
             cat(buf, what[i]);
             if (i == GEAR_HOOK) { fmt_u(n, (unsigned)(b2->stat * 1000 / TICK_HZ / 10)); cat(buf, n); cat(buf, "0 MS"); }
-            else { fmt_u(n, (unsigned)a2->stat); cat(buf, n); cat(buf, " > "); fmt_u(n, (unsigned)b2->stat); cat(buf, n); }
+            else if (i == GEAR_WEIGHT) {   /* metres of line it pulls down */
+                fmt_u(n, (unsigned)(b2->stat / 10)); cat(buf, n); if (b2->stat % 10) { cat(buf, "."); fmt_u(n, (unsigned)(b2->stat % 10)); cat(buf, n); } cat(buf, " M DEEP");
+            } else { fmt_u(n, (unsigned)a2->stat); cat(buf, n); cat(buf, " > "); fmt_u(n, (unsigned)b2->stat); cat(buf, n); }
             if (b2->bonus > a2->bonus) cat(buf, i == GEAR_HOOK ? ", GRIPS BETTER" : ", RARER FISH");
         }
-        if (i == GEAR_ROD && lvl + 1 < GEAR_TIERS) { ft2 = buf + 40; buf[40] = 0; cat(buf + 40, "LASTS "); fmt_u(n, (unsigned)rod_durability[lvl + 1]); cat(buf + 40, n); cat(buf + 40, " FIGHTS"); }
+        if (i == GEAR_ROD && lvl + 1 < GEAR_TIERS) { ft2 = buf + 40; buf[40] = 0; cat(buf + 40, "LASTS "); fmt_u(n, (unsigned)rod_durability[lvl + 1]); cat(buf + 40, n); cat(buf + 40, " FIGHTS");
+            static const char *const wt[GEAR_TIERS] = { "", "EGG SINKER", "BANK SINKER", "PYRAMID SINKER", "DEEP-SEA LEAD" };
+            cat(buf + 40, ", CARRIES A "); cat(buf + 40, wt[rod_max_weight[lvl + 1]]); }
+        if (i == GEAR_WEIGHT) ft2 = lvl + 1 < GEAR_TIERS && !fish_weight_ok(g, lvl + 1) ? "YOUR ROD CAN'T CAST IT - UPGRADE THE ROD" : "LAKE 6 M, RIVER 4 M, POND 2 M, SWAMP 3 M, BAY 30 M";
     } else if (g->shop_sel == SHOP_REPAIR) cat(buf, "RODS WEAR OUT. BROKEN RODS FISH LIKE A STICK");
-    else if (g->shop_sel < SHOP_BALL0) { cat(buf, "ONE USE: A BITING FISH TAKES IT"); ft2 = "EQUIP IN THE TACKLE BOX (PAUSE MENU)"; }
+    else if (g->shop_sel < SHOP_LURE0) { cat(buf, "ONE HOOK PER STRIKE. A FISH TOO BIG BENDS IT"); ft2 = "PICK THE HOOK IN THE TACKLE BOX (PAUSE MENU)"; }
+    else if (g->shop_sel < SHOP_BALL0) { cat(buf, "ONE USE: EVERY CAST USES ONE"); ft2 = "EQUIP IN THE TACKLE BOX (PAUSE MENU)"; }
     else if (g->shop_sel < SHOP_BACK) { cat(buf, "ONE USE: THROW IT, LASTS 90 SECONDS"); ft2 = "THROW IT FROM THE TACKLE BOX (PAUSE MENU)"; }
     if (buf[0]) text_c(c, WIDTH / 2, fy, buf, 1, 0xffe9a8);
     if (ft2) text_c(c, WIDTH / 2, fy + 12, ft2, 1, 0xa8c8e0);
     if (g->shop_msg && g->shop_msg_t < 50) {
         int m = g->shop_msg;
         const char *msg = m == 1 ? (g->shop_sel < GEAR_LINES ? "UPGRADED!" : "BOUGHT!") : m == 2 ? "NOT ENOUGH COINS" : m == 3 ? "ALREADY MAXED"
-                        : m == 4 ? "REPAIRED!" : m == 5 ? "ROD IS IN GOOD SHAPE" : "BAG IS FULL";
+                        : m == 4 ? "REPAIRED!" : m == 5 ? "ROD IS IN GOOD SHAPE" : m == 7 ? "NEEDS A STRONGER ROD" : "BAG IS FULL";
         u32 col = m == 1 || m == 4 ? 0x8ae070 : m == 2 ? 0xffa080 : 0xffe070;
         int my = 150 - (g->shop_msg_t < 6 ? 6 - g->shop_msg_t : 0);
         int w = text_w(msg, 2) + 20;
@@ -1057,11 +1168,24 @@ static void box_screen(canvas c, const struct fish *g) {
             continue;
         }
         row_box(c, ry, sel);
+        if (i < BOX_NONE) {        /* hooks */
+            int have = i == HOOK_PIN ? 1 : g->hooks[i];
+            hook_icon(c, i, 28, ry + 5);
+            if (!have) rect_blend(c, 27, ry + 4, 30, 30, 0x0a1424, 150);
+            text(c, 64, ry + 5, "HOOK", 1, 0xa8c8e0);
+            text(c, 64, ry + 16, hook_table[i].name, 1, have ? 0xffffff : 0x7f8a98);
+            text(c, 64, ry + 27, hook_table[i].effect, 1, sel ? 0xbfe8ff : 0x7fa0b8);
+            if (i != HOOK_PIN) { buf[0] = 0; cat(buf, "X"); fmt_u(n, g->hooks[i]); cat(buf, n); }
+            else { buf[0] = 0; cat(buf, "FREE"); }
+            text(c, 342 - text_w(buf, 2), ry + 6, buf, 2, have ? 0xffd86a : 0x7f8a98);
+            if (g->hook_eq == i) text(c, 342 - text_w("ON THE LINE", 1), ry + 26, "ON THE LINE", 1, 0x8ae070);
+            continue;
+        }
         if (i == BOX_NONE) {
             line(c, 36, ry + 8, 36, ry + 26, 0xb8c0c8, 256);
             ring(c, 40, ry + 26, 4, 4, 0xb8c0c8, 256);
             text(c, 64, ry + 5, "NO LURE", 1, 0xa8c8e0);
-            text(c, 64, ry + 16, "PLAIN HOOK", 1, 0xffffff);
+            text(c, 64, ry + 16, "BARE HOOK", 1, 0xffffff);
             text(c, 64, ry + 27, "ONLY COMMON FISH BITE", 1, sel ? 0xbfe8ff : 0x7fa0b8);
             if (!g->lure_eq) text(c, 342 - text_w("ON", 2), ry + 12, "ON", 2, 0x8ae070);
             continue;
@@ -1085,15 +1209,16 @@ static void box_screen(canvas c, const struct fish *g) {
     if (top > 0) text_raw(c, WIDTH / 2 - 2, SHOP_TOP - 6, "^", 1, 0xffe070);
     if (top + SHOP_VISIBLE < BOX_ROWS) text_raw(c, WIDTH / 2 - 2, SHOP_TOP + SHOP_VISIBLE * SHOP_ROW - 2, "v", 1, 0xffe070);
     int fy = SHOP_TOP + SHOP_VISIBLE * SHOP_ROW + 10;
-    const char *tip = g->box_sel == BOX_NONE ? "CENTRE: FISH WITHOUT A LURE"
-                    : g->box_sel < BOX_BALL0 ? "CENTRE: EQUIP. USED UP WHEN A FISH BITES"
+    const char *tip = g->box_sel < BOX_NONE ? "CENTRE: PUT IT ON. ONE HOOK PER STRIKE"
+                    : g->box_sel == BOX_NONE ? "CENTRE: FISH WITHOUT A LURE"
+                    : g->box_sel < BOX_BALL0 ? "CENTRE: EQUIP. EVERY CAST USES ONE"
                     : g->box_sel < BOX_BACK ? "CENTRE: THROW IT IN. LASTS 90 SECONDS" : "BUY MORE IN THE TACKLE SHOP";
     text_c(c, WIDTH / 2, fy, tip, 1, 0xffe9a8);
-    text_c(c, WIDTH / 2, fy + 12, "LURES WORK ONLY ON SOME FISH - SEE FISHPEDIA", 1, 0xa8c8e0);
+    text_c(c, WIDTH / 2, fy + 12, g->box_sel < BOX_NONE ? "BIG SHADOWS NEED BIG HOOKS, SMALL ONES SMALL" : "LURES WORK ONLY ON SOME FISH - SEE FISHPEDIA", 1, 0xa8c8e0);
     if (g->box_msg && g->box_msg_t < 45) {
-        static const char *msgs[5] = { "", "EQUIPPED!", "SPLASH! FISH INCOMING", "NONE LEFT - BUY MORE", "NOT DURING A FIGHT" };
+        static const char *msgs[6] = { "", "EQUIPPED!", "SPLASH! FISH INCOMING", "NONE LEFT - BUY MORE", "NOT DURING A FIGHT", "REEL IN FIRST" };
         u32 col = g->box_msg <= 2 ? 0x8ae070 : 0xffa080;
-        const char *msg = msgs[g->box_msg < 5 ? g->box_msg : 0];
+        const char *msg = msgs[g->box_msg < 6 ? g->box_msg : 0];
         int w = text_w(msg, 2) + 20, my = 150;
         panel(c, (WIDTH - w) / 2 - 2, my - 2, w + 4, 34, col, col);
         panel(c, (WIDTH - w) / 2, my, w, 30, 0x0a1a2c, 0x0a1a2c);
@@ -1478,6 +1603,12 @@ static void dex_screen(canvas c, const struct fish *g) {
         unlocked |= fish_scene_unlocked(g, h);
     }
     text(c, tx, py + 28, places, 1, 0xbfe8ff);
+    {   /* how deep it swims and how heavy it is (which hook) */
+        static const char *const dn[4] = { "SHALLOW", "MID", "DEEP", "ANY DEPTH" };
+        static const char *const sz[4] = { "LIGHT", "MEDIUM", "HEAVY", "GIANT" };
+        buf[0] = 0; cat(buf, dn[sp->depth & 3]); cat(buf, " - "); cat(buf, sz[fish_size_class(si)]);
+        text(c, WIDTH - 14 - text_w(buf, 1), py + 28, buf, 1, 0x9ad0ff);
+    }
     if (caught) {
         text(c, tx, py + 42, rarity_names[sp->rarity], 1, sp->rarity >= 3 ? 0xffc070 : 0xd8f0ff);
         for (int k = 0; k < sp->rarity; k++) text_raw(c, tx + text_w(rarity_names[sp->rarity], 1) + 8 + k * 10, py + 42, "*", 1, 0xffd040);
@@ -1503,9 +1634,9 @@ static void dex_screen(canvas c, const struct fish *g) {
 }
 
 static void escaped_banner(canvas c, const struct fish *g) {
-    static const char *msgs[] = { "", "TOO EARLY!", "TOO SLOW!", "IT GOT AWAY...", "", "SNAP!" };
-    static const char *subs[] = { "", "THE FISH GOT SPOOKED", "WAIT FOR THE BIG SPLASH, THEN PRESS", "KEEP THE FISH INSIDE THE GREEN BAR", "", "THE LINE BROKE - EASE OFF WHEN IT RUNS" };
-    int e = clampi(g->escape, 0, 5);
+    static const char *msgs[] = { "", "TOO EARLY!", "TOO SLOW!", "IT GOT AWAY...", "", "SNAP!", "HOOK BENT!" };
+    static const char *subs[] = { "", "THE FISH GOT SPOOKED", "WAIT FOR THE BIG SPLASH, THEN PRESS", "KEEP THE FISH INSIDE THE GREEN BAR", "", "THE LINE BROKE - EASE OFF WHEN IT RUNS", "TOO BIG FOR THAT HOOK - USE A BIGGER ONE" };
+    int e = clampi(g->escape, 0, 6);
     int slide = g->state_t < 6 ? (6 - g->state_t) * 8 : 0;
     panel(c, 40, 110 - slide, 295, 62, 0x18304a, 0x0a1424);
     text_c(c, WIDTH / 2, 122 - slide, msgs[e], 3, 0xffb080);
@@ -1700,12 +1831,13 @@ static void draw_frame(const struct fish *g, u32 *fb, unsigned stride) {
     hud(c, g);
     if (st == ST_FIGHT) { draw_meter(c, g); qte_panel(c, g); }
 
+    if ((st == ST_WAIT || st == ST_BITE) && g->state != ST_PAUSE) depth_gauge(c, g);   /* over the reeds */
     if (g->state != ST_PAUSE) switch (st) {
     case ST_AIM:
         if (g->hints) hint(c, g->aim_step == 0 ? "TURN: HOW FAR - CENTRE: SET" : "TURN: LEFT/RIGHT - CENTRE: CAST", 1, 0xffffff, 292);
         break;
     case ST_WAIT:
-        if (g->hints) hint(c, g->hooked >= 0 ? "STEADY... WAIT FOR THE BITE" : "WAITING FOR A FISH...", 1, 0xffffff, 292);
+        if (g->hints || g->wait_t > 600) hint(c, g->hooked >= 0 ? "STEADY... WAIT FOR THE BITE" : g->wait_t > 600 ? "NO BITES? TRY ANOTHER DEPTH, HOOK OR BAIT" : "TURN: DEPTH - CENTRE: REEL IN", 1, 0xffffff, 292);
         break;
     case ST_BITE: hint(c, "NOW! PRESS CENTRE!", 2, 0xffe070, 284); break;
     case ST_FIGHT:

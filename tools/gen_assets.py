@@ -12,7 +12,7 @@ from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "data"))
-from species import SPECIES, BEHAVIORS, BAITS, HABITATS, TIMES, SEASONS  # noqa: E402
+from species import SPECIES, BEHAVIORS, BAITS, HABITATS, TIMES, SEASONS, DEPTHS  # noqa: E402
 
 SCENES = HABITATS
 from paint_scene import SCENES as PAINTERS
@@ -123,11 +123,11 @@ def main():
         for b in s["bait"].split():
             mask |= 1 << BAITS.index(b)
         assert mask, s["id"]
-        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s,&thumb_%s}" % (
+        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s,&thumb_%s}" % (
             cstr(s["id"]), cstr(s["name"]), cstr(s["quip"]), HABITATS.index(s["habitat"]), sum(1 << HABITATS.index(h) for h in set(s["habitats"])),
             s["rarity"], s["weight"], s["shadow"], BEHAVIORS.index(s["behavior"]),
             s["difficulty"], lo * 10, hi * 10, s["value"], mask,
-            sum(1 << TIMES.index(x) for x in s["times"]), sum(1 << SEASONS.index(x) for x in s["seasons"]), s["id"], s["id"]))
+            sum(1 << TIMES.index(x) for x in s["times"]), sum(1 << SEASONS.index(x) for x in s["seasons"]), DEPTHS.index(s["depth"]), s["id"], s["id"]))
     out.append("const struct species_info species_table[]={\n%s\n};" % ",\n".join(rows))
     out.append(f"const int species_count={len(SPECIES)};")
     assert len(SPECIES) <= 256

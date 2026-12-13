@@ -148,6 +148,13 @@ static void load(void) {
         g.ball_on=io.v6.ball_on<=BALL_KINDS?io.v6.ball_on:0;
         g.ball_left=g.ball_on?io.v6.ball_left:0;
         for(int i=0;i<MAX_SPECIES;i++) g.rec[i]=io.v6.rec[i];
+        /* hooks live in the spare lure slots 9..12, the one on the line in pad[0], the depth
+         * in pad[2]; pad[1] marks a save made since hooks are used up (older: starter pack) */
+        if(io.v6.pad[1]==1) {
+            for(int i=1;i<HOOK_KINDS;i++) g.hooks[i]=io.v6.lures[8+i]<=ITEM_MAX?io.v6.lures[8+i]:ITEM_MAX;
+            g.hook_eq=io.v6.pad[0]<HOOK_KINDS&&(io.v6.pad[0]==HOOK_PIN||g.hooks[io.v6.pad[0]])?io.v6.pad[0]:HOOK_PIN;
+            g.depth_set=io.v6.pad[2]*4;
+        }
         if(io.v6.magic==SAVE_MAGIC_V6) { fish_migrate_legacy_tuna(&g); g.dirty=1; }
         if(daily) {
             int ok=io.v8.daily_day>=0;
@@ -217,6 +224,8 @@ static void save(void) {
     for(int i=0;i<LURE_KINDS;i++) io.v6.lures[i]=g.lures[i];
     for(int i=0;i<BALL_KINDS;i++) io.v6.balls[i]=g.balls[i];
     for(int i=0;i<MAX_SPECIES;i++) io.v6.rec[i]=g.rec[i];
+    for(int i=1;i<HOOK_KINDS;i++) io.v6.lures[8+i]=g.hooks[i];
+    io.v6.pad[0]=(unsigned char)g.hook_eq; io.v6.pad[1]=1; io.v6.pad[2]=(unsigned char)(g.depth_set/4>250?250:g.depth_set/4);
     io.v6.check=fnv(&io.v6,sizeof io.v6-4);
     io.v8.base.magic=SAVE_MAGIC_V8; io.v8.base.check=fnv(&io.v8.base,sizeof io.v8.base-4);
     io.v8.daily_day=g.daily_day; io.v8.bonus_done=(unsigned char)g.daily_bonus_done;

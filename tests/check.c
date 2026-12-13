@@ -41,16 +41,32 @@ static void autoplay(struct fish *g, int limit) {
 static void wait_bite(struct fish *g) {
     int n = 0;
     while (g->state == ST_WAIT && n++ < 3000) fish_tick(g);
+    if (g->state != ST_BITE) {
+        fprintf(stderr, "no bite: scene %d hook %d depth %d/%d reach %d lure %d hooked %d\n", g->scene, g->hook_eq, g->hook_depth, g->depth_set, fish_depth_reach(g), g->bite_lure, g->hooked);
+        for (int i = 0; i < MAX_SHADOWS; i++) fprintf(stderr, "  sh %d mode %d sp %s depth %d acc %d\n", i, g->sh[i].mode, species_table[g->sh[i].species].name, g->sh[i].depth, fish_accepts(g, g->sh[i].species));
+    }
     assert(g->state == ST_BITE);
+    {   /* the bot always strikes with the right hook (the hook tests are below) */
+        int cls = fish_size_class(g->sh[g->hooked].species), k = cls <= SIZE_MEDIUM ? 1 : cls == SIZE_HEAVY ? 2 : 3;
+        if (g->hooks[k] < 20) g->hooks[k] = 50;
+        g->hook_eq = k;
+    }
 }
 
 /* one full cast; returns 1 on a catch */
 static int fish_once(struct fish *g) {
+    static unsigned turn;
     assert(g->state == ST_AIM);
+    g->depth_set = (int)(turn++ * 377u % 1001u);   /* fish at every depth the weight reaches */
+    g->hooks[1] = 50; g->hook_eq = 1;               /* small hooks: something always fits */
     fish_input(g, "k d 218"); assert(g->state == ST_CAST);
     ticks(g, 16); assert(g->state == ST_WAIT);
     wait_bite(g);
     assert((species_table[g->sh[g->hooked].species].habitat_mask & (1u << g->scene)));
+    {   /* the bot always has the right hook ready (the hook tests are below) */
+        int cls = fish_size_class(g->sh[g->hooked].species), k = cls <= SIZE_MEDIUM ? 1 : cls == SIZE_HEAVY ? 2 : 3;
+        g->hooks[k] = 50; g->hook_eq = k;
+    }
     fish_input(g, "k d 218"); fish_input(g, "k u 218"); assert(g->state == ST_FIGHT);
     render(g);
     autoplay(g, 30 * 90);
@@ -597,6 +613,80 @@ int main(void) {
             fish_render(&f, frame, HEIGHT);
             for (int i = 0; i < WIDTH * HEIGHT; i++) assert(frame[i] >> 24 == 0xff);
         }
+    }
+
+    /* depth, weights, hooks and bait */
+    {
+        struct fish f; fish_init(&f, 31);
+        f.state = ST_AIM; f.scene = SCENE_LAKE;
+        /* the starter split shot reaches 2 m: a third of the lake, the whole pond */
+        assert(fish_depth_reach(&f) == 333);
+        f.scene = SCENE_POND; assert(fish_depth_reach(&f) == 1000);
+        f.scene = SCENE_SEA; assert(fish_depth_reach(&f) < 100);
+        f.gear[GEAR_WEIGHT] = 4; assert(fish_depth_reach(&f) == 1000);
+        f.gear[GEAR_WEIGHT] = 0; f.scene = SCENE_LAKE;
+        /* a rod carries only so heavy a weight */
+        f.coins = 100000;
+        assert(fish_buy(&f, GEAR_WEIGHT) == 1 && f.gear[GEAR_WEIGHT] == 1);   /* egg sinker on bamboo */
+        assert(fish_buy(&f, GEAR_WEIGHT) == 7 && f.gear[GEAR_WEIGHT] == 1);   /* bank sinker: rod too light */
+        assert(fish_buy(&f, GEAR_ROD) == 1 && fish_buy(&f, GEAR_WEIGHT) == 1 && f.gear[GEAR_WEIGHT] == 2);
+        assert(fish_depth_reach(&f) == 1000);                                  /* 6 m: the whole lake */
+        /* bands: shallow fish don't bite deep */
+        int lo, hi; fish_depth_band(DEPTH_DEEP, &lo, &hi); assert(lo > 500 && hi == 1000);
+        for (int i = 0; i < species_count; i++) {
+            if (species_table[i].depth == DEPTH_SHALLOW) assert(fish_depth_ok(i, 100) && !fish_depth_ok(i, 900));
+            if (species_table[i].depth == DEPTH_DEEP) assert(!fish_depth_ok(i, 100) && fish_depth_ok(i, 900));
+            if (species_table[i].rarity == 5) assert(species_table[i].depth == DEPTH_ANY && fish_size_class(i) == SIZE_GIANT);
+        }
+        /* the wheel sets the depth while the line is out: anticlockwise lets line out */
+        f.gear[GEAR_WEIGHT] = 0;
+        fish_input(&f, "k d 218"); ticks(&f, 16); assert(f.state == ST_WAIT && f.hook_depth < f.depth_set + 1);
+        int d0 = f.depth_set;
+        fish_input(&f, "w 60"); assert(f.depth_set > d0);
+        fish_input(&f, "w 2000"); assert(f.depth_set == fish_depth_reach(&f) && f.depth_block_t > 0);   /* the weight's limit */
+        ticks(&f, 60); assert(f.hook_depth == f.depth_set);                    /* it sinks there */
+        fish_input(&f, "w -2000"); assert(f.depth_set == 0);
+        ticks(&f, 30); assert(f.hook_depth == 0);
+        render(&f);
+        /* every cast uses one bait */
+        struct fish b; fish_init(&b, 32); b.state = ST_AIM;
+        b.lure_eq = 1; int worms = b.lures[0];
+        fish_input(&b, "k d 218"); assert(b.lures[0] == worms - 1 && b.bite_lure == 1);
+        fish_input(&b, "k d 218"); ticks(&b, 30); fish_input(&b, "k d 218");   /* reel in empty */
+        if (b.state == ST_WAIT) fish_input(&b, "k d 218");
+        /* a strike spends a hook; a fish too big bends it */
+        struct fish h; fish_init(&h, 33); h.state = ST_AIM;
+        assert(h.hook_eq == 1 && h.hooks[1] == 10);
+        fish_input(&h, "k d 218"); ticks(&h, 16);
+        int n = 0; while (h.state == ST_WAIT && n++ < 3000) fish_tick(&h);
+        assert(h.state == ST_BITE);
+        int big = fish_size_class(h.sh[h.hooked].species) > SIZE_MEDIUM;
+        fish_input(&h, "k d 218");
+        assert(h.hooks[1] == 9);
+        assert(big ? h.state == ST_ESCAPED && h.escape == ESC_BENT : h.state == ST_FIGHT);
+        /* the bent pin is free and endless, small fish only */
+        assert(hook_table[HOOK_PIN].price == 0 && hook_table[HOOK_PIN].max == SIZE_LIGHT);
+        h.hooks[1] = 1; h.hook_eq = 1; h.state = ST_BITE; h.hooked = 0; h.sh[0].mode = SH_NIBBLE; h.sh[0].species = 0;   /* bluegill */
+        fish_input(&h, "k d 218"); assert(h.hooks[1] == 0 && h.hook_eq == HOOK_PIN && h.hook_ran_out);
+        /* hooks come in packs from the shop; the tackle box puts one on */
+        h.coins = 5000; h.state = ST_AIM;
+        assert(fish_shop_activate(&h, SHOP_HOOK0 + 3) == 1 && h.hooks[HOOK_TREBLE] == hook_table[HOOK_TREBLE].pack);
+        h.state = ST_PAUSE; h.back_state = ST_AIM; h.pause_sel = PAUSE_BOX; fish_input(&h, "k d 218"); assert(h.state == ST_BOX);
+        h.box_sel = BOX_HOOK0 + HOOK_TREBLE; fish_input(&h, "k d 218"); assert(h.hook_eq == HOOK_TREBLE);
+        h.box_sel = BOX_HOOK0 + 3; fish_input(&h, "k d 218"); assert(h.box_msg == 3 && h.hook_eq == HOOK_TREBLE);   /* none owned */
+        render(&h);
+        /* the treble sometimes lands a second fish */
+        int doubles = 0;
+        for (int k = 0; k < 60; k++) {
+            struct fish t; fish_init(&t, 100 + k); t.state = ST_AIM; t.hooks[HOOK_TREBLE] = 3; t.hook_eq = HOOK_TREBLE;
+            fish_input(&t, "k d 218"); ticks(&t, 16);
+            int m = 0; while (t.state == ST_WAIT && m++ < 3000) fish_tick(&t);
+            if (t.state != ST_BITE || fish_size_class(t.sh[t.hooked].species) > SIZE_HEAVY) continue;
+            fish_input(&t, "k d 218"); if (t.state != ST_FIGHT) continue;
+            t.progress = 999; ticks(&t, 3);
+            if (t.state == ST_LANDING && t.bonus_species >= 0) { doubles++; assert(t.total == 2 && t.rec[t.bonus_species].count); }
+        }
+        assert(doubles > 5);
     }
 
     puts("Q2 Fishing gameplay and renderer tests passed");

@@ -49,9 +49,17 @@ extern const struct ball_info ball_table[BALL_KINDS];
 extern const int rod_durability[5], rod_repair[5];
 enum { BROKEN_BAR = 240 };
 /* Shop rows: gear, repair, lures, balls, back. Tackle box rows: no lure, lures, balls, back. */
-enum { SHOP_REPAIR = 4, SHOP_LURE0 = 5, SHOP_BALL0 = SHOP_LURE0 + LURE_KINDS, SHOP_BACK = SHOP_BALL0 + BALL_KINDS, SHOP_ROWS };
-enum { BOX_NONE = 0, BOX_LURE0 = 1, BOX_BALL0 = BOX_LURE0 + LURE_KINDS, BOX_BACK = BOX_BALL0 + BALL_KINDS, BOX_ROWS };
-enum escape_reason { ESC_NONE, ESC_EARLY, ESC_SLOW, ESC_LOST, ESC_RECALL, ESC_SNAP };
+/* Hooks are used up too: each strike takes one (the bent pin is free and
+ * endless). Each fits a range of fish sizes (fish_size_class). */
+enum { HOOK_KINDS = 5, HOOK_PIN = 0, HOOK_TREBLE = 4 };
+struct hook_info { const char *name, *effect; unsigned price; unsigned char pack, min, max, multi; u32 color; };
+extern const struct hook_info hook_table[HOOK_KINDS];
+enum { SIZE_LIGHT, SIZE_MEDIUM, SIZE_HEAVY, SIZE_GIANT };
+int fish_size_class(int species);
+
+enum { SHOP_REPAIR = 5, SHOP_HOOK0 = 6, SHOP_LURE0 = SHOP_HOOK0 + HOOK_KINDS - 1, SHOP_BALL0 = SHOP_LURE0 + LURE_KINDS, SHOP_BACK = SHOP_BALL0 + BALL_KINDS, SHOP_ROWS };
+enum { BOX_HOOK0 = 0, BOX_NONE = HOOK_KINDS, BOX_LURE0 = BOX_NONE + 1, BOX_BALL0 = BOX_LURE0 + LURE_KINDS, BOX_BACK = BOX_BALL0 + BALL_KINDS, BOX_ROWS };
+enum escape_reason { ESC_NONE, ESC_EARLY, ESC_SLOW, ESC_LOST, ESC_RECALL, ESC_SNAP, ESC_BENT };
 /* Shadow classes, as in Animal Crossing. */
 enum { SHADOW_TINY = 1, SHADOW_SMALL, SHADOW_MEDIUM, SHADOW_LARGE, SHADOW_XLARGE, SHADOW_HUGE, SHADOW_NARROW, SHADOW_FIN, SHADOW_MASSIVE };
 enum { PAUSE_RESUME, PAUSE_DAILY, PAUSE_BOX, PAUSE_DEX, PAUSE_SHOP, PAUSE_TRAVEL, PAUSE_OPTIONS, PAUSE_TITLE, PAUSE_ITEMS };
@@ -61,6 +69,7 @@ struct shadow {
     int mode, species, size, timer, alpha, life;
     float x, y, tx, ty, speed;
     int facing; /* -1 left, +1 right */
+    int depth;  /* 0 surface .. 1000 bottom; deeper shadows show fainter */
 };
 
 struct ripple { float x, y; int age, big; };
@@ -89,13 +98,17 @@ struct daily {
 
 struct record { unsigned short count, best_mm; };
 
-/* Tackle shop: four gear lines, five tiers each (tier 0 is the starter kit). */
-enum { GEAR_ROD, GEAR_REEL, GEAR_HOOK, GEAR_BOBBER, GEAR_LINES, GEAR_TIERS = 5 };
+/* Tackle shop: five gear lines, five tiers each (tier 0 is the starter kit).
+ * WEIGHT (sinker) decides how deep the hook can go, and each rod can carry
+ * only so heavy a weight (rod_max_weight). */
+enum { GEAR_ROD, GEAR_REEL, GEAR_HOOK, GEAR_BOBBER, GEAR_WEIGHT, GEAR_LINES, GEAR_TIERS = 5 };
+extern const unsigned char rod_max_weight[GEAR_TIERS];
+extern const unsigned char scene_depth_m[];   /* each location's deepest water, metres */
 struct gear_tier {
     const char *name, *effect;
     unsigned price;
     int stat;   /* rod: bar size; reel: progress per tick; hook: extra bite ticks;
-                   bobber: notice radius px */
+                   bobber: notice radius px; weight: reach in decimetres */
     int bonus;  /* hook: slower progress loss; bobber: rare-fish boost in % */
     u32 color;
 };
@@ -123,6 +136,8 @@ struct fish {
     int aim_dist, aim_side;  /* 0..1000: how far out (near shore..far), left..right */
     int aim_step;            /* 0: setting the distance, 1: sliding left/right */
     int aim_snap;            /* shadow the cursor is resting on, -1 none */
+    int hook_depth, depth_set;  /* 0 surface .. 1000 bottom: where the hook is, where it is going */
+    int depth_block_t;          /* "heavier weight needed" note */
     int state_t;           /* ticks in current state */
     float bob_x, bob_y, cast_x, cast_y;
     int dip;               /* bobber dip animation ticks */
@@ -149,6 +164,11 @@ struct fish {
     /* progress */
     unsigned coins, total;
     unsigned char gear[GEAR_LINES];
+    unsigned char hooks[HOOK_KINDS];   /* owned; [HOOK_PIN] unused (endless) */
+    int hook_eq;                       /* enum hook kind on the line */
+    int hook_ran_out;                  /* last one used: back to the pin */
+    int bonus_species;                 /* treble hook's second fish, -1 none */
+    int fight_hook;                    /* hook the fish took */
     int rod_dur;                       /* fights left; 0 = broken */
     unsigned char lures[LURE_KINDS], balls[BALL_KINDS];
     int lure_eq;                       /* 0 none, else lure index + 1 */
@@ -205,6 +225,10 @@ int fish_dex_order(int i);                    /* Fishpedia position -> species *
 float fish_shadow_half(int size);
 int fish_jump_ring(const struct fish *);        /* JUMP ring, 1000 -> 0 */             /* shadow half-length in px */
 void fish_aim_point(const struct fish *, float *x, float *y);   /* where a cast lands */
+int fish_depth_reach(const struct fish *);                      /* deepest the hook goes here, 0..1000 */
+int fish_depth_ok(int species, int depth);                     /* swims at that depth? */
+void fish_depth_band(int zone, int *lo, int *hi);
+int fish_weight_ok(const struct fish *, int tier);             /* can the rod carry it? */
 int fish_meter_y(int units);
 
 /* daily.c */
