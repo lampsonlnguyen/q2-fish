@@ -132,10 +132,28 @@ static int mythic_mul(const struct fish *g) {
     return m;
 }
 
-void fish_aim_point(int aim, float *x, float *y) {
-    float t = aim / 1000.0f;
-    *x = 150 + t * 150;
-    *y = 258 - 76 * sin_0pi(PI * (0.08f + 0.84f * t));
+/* Aiming is two turns of the wheel over the whole water: first how far out
+ * (near shore at the bottom, far at the top), Centre, then left/right,
+ * Centre casts. The water is the same box the shadows swim in. */
+void fish_aim_point(const struct fish *g, float *x, float *y) {
+    *x = WATER_X0 + 8 + (WATER_X1 - WATER_X0 - 16) * g->aim_side / 1000.0f;
+    *y = WATER_Y1 - 6 - (WATER_Y1 - WATER_Y0 - 12) * g->aim_dist / 1000.0f;
+}
+
+/* The cursor rests a moment on a fish: near a wandering shadow the wheel moves
+ * it at a third of the speed, so it is easy to stop right on one. */
+static int aim_near_shadow(const struct fish *g) {
+    float ax, ay;
+    fish_aim_point(g, &ax, &ay);
+    int best = -1; float bd = 0;
+    for (int i = 0; i < MAX_SHADOWS; i++) {
+        const struct shadow *s = &g->sh[i];
+        if (s->mode != SH_WANDER) continue;
+        float dx = s->x - ax, dy = s->y - ay;
+        float d = g->aim_step == 0 ? dy * dy * 4 + dx * dx * 0.05f : dx * dx + dy * dy * 0.6f;
+        if (d < 14 * 14 && (best < 0 || d < bd)) { best = i; bd = d; }
+    }
+    return best;
 }
 
 int fish_meter_y(int units) {
@@ -292,13 +310,13 @@ void fish_init(struct fish *g, unsigned seed) {
     g->state = ST_TITLE;
     g->wheel_speed = 1;
     g->hints = 1;
-    g->aim = 500;
+    g->aim_dist = 450; g->aim_side = 500; g->aim_snap = -1;
     g->hooked = -1;
     g->daily_day = -1; g->day_sec = -1; g->toast = -1; g->today = -1; g->dex_toast = -1;
     g->bar_size = 300;
     g->rod_dur = rod_durability[0];
     g->lures[0] = 5;   /* a starter tin of worms */
-    fish_aim_point(g->aim, &g->bob_x, &g->bob_y);
+    fish_aim_point(g, &g->bob_x, &g->bob_y);
     spawn_all(g);
 }
 
@@ -342,11 +360,12 @@ static void to_aim(struct fish *g) {
     if (g->hooked >= 0 && g->sh[g->hooked].mode != SH_EMPTY) g->sh[g->hooked].mode = SH_WANDER;
     g->hooked = -1;
     g->dip = 0;
+    g->aim_step = 0;            /* the last spot is kept: Centre twice casts there again */
     set_state(g, ST_AIM);
 }
 
 static void cast(struct fish *g) {
-    fish_aim_point(g->aim, &g->cast_x, &g->cast_y);
+    fish_aim_point(g, &g->cast_x, &g->cast_y);
     fish_sfx(g, SFX_CAST);
     set_state(g, ST_CAST);
 }
@@ -826,7 +845,10 @@ static void press(struct fish *g) {
         else { g->opt_back = ST_TITLE; g->opt_sel = 0; g->reset_armed = 0; set_state(g, ST_OPTIONS); }
         break;
     case ST_OPTIONS: options_activate(g); break;
-    case ST_AIM: cast(g); break;
+    case ST_AIM:
+        if (g->aim_step == 0) { g->aim_step = 1; g->aim_snap = aim_near_shadow(g); }
+        else cast(g);
+        break;
     case ST_WAIT:
         if (g->hooked >= 0) escape(g, ESC_EARLY);   /* yanked during a nibble */
         else to_aim(g);                            /* nothing biting: reel back in */
@@ -886,6 +908,9 @@ static void back(struct fish *g) {
     case ST_BOX: g->state = ST_PAUSE; g->menu_acc = 0; break;
     case ST_DAILY: g->state = ST_PAUSE; g->menu_acc = 0; break;
     case ST_EXIT: break;
+    case ST_AIM:
+        if (g->aim_step) { g->aim_step = 0; break; }   /* Return: back to the distance */
+        /* fall through */
     default:
         g->back_state = g->state;
         g->pause_sel = 0;
@@ -942,9 +967,14 @@ static void wheel(struct fish *g, int cw) {
     case ST_SHOP:
         if ((steps = menu_step(g, cw))) { g->shop_sel = clampi(g->shop_sel + steps, 0, SHOP_BACK); g->shop_msg = 0; }
         break;
-    case ST_AIM:
-        g->aim = clampi(g->aim + cw * 3 * wheel_pct[g->wheel_speed] / 100, 0, 1000);
+    case ST_AIM: {
+        int step = cw * 3 * wheel_pct[g->wheel_speed] / 100;
+        if (aim_near_shadow(g) >= 0) step = step / 3 ? step / 3 : (cw > 0) - (cw < 0);
+        if (g->aim_step == 0) g->aim_dist = clampi(g->aim_dist + step, 0, 1000);
+        else g->aim_side = clampi(g->aim_side + step, 0, 1000);
+        g->aim_snap = aim_near_shadow(g);
         break;
+    }
     case ST_FIGHT:
         g->wheel_tick += cw;
         g->reel_angle = (g->reel_angle + cw * 4) & 1023;

@@ -21,7 +21,7 @@ Only the clickwheel and the two centre buttons play the game. Play/Pause and the
 | Button | Action |
 | --- | --- |
 | Clickwheel | Move up/down on the title menu; other menus; aim the cast; **reel** on the catch meter (clockwise lifts the bar) |
-| Centre | Start, cast, strike, select, buy |
+| Centre | Start, set the cast distance then cast, strike, select, buy |
 | Return | Pause menu (Resume, Daily Challenges, Tackle Box, Fishpedia, Tackle Shop, Travel, Options, Title screen); back out of a screen; quit from the title |
 | Play/Pause, Previous, Next | Your music, as everywhere on Q2 Pod. With Sound on ALL EFFECTS they reach the game: then Play/Pause gives the music back |
 
@@ -32,7 +32,7 @@ Touch is not used.
 ![A round of fishing](docs/gameplay.png)
 
 1. **Pick a spot.** Start opens **Travel**. Sunset Lake and Lily Pond are open; Pine River opens at 6 unique catches, Coral Bay at 15 and Cypress Swamp at 25.
-2. **Aim.** Turn the wheel to move the target and press **Centre** to cast near a shadow. Landing right on top of one scares it off.
+2. **Aim**, in two turns over the whole water. Turn the wheel to set **how far** (a dashed line moves out from the shore; clockwise is farther) and press **Centre**; then turn to slide the target **left or right** and press **Centre** to cast. Return goes back to the distance. The target slows down over a fish shadow and rings it, so it is easy to stop on one. Cast near a shadow, not on it: landing right on top scares it off. The last spot is kept, so Centre twice casts there again.
 3. **Wait.** The fish swims over and nibbles (the bobber twitches). **Don't strike yet.**
 4. **Strike.** On the real bite the bobber plunges and a **!** appears. Press **Centre** quickly.
 5. **Reel.** Keep the fish icon inside the green bar by turning the wheel clockwise (stop and the bar sinks). Every few seconds the fish fights back with a challenge (below). The species stays hidden until you land it.
@@ -393,7 +393,7 @@ Next
 
 - [ ] **Play-test on a Q2**: wheel feel, catch-meter and QTE difficulty, rod wear, prices, time-of-day colours, effect levels
 - [x] Release pipeline: `VERSION` on main publishes `v<VERSION>` with the zip; a dashed version is a pre-release
-- [ ] **Beta test** (v0.9.0-beta.5, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
+- [ ] **Beta test** (v0.9.0-beta.6, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
 
 Later
 

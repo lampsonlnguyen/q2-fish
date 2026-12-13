@@ -1626,7 +1626,29 @@ static void draw_frame(const struct fish *g, u32 *fb, unsigned stride) {
 
     if (st == ST_AIM) {
         float ax, ay;
-        fish_aim_point(g->aim, &ax, &ay);
+        fish_aim_point(g, &ax, &ay);
+        if (g->aim_step == 0) {     /* setting the distance: a dashed line across the water */
+            for (int x = WATER_X0 + 4; x < WATER_X1 - 4; x += 8)    /* marching yellow dashes, unlike the water's white streaks */
+                if (((x / 8) + g->frame / 4) % 2) {
+                    line(c, x, iround(ay) - 1, x + 5, iround(ay) - 1, 0x3a2a10, 140);
+                    line(c, x, iround(ay), x + 5, iround(ay), 0xffe070, 240);
+                    line(c, x, iround(ay) + 1, x + 5, iround(ay) + 1, 0xe8b840, 240);
+                }
+            for (int k = 0; k < 2; k++) {   /* up/down arrows */
+                int yy = iround(ay) + (k ? 13 : -13), d = k ? 1 : -1;
+                for (int i = 0; i < 5; i++) line(c, iround(ax) - 4 + i, yy + d * i, iround(ax) + 4 - i, yy + d * i, 0xffe070, 240);
+            }
+        } else {                    /* sliding left/right */
+            for (int k = 0; k < 2; k++) {
+                int xx = iround(ax) + (k ? 15 : -15), d = k ? 1 : -1;
+                for (int i = 0; i < 5; i++) line(c, xx + d * i, iround(ay) - 4 + i, xx + d * i, iround(ay) + 4 - i, 0xffe070, 240);
+            }
+        }
+        if (g->aim_snap >= 0 && g->sh[g->aim_snap].mode != SH_EMPTY) {   /* the fish under the cursor */
+            const struct shadow *s = &g->sh[g->aim_snap];
+            int p2 = (g->frame / 3) % 6;
+            ring(c, s->x, s->y, 16 + p2, 8 + p2 * 0.5f, 0xffe070, 160);
+        }
         /* dotted arc preview */
         for (int i = 1; i < 14; i++) {
             float t = i / 14.0f;
@@ -1680,7 +1702,7 @@ static void draw_frame(const struct fish *g, u32 *fb, unsigned stride) {
 
     if (g->state != ST_PAUSE) switch (st) {
     case ST_AIM:
-        if (g->hints) hint(c, "TURN TO AIM - CENTRE TO CAST", 1, 0xffffff, 292);
+        if (g->hints) hint(c, g->aim_step == 0 ? "TURN: HOW FAR - CENTRE: SET" : "TURN: LEFT/RIGHT - CENTRE: CAST", 1, 0xffffff, 292);
         break;
     case ST_WAIT:
         if (g->hints) hint(c, g->hooked >= 0 ? "STEADY... WAIT FOR THE BITE" : "WAITING FOR A FISH...", 1, 0xffffff, 292);

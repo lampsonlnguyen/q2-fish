@@ -120,7 +120,9 @@ struct fish {
     int wheel_speed; /* 0 slow, 1 normal, 2 fast */
     int hints;
     /* aim + cast */
-    int aim;               /* 0..1000 along the casting arc */
+    int aim_dist, aim_side;  /* 0..1000: how far out (near shore..far), left..right */
+    int aim_step;            /* 0: setting the distance, 1: sliding left/right */
+    int aim_snap;            /* shadow the cursor is resting on, -1 none */
     int state_t;           /* ticks in current state */
     float bob_x, bob_y, cast_x, cast_y;
     int dip;               /* bobber dip animation ticks */
@@ -202,7 +204,7 @@ void fish_dex_reward_text(int reward, char *out);
 int fish_dex_order(int i);                    /* Fishpedia position -> species */
 float fish_shadow_half(int size);
 int fish_jump_ring(const struct fish *);        /* JUMP ring, 1000 -> 0 */             /* shadow half-length in px */
-void fish_aim_point(int aim, float *x, float *y);
+void fish_aim_point(const struct fish *, float *x, float *y);   /* where a cast lands */
 int fish_meter_y(int units);
 
 /* daily.c */

@@ -1,6 +1,15 @@
 /* Render representative screens to PPM for docs/screenshots. */
 #include "fish.h"
 #include <stdio.h>
+#include <string.h>
+
+/* Shots cast with one Centre press: while aiming the distance it also confirms
+ * the spot (two-step aiming). */
+static void input(struct fish *g, const char *msg) {
+    if (g->state == ST_AIM && g->aim_step == 0 && !strcmp(msg, "k d 218")) fish_input(g, msg);
+    fish_input(g, msg);
+}
+#define fish_input input
 /* answer a quick-time event the way a decent player would; 1 if one is running */
 static int play_qte(struct fish *g) {
     switch (g->qte) {
@@ -50,7 +59,9 @@ int main(int argc, char **argv) {
     fish_input(&g, "w -40"); shot(&g, "01b-title-options");
     fish_input(&g, "w 40");
     fish_input(&g, "k d 218"); shot(&g, "02-travel");
-    fish_input(&g, "k d 218"); fish_input(&g, "w -60"); ticks(&g, 40); shot(&g, "03-aim");
+    fish_input(&g, "k d 218"); g.aim_dist = 380; g.aim_side = 560; ticks(&g, 40); shot(&g, "03-aim");
+    g.aim_step = 1; g.aim_dist = 720; ticks(&g, 6); shot(&g, "03b-aim-side");
+    g.aim_step = 0; g.aim_dist = 380;
     fish_input(&g, "k d 218"); ticks(&g, 16);
     while (g.state == ST_WAIT && !(g.hooked >= 0 && g.sh[g.hooked].mode == SH_NIBBLE)) fish_tick(&g);
     ticks(&g, 3); shot(&g, "04-nibble");

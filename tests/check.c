@@ -4,6 +4,16 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+
+/* Most tests cast with one Centre press, as before two-step aiming: while
+ * aiming the distance, a Centre press here also confirms the spot. The aiming
+ * tests set raw_aim to press one step at a time. */
+static int raw_aim;
+static void input(struct fish *g, const char *msg) {
+    if (!raw_aim && g->state == ST_AIM && g->aim_step == 0 && !strcmp(msg, "k d 218")) fish_input(g, msg);
+    fish_input(g, msg);
+}
+#define fish_input input
 /* answer a quick-time event the way a decent player would; 1 if one is running */
 static int play_qte(struct fish *g) {
     switch (g->qte) {
@@ -174,10 +184,34 @@ int main(void) {
     render(&g);
     fish_input(&g, "k u 170"); assert(g.state == ST_TITLE);
     fish_input(&g, "k d 218"); fish_input(&g, "k d 218"); assert(g.state == ST_AIM && g.scene == SCENE_LAKE);
-    /* aim with the wheel: clockwise moves the cast to the right */
-    int a = g.aim; fish_input(&g, "w -20"); assert(g.aim > a);
-    fish_input(&g, "w 2000"); assert(g.aim == 0);
-    fish_input(&g, "w -170"); assert(g.aim > 400 && g.aim < 600);
+    /* aim in two turns: clockwise casts farther, Centre, clockwise moves right */
+    {
+        raw_aim = 1;
+        struct fish a = g;
+        for (int i = 0; i < MAX_SHADOWS; i++) a.sh[i].mode = SH_EMPTY;
+        int d = a.aim_dist; fish_input(&a, "w -20"); assert(a.aim_dist > d && a.aim_step == 0);
+        fish_input(&a, "w 2000"); assert(a.aim_dist == 0);
+        float x0, y0, x1, y1;
+        fish_aim_point(&a, &x0, &y0);
+        fish_input(&a, "w -2000"); assert(a.aim_dist == 1000);
+        fish_aim_point(&a, &x1, &y1); assert(y1 < y0 - 60);              /* the far water */
+        fish_input(&a, "k d 218"); assert(a.state == ST_AIM && a.aim_step == 1);
+        fish_input(&a, "w 2000"); assert(a.aim_side == 0 && a.aim_dist == 1000);
+        fish_aim_point(&a, &x0, &y0);
+        fish_input(&a, "w -2000"); fish_aim_point(&a, &x1, &y1); assert(x1 > x0 + 140 && y1 == y0);
+        render(&a);
+        fish_input(&a, "k u 170"); assert(a.state == ST_AIM && a.aim_step == 0);   /* Return: back a step */
+        fish_input(&a, "k d 218"); fish_input(&a, "k d 218"); assert(a.state == ST_CAST);
+        fish_aim_point(&a, &x0, &y0); assert(a.cast_x == x0 && a.cast_y == y0);
+        /* the cursor slows over a fish */
+        struct fish b = g;
+        for (int i = 0; i < MAX_SHADOWS; i++) b.sh[i].mode = SH_EMPTY;
+        b.aim_step = 1; b.aim_side = 500;
+        float bx, by; fish_aim_point(&b, &bx, &by);
+        b.sh[0].mode = SH_WANDER; b.sh[0].x = bx; b.sh[0].y = by;
+        fish_input(&b, "w -20"); assert(b.aim_side > 500 && b.aim_side <= 525 && b.aim_snap == 0);   /* a third of the usual 60 */
+        raw_aim = 0;
+    }
     render(&g);
     /* touch and the music keys do nothing */
     fish_input(&g, "t u 225 220"); fish_input(&g, "t d 200 200"); fish_input(&g, "k d 171"); fish_input(&g, "k u 171");
@@ -541,7 +575,7 @@ int main(void) {
         }
         assert(h.dex_claimed & 1u << 5);
         /* Centre opens the rewards list in the Fishpedia; Return closes it first */
-        h.state = ST_AIM; fish_input(&h, "k u 170");
+        h.state = ST_AIM; h.aim_step = 0; fish_input(&h, "k u 170");
         h.pause_sel = PAUSE_DEX; fish_input(&h, "k d 218"); assert(h.state == ST_DEX && !h.dex_view);
         fish_input(&h, "k d 218"); assert(h.dex_view);
         fish_input(&h, "w -68"); assert(h.dex_rsel == 2);

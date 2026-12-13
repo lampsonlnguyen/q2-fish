@@ -15,7 +15,7 @@ The version is in the bottom-right corner of the title screen and at the bottom 
 
 | Button | Does |
 | --- | --- |
-| Clickwheel | Move in menus, aim the cast, **reel** (clockwise) |
+| Clickwheel | Move in menus, aim the cast (how far, Centre, then left/right, Centre), **reel** (clockwise) |
 | Centre | Start, cast, strike, select |
 | Return | Pause menu, back; hold to quit the game |
 | Play/Pause, Prev, Next | Your music |
@@ -32,13 +32,14 @@ Options → Sound:
 
 Play normally first; these are the things we can't check without a Q2:
 
-1. **Reeling feel.** Is the wheel too fast, too slow, jumpy? Try Options → Wheel Speed. Are the challenges (Jump, Run, Reel, Tug) fair? Any fish that feels impossible?
-2. **Difficulty and money.** How long until Pine River (6 species), Coral Bay (15) and Cypress Swamp (25) open? Do rods wear out too fast? Are prices fair?
-3. **Time of day.** Does the label under the top bar (DAWN / DAY / DUSK / NIGHT and the season) match your local time? Do the night and dusk colours look right on the Q2's screen?
-4. **Sound.** With JINGLES: how long does the music pause for a catch, does it resume at the same spot, is the jingle late? With ALL EFFECTS: too loud or quiet, does each effect fit, does Play/Pause bring the music back? Does the music come back when you leave the game? Which output: jack, Bluetooth or USB DAC?
-5. **Daily challenges** (Pause → Daily Challenges). Do they change at your midnight?
-6. **Fishpedia rewards** (Centre in the Fishpedia). Do the banners and payouts come once each?
-7. **Anything odd**: freezes, wrong text, things drawn in the wrong place, progress lost after quitting.
+1. **Aiming.** Can you reach every part of the water? Does the target stopping on a fish feel helpful or sticky?
+2. **Reeling feel.** Is the wheel too fast, too slow, jumpy? Try Options → Wheel Speed. Are the challenges (Jump, Run, Reel, Tug) fair? Any fish that feels impossible?
+3. **Difficulty and money.** How long until Pine River (6 species), Coral Bay (15) and Cypress Swamp (25) open? Do rods wear out too fast? Are prices fair?
+4. **Time of day.** Does the label under the top bar (DAWN / DAY / DUSK / NIGHT and the season) match your local time? Do the night and dusk colours look right on the Q2's screen?
+5. **Sound.** With JINGLES: how long does the music pause for a catch, does it resume at the same spot, is the jingle late? With ALL EFFECTS: too loud or quiet, does each effect fit, does Play/Pause bring the music back? Does the music come back when you leave the game? Which output: jack, Bluetooth or USB DAC?
+6. **Daily challenges** (Pause → Daily Challenges). Do they change at your midnight?
+7. **Fishpedia rewards** (Centre in the Fishpedia). Do the banners and payouts come once each?
+8. **Anything odd**: freezes, wrong text, things drawn in the wrong place, progress lost after quitting.
 
 ## Reporting
 
