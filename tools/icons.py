@@ -8,6 +8,15 @@ out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 fish = Image.open(ROOT / "art/fish/bass.png").convert("RGBA")
 
 
+def fit(f, room):
+    """whole pixels up when the sprite is small, a clean downsample when it is big"""
+    if f.width <= room:
+        k = max(1, room // f.width)
+        return f.resize((f.width * k, f.height * k), Image.NEAREST)
+    k = room / f.width
+    return f.convert("RGBa").resize((room, max(1, round(f.height * k))), Image.LANCZOS).convert("RGBA")
+
+
 def icon(n):
     s = 4
     big = Image.new("RGBA", (n * s, n * s), (0, 0, 0, 0))
@@ -25,17 +34,13 @@ def icon(n):
     big.alpha_composite(sky)
     big.putalpha(mask)
     big = big.resize((n, n), Image.LANCZOS)
-    f = fish.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    k = max(1, (n - 8) // f.width)
-    f = f.resize((f.width * k, f.height * k), Image.NEAREST).rotate(18, expand=True, resample=Image.NEAREST)
+    f = fit(fish.transpose(Image.Transpose.FLIP_LEFT_RIGHT), n - 8).rotate(18, expand=True, resample=Image.NEAREST)
     big.alpha_composite(f, ((n - f.width) // 2, max(0, (n - f.height) // 2 - n // 10)))
     return big
 
 
 def pane(n):
-    f = fish.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    k = max(1, (n - 8) // f.width)
-    f = f.resize((f.width * k, f.height * k), Image.NEAREST)
+    f = fit(fish.transpose(Image.Transpose.FLIP_LEFT_RIGHT), n - 8)
     im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     white = Image.new("RGBA", f.size, (255, 255, 255, 255))
     white.putalpha(f.getchannel("A"))

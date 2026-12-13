@@ -91,7 +91,10 @@ sprites:
 	$(PYTHON) tools/sprite_sheet.py
 scenes:
 	$(PYTHON) tools/paint_scene.py art
+# Redraw the 16-bit fish from tools/fish16_specs.py (+ fish16_critters.py) into art/fish.
+fish16:
+	$(PYTHON) tools/fish16.py
 
 clean:
 	rm -rf build dist
-.PHONY: sfx-preview all check clean screenshots docs sprites scenes
+.PHONY: sfx-preview fish16 all check clean screenshots docs sprites scenes

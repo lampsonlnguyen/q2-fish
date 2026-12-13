@@ -393,7 +393,7 @@ Next
 
 - [ ] **Play-test on a Q2**: wheel feel, catch-meter and QTE difficulty, rod wear, prices, time-of-day colours, effect levels
 - [x] Release pipeline: `VERSION` on main publishes `v<VERSION>` with the zip; a dashed version is a pre-release
-- [ ] **Beta test** (v0.9.0-beta.3, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
+- [ ] **Beta test** (v0.9.0-beta.4, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
 
 Later
 
@@ -404,7 +404,10 @@ Later
 
 Every species lives in [`data/species.py`](data/species.py): name, location, rarity, spawn weight, size range, shadow class, meter behaviour, difficulty, value, the baits it bites on, catch line and historical sprite design metadata (not used to render sprites). Mythic fish have rarity 5 and weight 0 (they only arrive as special spawns). Nessy is a special exception: rarity 4 and weight 0, with its own rarer spawn roll. Append new fish at the end: saves store records by position.
 
+The sprites are 16-bit-style pixel art, 30 to 130 px across, drawn from hand-written specs: fish from a body template in [`tools/fish16_specs.py`](tools/fish16_specs.py) (body shape, fins, tail, colours and patterns per species) and everything else (eels, crabs, shells, frogs, turtles, mammals, junk) in [`tools/fish16_critters.py`](tools/fish16_critters.py). [`tools/fish16.py`](tools/fish16.py) draws each one 4x oversized, brings it down to size, and finishes it with a small palette, light from above, a self-coloured outline and an eye glint. The PNGs in `art/fish/` are the result and what the game builds from; a hand-made PNG can replace any of them (Magical Carp is one). The Fishpedia grid uses build-time thumbnails; elsewhere big sprites are drawn 1:1 and small ones doubled.
+
 ```sh
+make fish16          # redraw art/fish/*.png from the specs (all, or: python3 tools/fish16.py ID...)
 make sprites         # refresh docs/fish-sheet.png from the editable PNGs
 make scenes          # repaint the location backgrounds
 make check && make   # regenerate C assets, test and build

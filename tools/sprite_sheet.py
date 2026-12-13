@@ -21,8 +21,9 @@ def main():
         if not path.is_file():
             raise FileNotFoundError(path)
         with Image.open(path) as im:
-            images.append(im.convert("RGBA"))
-    scale, cols = 3, 8
+            im = im.convert("RGBA")
+            images.append(im.crop(im.getbbox() or (0, 0, im.width, im.height)))
+    scale, cols = 2, 8
     label, title = font(16), font(30)
     cell_w = max(226, max(im.width for im in images) * scale + 24,
                  max(round(label.getlength(s["name"])) for s in SPECIES) + 20)
@@ -32,7 +33,7 @@ def main():
     sheet = Image.new("RGBA", (cols * cell_w + 2 * margin, rows * cell_h + header + margin), "#10283e")
     d = ImageDraw.Draw(sheet)
     d.text((margin, 12), "Q2 FISHING  /  COMPLETE SPRITE CATALOGUE", font=title, fill="#ffe070")
-    d.text((margin, 48), f"{len(images)} unique entries  |  source PNGs at 3x nearest-neighbor scale", font=label, fill="#dcebf5")
+    d.text((margin, 48), f"{len(images)} unique entries  |  source PNGs at 2x nearest-neighbor scale", font=label, fill="#dcebf5")
     for i, (im, sp) in enumerate(zip(images, SPECIES)):
         x = margin + (i % cols) * cell_w
         y = header + (i // cols) * cell_h

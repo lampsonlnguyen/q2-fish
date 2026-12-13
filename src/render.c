@@ -245,7 +245,9 @@ static void cat(char *dst, const char *src) { while (*dst) dst++; while ((*dst++
  * A non-zero `solid` draws a silhouette in that colour. */
 static void sprite_fit(canvas c, const struct sprite_asset *s, int cx, int cy, int maxw, int maxh, int maxscale, int flip, u32 solid) {
     int sc = maxscale;
-    while (sc > 1 && (s->w * sc > maxw || s->h * sc > maxh)) sc--;
+    /* the sprites are drawn at 16-bit detail: only a small one is doubled, to
+     * at most 96 px across, so pixels stay fine */
+    while (sc > 1 && (s->w * sc > maxw || s->h * sc > maxh || s->w * sc > 96)) sc--;
     if (s->w * sc <= maxw && s->h * sc <= maxh) {
         int x0 = cx - s->w * sc / 2, y0 = cy - s->h * sc / 2;
         for (int j = 0; j < s->h; j++) for (int i = 0; i < s->w; i++) {
@@ -256,18 +258,31 @@ static void sprite_fit(canvas c, const struct sprite_asset *s, int cx, int cy, i
         }
         return;
     }
+    /* smaller than 1:1: each screen pixel averages the sprite pixels it covers */
     int num = maxw * 256 / s->w, n2 = maxh * 256 / s->h;   /* 8.8 scale < 1 */
     if (n2 < num) num = n2;
     int w = s->w * num / 256, h = s->h * num / 256;
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-        int si = x * 256 / num, sj = y * 256 / num;
-        unsigned char k = s->px[sj * s->w + (flip ? s->w - 1 - si : si)];
-        if (k) put(c, cx - w / 2 + x, cy - h / 2 + y, solid ? solid : s->pal[k] & 0xffffff);
+        int sx0 = x * 256 / num, sx1 = (x + 1) * 256 / num, sy0 = y * 256 / num, sy1 = (y + 1) * 256 / num;
+        if (sx1 <= sx0) sx1 = sx0 + 1;
+        if (sy1 <= sy0) sy1 = sy0 + 1;
+        if (sx1 > s->w) sx1 = s->w;
+        if (sy1 > s->h) sy1 = s->h;
+        unsigned r = 0, gg = 0, b = 0, n = 0, all = 0;
+        for (int j = sy0; j < sy1; j++) for (int i = sx0; i < sx1; i++) {
+            all++;
+            unsigned char k = s->px[j * s->w + (flip ? s->w - 1 - i : i)];
+            if (!k) continue;
+            u32 col = s->pal[k];
+            r += col >> 16 & 255; gg += col >> 8 & 255; b += col & 255; n++;
+        }
+        if (n * 2 < all || !n) continue;
+        put(c, cx - w / 2 + x, cy - h / 2 + y, solid ? solid : (r / n) << 16 | (gg / n) << 8 | (b / n));
     }
 }
 static int sprite_fit_w(const struct sprite_asset *s, int maxw, int maxh, int maxscale) {
     int sc = maxscale;
-    while (sc > 1 && (s->w * sc > maxw || s->h * sc > maxh)) sc--;
+    while (sc > 1 && (s->w * sc > maxw || s->h * sc > maxh || s->w * sc > 96)) sc--;
     if (s->w * sc <= maxw && s->h * sc <= maxh) return s->w * sc;
     int num = maxw * 256 / s->w, n2 = maxh * 256 / s->h;
     return s->w * (n2 < num ? n2 : num) / 256;
@@ -761,7 +776,7 @@ static void catch_card(canvas c, const struct fish *g) {
     sunburst(c, WIDTH / 2, cy, 54, g->frame, 0xffd77a, 120);
     ellipse(c, WIDTH / 2, cy, 42, 42, 0xffe6a8, 110);
     int bob = iround(fsin(g->frame * 0.15f) * 2);
-    sprite_fit(c, s, WIDTH / 2, cy + bob, 170, 76, 4, 0, 0);
+    sprite_fit(c, s, WIDTH / 2, cy + bob, 170, 76, 2, 0, 0);
     text_c(c, WIDTH / 2, y + 144, sp->name, 2, 0xffe070);
     char buf[24];
     fmt_size(buf, g->catch_mm);
@@ -1097,7 +1112,7 @@ static void landing(canvas c, const struct fish *g, float tx, float ty) {
     float x = g->land_x + (LAND_X - g->land_x) * e;
     float y = g->land_y + (LAND_Y - g->land_y) * e - sin_0pi(PI * k) * 34;
     if (t >= LAND_FLY) y += fsin((t - LAND_FLY) * 0.35f) * 2;
-    int w = sprite_fit_w(s, 150, 80, 3), h = s->h * w / s->w;
+    int w = sprite_fit_w(s, 150, 80, 2), h = s->h * w / s->w;
     int flip = t < LAND_FLY ? (t / 3) % 2 : 0;      /* thrashing on the way up */
     if (t >= LAND_FLY) {
         int glow = (t - LAND_FLY) * 14; if (glow > 160) glow = 160;
@@ -1107,7 +1122,7 @@ static void landing(canvas c, const struct fish *g, float tx, float ty) {
     /* line to the mouth (sprites face left; flipped, the mouth is on the right) */
     float mx = flip ? x + w / 2.0f - 2 : x - w / 2.0f + 2;
     draw_line(c, tx, ty, mx, y, 1);
-    sprite_fit(c, s, iround(x), iround(y), 150, 80, 3, flip, 0);
+    sprite_fit(c, s, iround(x), iround(y), 150, 80, 2, flip, 0);
     /* drips and spray */
     for (int i = 0; i < 6; i++) {
         float age = (float)((t + i * 5) % 18);
@@ -1439,7 +1454,7 @@ static void dex_screen(canvas c, const struct fish *g) {
         static const u32 hab[HABITAT_COUNT] = { 0x2a5a7a, 0x2a6a5a, 0x2a5a8a, 0x4d805a, 0x59683a };
         rect(c, x, y, cw - 3, ch - 3, sel ? 0xffe070 : 0x0a1424);
         rect(c, x + 1, y + 1, cw - 5, ch - 5, sel ? 0x3a8ab8 : hab[species_table[si].habitat]);
-        sprite_fit(c, species_table[si].sprite, x + (cw - 3) / 2, y + (ch - 3) / 2, cw - 7, ch - 6, 2, 0, caught ? 0 : 0x0a1a28);
+        sprite_fit(c, species_table[si].thumb, x + (cw - 3) / 2, y + (ch - 3) / 2, cw - 7, ch - 6, 1, 0, caught ? 0 : 0x0a1a28);
         if (species_table[si].rarity == 5) rect(c, x + 1, y + 1, 3, 3, 0xffc83a);
     }
     /* details for the selected fish */
@@ -1449,7 +1464,7 @@ static void dex_screen(canvas c, const struct fish *g) {
     int caught = r->count > 0, py = 188;
     panel(c, 8, py, WIDTH - 16, 124, 0x183a5a, 0x0a1424);
     rect(c, 14, py + 6, 122, 112, 0x0f2438);
-    sprite_fit(c, sp->sprite, 75, py + 62, 116, 100, 4, 0, caught ? 0 : 0x050d16);
+    sprite_fit(c, sp->sprite, 75, py + 62, 116, 100, 2, 0, caught ? 0 : 0x050d16);
     int tx = 146;
     buf[0] = 0; fmt_u(n, (unsigned)(g->dex_sel + 1)); if (g->dex_sel + 1 < 10) cat(buf, "0"); cat(buf, n);
     text(c, tx, py + 8, buf, 1, 0x7fa0b8);
@@ -1645,7 +1660,7 @@ void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
                 float k = (float)g->qte_t / (g->qte_len > 0 ? g->qte_len : 1);
                 if (k > 1) k = 1;
                 float hy = g->bob_y - 6 - sin_0pi(PI * k) * 46;
-                sprite_fit(c, spr, iround(g->bob_x + (k - 0.5f) * 30), iround(hy), 70, 34, 2, k > 0.5f, 0x0e2a40);
+                sprite_fit(c, spr, iround(g->bob_x + (k - 0.5f) * 30), iround(hy), 70, 34, 1, k > 0.5f, 0x0e2a40);
                 if (k < 0.2f || k > 0.85f) ring(c, g->bob_x, g->bob_y + 1, 10 + k * 6, 4, 0xffffff, 200);
             }
         } else {

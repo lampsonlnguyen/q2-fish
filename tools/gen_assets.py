@@ -54,8 +54,20 @@ def full_image(out, name, path):
     return len(rle)
 
 
-def sprite(out, name, path):
-    im = Image.open(path).convert("RGBA")
+def sprite(out, name, path, fit=None):
+    im = path if isinstance(path, Image.Image) else Image.open(path).convert("RGBA")
+    bb = im.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+    if bb:
+        im = im.crop(bb)                      # supplied art may carry empty margins
+    if fit and (im.width > fit[0] or im.height > fit[1]):
+        # Fishpedia grid thumbnail: premultiplied area resample, then a small palette
+        k = min(fit[0] / im.width, fit[1] / im.height)
+        size = (max(1, round(im.width * k)), max(1, round(im.height * k)))
+        pre = im.convert("RGBa").resize(size, Image.BOX).convert("RGBA")
+        a = pre.getchannel("A").point(lambda v: 255 if v >= 110 else 0)
+        rgb = pre.convert("RGB").quantize(64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+        im = rgb.convert("RGBA"); im.putalpha(a)
+    assert im.width <= 255 and im.height <= 255, path
     colors, idx = [0], []
     raw = im.tobytes()
     for k in range(0, len(raw), 4):
@@ -99,6 +111,7 @@ def main():
         if not path.is_file():
             raise FileNotFoundError(f"Missing editable sprite: {path}. Add a PNG in art/fish before building.")
         sprite(out, f"spr_{s['id']}", path)
+        sprite(out, f"thumb_{s['id']}", path, fit=(28, 19))
     rows = []
     for s in SPECIES:
         lo, hi = s["size_cm"]
@@ -110,11 +123,11 @@ def main():
         for b in s["bait"].split():
             mask |= 1 << BAITS.index(b)
         assert mask, s["id"]
-        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s}" % (
+        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s,&thumb_%s}" % (
             cstr(s["id"]), cstr(s["name"]), cstr(s["quip"]), HABITATS.index(s["habitat"]), sum(1 << HABITATS.index(h) for h in set(s["habitats"])),
             s["rarity"], s["weight"], s["shadow"], BEHAVIORS.index(s["behavior"]),
             s["difficulty"], lo * 10, hi * 10, s["value"], mask,
-            sum(1 << TIMES.index(x) for x in s["times"]), sum(1 << SEASONS.index(x) for x in s["seasons"]), s["id"]))
+            sum(1 << TIMES.index(x) for x in s["times"]), sum(1 << SEASONS.index(x) for x in s["seasons"]), s["id"], s["id"]))
     out.append("const struct species_info species_table[]={\n%s\n};" % ",\n".join(rows))
     out.append(f"const int species_count={len(SPECIES)};")
     assert len(SPECIES) <= 256
