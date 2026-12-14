@@ -5,8 +5,9 @@
  *   q2-fish-sfx FD DEVICE [VOLUME]
  *   q2-fish-sfx jFD DEVICE [VOLUME]
  *
- * FD is a socket from the game: each byte is an effect from sfx.h; the
- * worker ends when the game closes it (or dies). DEVICE and VOLUME are Q2
+ * FD is a socket from the game: each byte is an effect or a music track
+ * (sfx.h), mixed by mixer.c from the WAV files in sound/ beside this
+ * program; the worker ends when the game closes it (or dies). DEVICE and VOLUME are Q2
  * Pod's answer to the game's audio request, opened as Q2 Pod's docs
  * (internals.md, "A game with the sound") lay out: "usb" is the card
  * /proc/asound/cards lists as USB-Audio; the open is retried while the
@@ -17,17 +18,19 @@
  * "jFD" (Options > Sound > JINGLES): the game took the sound for a jingle or
  * two; play what comes and exit once it has played (0.4 s of quiet after the
  * last one, or 5 s with nothing), so the game gives the sound back at once.
- * Every effect is mono, sent the same to both channels, so Mono Audio and
- * Swap L/R (/tmp/q2mono, /tmp/q2swap) already hold and need no work. */
+ * Mono Audio and Swap L/R (/tmp/q2mono, /tmp/q2swap, an int each) are
+ * applied to the output, read at the start and once a second. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include "mixer.h"
 #include "sfx.h"
 
 /* The alsa-lib calls used, declared here so the build needs only libasound.so. */
@@ -44,12 +47,13 @@ enum { PCM_PLAYBACK = 0, FORMAT_S16_LE = 2, ACCESS_RW_INTERLEAVED = 3 };
 #define DAC "/dev/shanling_dac"
 #define DAC_PCM 0xc0044d1bu
 #define DAC_MUTE 0xc0044d1fu
-enum { PERIOD = 256, VOICES = 6, POOL = SFX_RATE * 12 };
+enum { PERIOD = 256 };
 
-static short pool[POOL];
-static int start[SFX_COUNT], length[SFX_COUNT];
-static struct { int id, pos; } voice[VOICES];
-static int gain = 65536;   /* 16.16 */
+static int read_int_file(const char *path) {
+    int v = 0, fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd >= 0) { if (read(fd, &v, sizeof v) != sizeof v) v = 0; close(fd); }
+    return v;
+}
 
 static void dac_set(unsigned long request, int value) {
     int fd = open(DAC, O_RDWR | O_CLOEXEC);
@@ -73,46 +77,12 @@ static const char *usb_device(char *out) {
 }
 
 /* hciplayer's soft volume: 0.1 + 0.018 (v - 50) from 50 up, v * 0.002 below, 1 at 100 */
-static int soft_gain(const char *volume) {
-    if (!volume || !*volume || *volume == 'h') return 65536;
+static float soft_gain(const char *volume) {
+    if (!volume || !*volume || *volume == 'h') return 1;
     int v = atoi(volume);
     if (v <= 0) return 0;
-    if (v >= 100) return 65536;
-    return v < 50 ? 65536 * v * 2 / 1000 : 65536 * (18 * v - 800) / 1000;
-}
-
-static int voices_busy(void) {
-    for (int i = 0; i < VOICES; i++) if (voice[i].id) return 1;
-    return 0;
-}
-
-static void play(int id) {
-    if (id <= 0 || id >= SFX_COUNT || !length[id]) return;
-    int slot = 0;
-    for (int i = 0; i < VOICES; i++) {
-        if (voice[i].id == id && voice[i].pos < 2205) { slot = i; break; }   /* restart a repeat, don't stack it */
-        if (!voice[i].id) { slot = i; break; }
-        if (voice[i].pos > voice[slot].pos) slot = i;                        /* else steal the oldest */
-    }
-    voice[slot].id = id;
-    voice[slot].pos = 0;
-}
-
-static void mix(short *out) {
-    for (int f = 0; f < PERIOD; f++) {
-        int acc = 0;
-        for (int i = 0; i < VOICES; i++) {
-            if (!voice[i].id) continue;
-            acc += pool[start[voice[i].id] + voice[i].pos];
-            if (++voice[i].pos >= length[voice[i].id]) voice[i].id = 0;
-        }
-        acc = (int)((long long)acc * gain >> 16);
-        if (acc > 24000) acc = 24000 + (acc - 24000) / 4;     /* soft knee before clipping */
-        if (acc < -24000) acc = -24000 + (acc + 24000) / 4;
-        if (acc > 32767) acc = 32767;
-        if (acc < -32768) acc = -32768;
-        out[2 * f] = out[2 * f + 1] = (short)acc;
-    }
+    if (v >= 100) return 1;
+    return v < 50 ? v * 0.002f : (18 * v - 800) / 1000.0f;
 }
 
 int main(int argc, char **argv) {
@@ -123,14 +93,15 @@ int main(int argc, char **argv) {
     const char *dev = argv[2];
     if (!strcmp(dev, "usb")) dev = usb_device(usb);
     int jack = !strcmp(dev, "plughw:0,0");
-    gain = soft_gain(argc > 3 ? argv[3] : 0);
+    float gain = soft_gain(argc > 3 ? argv[3] : 0);
 
-    int used = 0;
-    for (int id = 1; id < SFX_COUNT; id++) {
-        start[id] = used;
-        length[id] = sfx_render(id, pool + used, POOL - used);
-        used += length[id];
-    }
+    char sound[256];                                       /* sound/ beside this program */
+    snprintf(sound, sizeof sound, "%s", argv[0]);
+    char *slash = strrchr(sound, '/');
+    if (slash) slash[1] = 0; else sound[0] = 0;
+    strncat(sound, "sound/", sizeof sound - strlen(sound) - 1);
+    mixer_init(sound, !jingle);                            /* jingles load as they come */
+    mixer_settings(gain, read_int_file("/tmp/q2mono"), read_int_file("/tmp/q2swap"));
 
     snd_pcm_t *pcm = 0;
     int err = -1;
@@ -155,14 +126,17 @@ int main(int argc, char **argv) {
         unsigned char ev[64];
         long n;
         while ((n = recv(fd, ev, sizeof ev, MSG_DONTWAIT)) > 0)
-            for (long i = 0; i < n; i++) play(ev[i]);
+            for (long i = 0; i < n; i++) mixer_event(ev[i]);
         if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) break;   /* game closed it */
-        if (!(pass % 200) && getppid() != parent) break;      /* the game died */
+        if (!(pass % 172)) {                                   /* about a second */
+            if (getppid() != parent) break;                    /* the game died */
+            mixer_settings(gain, read_int_file("/tmp/q2mono"), read_int_file("/tmp/q2swap"));
+        }
         if (jingle) {
-            if (voices_busy()) { played = 1; quiet = 0; }
+            if (mixer_busy()) { played = 1; quiet = 0; }
             else if (++quiet > (played ? 2 * SFX_RATE / 5 : 5 * SFX_RATE) / PERIOD) break;
         }
-        mix(out);
+        mixer_render(out, PERIOD);
         long w = snd_pcm_writei(pcm, out, PERIOD);             /* blocks: paces the loop */
         if (w < 0 && snd_pcm_recover(pcm, (int)w, 1) < 0) break;
     }

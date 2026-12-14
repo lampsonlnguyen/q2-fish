@@ -4,8 +4,9 @@ CC ?= cc
 PYTHON ?= python3
 CFLAGS ?= -O2 -Wall -Wextra -Werror
 Q2_FLAGS = --target=mipsel-linux-gnu -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 -mabs=2008 -mno-abicalls -fno-pic -G0 -ffreestanding -fno-builtin -fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables
-HEADERS = src/fish.h src/assets.h src/clock.h src/sfx.h build/version.h
-SOURCES = src/game.c src/daily.c src/dexreward.c src/clock.c src/render.c src/sfx_synth.c build/assets.c
+HEADERS = src/fish.h src/assets.h src/clock.h src/sfx.h src/mixer.h src/wav.h build/version.h
+SOURCES = src/game.c src/daily.c src/dexreward.c src/clock.c src/render.c build/assets.c
+SOUND_SOURCES = src/mixer.c src/wav.c src/sfx_names.c
 OBJECTS = build/q2/game.o build/q2/daily.o build/q2/dexreward.o build/q2/clock.o build/q2/render.o build/q2/assets.o build/q2/platform_q2.o
 ART = art/title.png $(wildcard art/title-menu.png) $(wildcard art/scene_*.png) $(wildcard art/fish/*.png)
 CARD = dist/.fish
@@ -16,8 +17,11 @@ CARD = dist/.fish
 SYSROOT ?= $(HOME)/.cache/q2/sysroot
 SFX ?= $(if $(wildcard $(SYSROOT)/lib/libasound.so.2),1,0)
 SFX_CC = $(Q2_CC) --target=mipsel-linux-gnu --sysroot=$(SYSROOT) -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 -mabs=2008 -fno-strict-aliasing
-SFX_OBJECTS = build/sfx/sfx_worker.o build/sfx/sfx_synth.o build/sfx/sfx_crt.o
-SFX_FILES = $(if $(filter 1,$(SFX)),$(CARD)/q2-fish-sfx)
+SFX_OBJECTS = build/sfx/sfx_worker.o build/sfx/mixer.o build/sfx/wav.o build/sfx/sfx_names.o build/sfx/sfx_crt.o
+# Every effect and music track is a WAV in sound/ (tools/sound.py makes them;
+# swap in your own of the same name), copied to .fish/sound/ with the worker.
+SOUNDS = $(wildcard sound/sfx/*.wav) $(wildcard sound/music/*.wav)
+SFX_FILES = $(if $(filter 1,$(SFX)),$(CARD)/q2-fish-sfx $(patsubst sound/%,$(CARD)/sound/%,$(SOUNDS)))
 
 all: dist/q2-fish.zip
 
@@ -41,7 +45,7 @@ build/q2/assets.o: build/assets.c src/assets.h
 $(CARD)/q2-fish: $(OBJECTS)
 	mkdir -p $(@D)
 	$(Q2_LD) -m elf32ltsmip -static -e __start -s -z noexecstack -o $@ $^
-build/sfx/%.o: src/%.c src/sfx.h
+build/sfx/%.o: src/%.c src/sfx.h src/mixer.h src/wav.h
 	mkdir -p $(@D)
 	$(SFX_CC) -O2 -Wall -Wextra -Werror -std=gnu11 -Isrc -c $< -o $@
 $(CARD)/q2-fish-sfx: $(SFX_OBJECTS)
@@ -49,6 +53,9 @@ $(CARD)/q2-fish-sfx: $(SFX_OBJECTS)
 	$(Q2_LD) -m elf32ltsmip -e __start --dynamic-linker /lib/ld-linux-mipsn8.so.1 --image-base=0x400000 -z noexecstack \
 	    --hash-style=sysv --build-id=none -s -o $@ $^ \
 	    $(SYSROOT)/lib/libc.so.6 $(SYSROOT)/lib/libpthread.so.0 $(SYSROOT)/lib/libasound.so.2 $(SYSROOT)/lib/libgcc_s.so.1 $(SYSROOT)/lib/ld-linux-mipsn8.so.1
+$(CARD)/sound/%.wav: sound/%.wav
+	mkdir -p $(@D)
+	cp $< $@
 $(CARD)/q2app: q2app
 	mkdir -p $(@D)
 	tr -d '\r' < $< > $@
@@ -60,15 +67,14 @@ $(CARD)/icon.png $(CARD)/icon-40.png $(CARD)/pane.png &: tools/icons.py art/fish
 dist/q2-fish.zip: $(CARD)/q2-fish $(SFX_FILES) $(CARD)/q2app $(CARD)/LICENSE.txt $(CARD)/icon.png $(CARD)/icon-40.png $(CARD)/pane.png
 	cd dist && rm -f q2-fish.zip && zip -q q2-fish.zip $(patsubst dist/%,%,$^)
 
-sfx-preview: tools/sfx_preview.c src/sfx_synth.c src/sfx.h
-	mkdir -p build/sfx-wav docs/sfx
-	$(CC) -O2 -Wall -Wextra -Werror -std=c11 -Isrc -o build/sfx_preview tools/sfx_preview.c src/sfx_synth.c
-	./build/sfx_preview build/sfx-wav
-	cp build/sfx-wav/all-effects.wav docs/sfx/all-effects.wav
+# Remake sound/sfx and sound/music from tools/sound.py (overwrites them all;
+# `python3 tools/sound.py NAME...` remakes only those).
+sounds:
+	$(PYTHON) tools/sound.py
 
-build/check: tests/check.c $(SOURCES) $(HEADERS)
+build/check: tests/check.c $(SOURCES) $(SOUND_SOURCES) $(HEADERS)
 	mkdir -p $(@D)
-	$(CC) $(CFLAGS) -std=c11 -Isrc -Ibuild -o $@ tests/check.c $(SOURCES)
+	$(CC) $(CFLAGS) -std=c11 -Isrc -Ibuild -o $@ tests/check.c $(SOURCES) $(SOUND_SOURCES) -lm
 check: build/check
 	./build/check
 
@@ -97,4 +103,4 @@ fish16:
 
 clean:
 	rm -rf build dist
-.PHONY: sfx-preview fish16 all check clean screenshots docs sprites scenes
+.PHONY: sounds fish16 all check clean screenshots docs sprites scenes

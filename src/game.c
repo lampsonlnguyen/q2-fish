@@ -6,7 +6,36 @@
 
 #define PI 3.14159265f
 
-int fish_sfx_jingle(int id) { return id == SFX_CATCH || id == SFX_NEW || id == SFX_MYTHIC || id == SFX_DAILY; }
+int fish_sfx_jingle(int id) { return sfx_is_jingle(id); }
+
+int fish_sound_next(int mode) {
+    switch (mode) {
+    case SOUND_JINGLES: return SOUND_MUSIC;
+    case SOUND_MUSIC: return SOUND_TAKE;
+    case SOUND_TAKE: return SOUND_OFF;
+    default: return SOUND_JINGLES;
+    }
+}
+
+static int music_for(const struct fish *g, int st) {
+    switch (st) {
+    case ST_TITLE: return MUS_TITLE;
+    case ST_OPTIONS: return g->opt_back == ST_TITLE ? MUS_TITLE : music_for(g, g->back_state);
+    case ST_TRAVEL: return MUS_MAP;
+    case ST_SHOP: return MUS_SHOP;
+    case ST_DEX: return MUS_DEX;
+    case ST_PAUSE: case ST_BOX: case ST_DAILY:
+        return g->back_state == ST_PAUSE ? MUS_NONE : music_for(g, g->back_state);
+    case ST_FIGHT:
+        return g->hooked >= 0 && species_table[g->sh[g->hooked].species].legendary ? MUS_LEGEND : MUS_FIGHT;
+    case ST_EXIT: return MUS_NONE;
+    default:
+        if (fish_period(g) == PERIOD_NIGHT) return MUS_NIGHT;
+        return g->scene >= 0 && g->scene < 5 ? MUS_LAKE + g->scene : MUS_LAKE;
+    }
+}
+
+int fish_music(const struct fish *g) { return music_for(g, g->state); }
 
 void fish_sfx(struct fish *g, int id) {
     if (g->sound_mode == SOUND_JINGLES && !fish_sfx_jingle(id)) return;
@@ -444,7 +473,10 @@ static void escape(struct fish *g, int why) {
     g->escape = why;
     g->dip = 0;
     if (g->spawn_t < 40) g->spawn_t = 40;
-    fish_sfx(g, why == ESC_SNAP ? SFX_SNAP : SFX_ESCAPE);
+    fish_sfx(g, why == ESC_SNAP ? SFX_SNAP : why == ESC_EARLY ? SFX_EARLY : why == ESC_SLOW ? SFX_SLOW
+                : why == ESC_BENT ? SFX_BENT : SFX_ESCAPE);
+    if (g->rod_broke) fish_sfx(g, SFX_ROD_BROKE);
+    if (why == ESC_BENT && g->hook_ran_out) fish_sfx(g, SFX_RAN_OUT);
     set_state(g, ST_ESCAPED);
 }
 
@@ -467,6 +499,7 @@ static void cast(struct fish *g) {
         g->dirty = 1;
     }
     fish_sfx(g, SFX_CAST);
+    if (g->lure_ran_out) fish_sfx(g, SFX_RAN_OUT);
     set_state(g, ST_CAST);
 }
 
@@ -477,7 +510,8 @@ static void land(struct fish *g) {
     ripple(g, g->bob_x, g->bob_y, 1);
     fish_sfx(g, SFX_PLOP);
     for (int i = 0; i < MAX_SHADOWS; i++)   /* plopping right on a fish spooks it */
-        if (g->sh[i].mode == SH_WANDER && dist2(g->sh[i].x, g->sh[i].y, g->bob_x, g->bob_y) < 14 * 14) flee(g, i);
+        if (g->sh[i].mode == SH_WANDER && dist2(g->sh[i].x, g->sh[i].y, g->bob_x, g->bob_y) < 14 * 14) { flee(g, i); fish_sfx(g, SFX_FLEE); }
+    g->sink_moved = 0;
     g->hooked = -1;
     g->wait_t = 0;
     set_state(g, ST_WAIT);
@@ -523,11 +557,21 @@ static void start_fight(struct fish *g) {
     g->dip = 0;
     ripple(g, g->bob_x, g->bob_y, 1);
     fish_sfx(g, SFX_STRIKE);
+    if (g->hook_ran_out) fish_sfx(g, SFX_RAN_OUT);
     g->reel_click = 0;
     set_state(g, ST_FIGHT);
 }
 
+static int scenes_open(const struct fish *g) {
+    int n = 0;
+    for (int i = 0; i < SCENE_COUNT; i++) n += fish_scene_unlocked(g, i);
+    return n;
+}
+
+static int unlock_due;
+
 static void land_catch(struct fish *g) {
+    int open_before = scenes_open(g);
     wear_rod(g, 0);
     int si = g->sh[g->hooked].species;
     const struct species_info *sp = &species_table[si];
@@ -570,12 +614,17 @@ static void land_catch(struct fish *g) {
     if (g->spawn_t < 50) g->spawn_t = 50;
     ripple(g, g->bob_x, g->bob_y, 1);
     g->land_x = g->bob_x; g->land_y = g->bob_y;
+    unlock_due = scenes_open(g) > open_before;
     fish_sfx(g, SFX_SPLASH);
     set_state(g, ST_LANDING);   /* reveal the fish before the card */
 }
 
 static void catch_card(struct fish *g) {
-    fish_sfx(g, species_table[g->catch_species].legendary ? SFX_MYTHIC : g->catch_new ? SFX_NEW : SFX_CATCH);
+    fish_sfx(g, species_table[g->catch_species].legendary ? SFX_MYTHIC : g->catch_new ? SFX_NEW
+                : g->catch_record ? SFX_RECORD : SFX_CATCH);
+    if (g->bonus_species >= 0) fish_sfx(g, SFX_TREBLE);
+    if (unlock_due) { fish_sfx(g, SFX_UNLOCK); unlock_due = 0; }
+    if (g->rod_broke) fish_sfx(g, SFX_ROD_BROKE);
     set_state(g, ST_CAUGHT);
 }
 
@@ -615,7 +664,12 @@ static void update_shadows(struct fish *g) {
     int want = g->ball_on ? 5 : 3;
     if (alive < want && --g->spawn_t <= 0) {
         for (int i = 0; i < MAX_SHADOWS; i++)
-            if (g->sh[i].mode == SH_EMPTY) { spawn_shadow(g, &g->sh[i]); break; }
+            if (g->sh[i].mode == SH_EMPTY) {
+                spawn_shadow(g, &g->sh[i]);
+                if (g->sh[i].mode != SH_EMPTY)
+                    fish_sfx(g, species_table[g->sh[i].species].legendary ? SFX_LEGEND_NEAR : SFX_SHADOW);
+                break;
+            }
         g->spawn_t = g->ball_on ? range(g, 25, 60) : range(g, 70, 160);
     }
 }
@@ -626,7 +680,10 @@ static void update_hook(struct fish *g) {
     if (g->depth_block_t > 0) g->depth_block_t--;
     int d = g->depth_set - g->hook_depth;
     int down = 6 + 3 * g->gear[GEAR_WEIGHT], up = 30;
-    g->hook_depth += d > 0 ? (d < down ? d : down) : (d > -up ? d : -up);
+    int step = d > 0 ? (d < down ? d : down) : (d > -up ? d : -up);
+    g->hook_depth += step;
+    g->sink_moved += step > 0 ? step : -step;
+    if (step && g->hook_depth == g->depth_set && g->sink_moved >= 80) { fish_sfx(g, SFX_SINK_STOP); g->sink_moved = 0; }
 }
 
 static void update_wait(struct fish *g) {
@@ -699,7 +756,7 @@ static void start_qte(struct fish *g, const struct species_info *sp) {
     if (k == g->qte_last && range(g, 0, 1)) k = k % (QTE_KINDS - 1) + 1;   /* mix it up */
     int d = sp->difficulty;
     g->qte = k; g->qte_t = 0; g->qte_val = 0;
-    fish_sfx(g, k == QTE_JUMP ? SFX_SPLASH : SFX_QTE);
+    fish_sfx(g, k == QTE_JUMP ? SFX_QTE_JUMP : k == QTE_RUN ? SFX_QTE_RUN : k == QTE_SPRINT ? SFX_QTE_SPRINT : SFX_QTE_MASH);
     switch (k) {
     case QTE_JUMP: g->qte_len = 34 - d / 7; g->qte_need = 0; break;
     case QTE_RUN: g->qte_len = 45 + d / 4; g->qte_val = 250; g->qte_need = 1000; break;
@@ -742,6 +799,7 @@ static void update_qte(struct fish *g, int d) {
     case QTE_RUN:
         g->qte_val += 3 + (cw > 0 ? cw * 6 : cw * 4);
         if (g->qte_val < 0) g->qte_val = 0;
+        if (g->qte_val > g->qte_need * 6 / 10 && g->frame % 10 == 0) fish_sfx(g, SFX_TENSION);
         if (g->qte_val >= g->qte_need) finish_qte(g, QTE_FAIL, d);
         else if (g->qte_t >= g->qte_len) finish_qte(g, QTE_OK, d);
         break;
@@ -770,7 +828,7 @@ static void fight_press(struct fish *g) {
         int r = fish_jump_ring(g);
         int res = r >= JUMP_PERFECT_LO && r <= JUMP_PERFECT_HI ? QTE_PERFECT : r >= JUMP_LO && r <= JUMP_HI ? QTE_OK : QTE_FAIL;
         finish_qte(g, res, sp->difficulty);
-    } else if (g->qte == QTE_MASH) g->qte_val++;
+    } else if (g->qte == QTE_MASH) { g->qte_val++; fish_sfx(g, SFX_MASH_HIT); }
 }
 
 static void update_fight(struct fish *g) {
@@ -798,7 +856,7 @@ static void update_fight(struct fish *g) {
     }
     /* slack line: stop reeling for a while and the fish bolts upward */
     g->slack_t = g->wheel_tick ? 0 : g->slack_t + 1;
-    if (g->slack_t > 75) { g->slack_t = 0; g->fish_target = (float)range(g, 650, 950); g->fish_vel += 6; }
+    if (g->slack_t > 75) { g->slack_t = 0; g->fish_target = (float)range(g, 650, 950); g->fish_vel += 6; fish_sfx(g, SFX_SLACK); }
     else if (range(g, 0, 199) < change) {
         int r = range(g, 0, 1000);
         float t = (float)r;
@@ -812,7 +870,10 @@ static void update_fight(struct fish *g) {
     g->fish_pos = clampf(g->fish_pos + g->fish_vel, 0, 1000);
     g->in_bar = g->fish_pos >= g->bar_pos - 10 && g->fish_pos <= g->bar_pos + g->bar_size + 10;
     if (g->in_bar) g->progress += gear(g, GEAR_REEL)->stat;
-    else if (g->grace <= 0) g->progress -= 4 + (int)d / 25 - gear(g, GEAR_HOOK)->bonus;
+    else if (g->grace <= 0) {
+        g->progress -= 4 + (int)d / 25 - gear(g, GEAR_HOOK)->bonus;
+        if (g->frame % 24 == 0) fish_sfx(g, SFX_TENSION);
+    }
     if (g->grace > 0) g->grace--;
 water:;
     /* the fish thrashes on the water and is dragged toward the dock */
@@ -833,7 +894,7 @@ void fish_tick(struct fish *g) {
     int playing = g->state >= ST_AIM && g->state <= ST_ESCAPED;
     if (playing) g->state_t++;
     else if (g->state == ST_TITLE) g->state_t++;
-    if (playing && g->ball_on && --g->ball_left <= 0) { g->ball_on = 0; g->ball_left = 0; }
+    if (playing && g->ball_on && --g->ball_left <= 0) { g->ball_on = 0; g->ball_left = 0; fish_sfx(g, SFX_BALL_END); }
     if (playing) {
         for (int i = 0; i < MAX_RIPPLES; i++)
             if (g->rip[i].age && ++g->rip[i].age > (g->rip[i].big ? 40 : 26)) g->rip[i].age = 0;
@@ -850,6 +911,7 @@ void fish_tick(struct fish *g) {
         break;
     case ST_FIGHT: update_fight(g); break;
     case ST_LANDING:
+        if (g->state_t == 3) fish_sfx(g, SFX_LEAP);
         if (g->state_t == 6 || g->state_t == 12) ripple(g, g->land_x + (g->state_t == 6 ? -6 : 7), g->land_y, 0);
         if (g->state_t >= LAND_TICKS) catch_card(g);
         break;
@@ -886,22 +948,22 @@ static void box_activate(struct fish *g) {
     g->box_msg_t = 0;
     if (r >= BOX_BACK) { g->state = ST_PAUSE; g->menu_acc = 0; return; }
     if (r < BOX_NONE) {                         /* a hook */
-        if (r != HOOK_PIN && !g->hooks[r]) { g->box_msg = 3; return; }
-        if (g->box_back == ST_FIGHT || g->box_back == ST_BITE || g->box_back == ST_LANDING || g->box_back == ST_WAIT || g->box_back == ST_CAST) { g->box_msg = 5; return; }
-        g->hook_eq = r; g->box_msg = 1; g->dirty = 1; return;
+        if (r != HOOK_PIN && !g->hooks[r]) { g->box_msg = 3; fish_sfx(g, SFX_ERROR); return; }
+        if (g->box_back == ST_FIGHT || g->box_back == ST_BITE || g->box_back == ST_LANDING || g->box_back == ST_WAIT || g->box_back == ST_CAST) { g->box_msg = 5; fish_sfx(g, SFX_ERROR); return; }
+        g->hook_eq = r; g->box_msg = 1; g->dirty = 1; fish_sfx(g, SFX_EQUIP); return;
     }
-    if (r == BOX_NONE) { g->lure_eq = 0; g->box_msg = 1; g->dirty = 1; return; }
+    if (r == BOX_NONE) { g->lure_eq = 0; g->box_msg = 1; g->dirty = 1; fish_sfx(g, SFX_EQUIP); return; }
     if (r < BOX_BALL0) {
         int k = r - BOX_LURE0;
-        if (!g->lures[k]) { g->box_msg = 3; return; }
-        g->lure_eq = k + 1; g->box_msg = 1; g->dirty = 1;
+        if (!g->lures[k]) { g->box_msg = 3; fish_sfx(g, SFX_ERROR); return; }
+        g->lure_eq = k + 1; g->box_msg = 1; g->dirty = 1; fish_sfx(g, SFX_EQUIP);
         return;
     }
     int k = r - BOX_BALL0;
-    if (!g->balls[k]) { g->box_msg = 3; return; }
-    if (g->box_back == ST_FIGHT || g->box_back == ST_BITE || g->box_back == ST_LANDING) { g->box_msg = 4; return; }
+    if (!g->balls[k]) { g->box_msg = 3; fish_sfx(g, SFX_ERROR); return; }
+    if (g->box_back == ST_FIGHT || g->box_back == ST_BITE || g->box_back == ST_LANDING) { g->box_msg = 4; fish_sfx(g, SFX_ERROR); return; }
     g->balls[k]--;
-    fish_sfx(g, SFX_PLOP);
+    fish_sfx(g, SFX_BALL_THROW);
     g->ball_on = k + 1;
     g->ball_left = ball_table[k].seconds * TICK_HZ;
     g->spawn_t = 0;
@@ -916,7 +978,8 @@ static void open_travel(struct fish *g, int back) {
 }
 
 static void travel_to(struct fish *g, int scene) {
-    if (!fish_scene_unlocked(g, scene)) { g->travel_msg_t = 0; fish_sfx(g, SFX_BACK); return; }
+    if (!fish_scene_unlocked(g, scene)) { g->travel_msg_t = 0; fish_sfx(g, SFX_LOCKED); return; }
+    fish_sfx(g, SFX_TRAVEL);
     if (scene != g->scene) { g->scene = scene; g->dirty = 1; }
     g->hooked = -1;
     for (int i = 0; i < MAX_RIPPLES; i++) g->rip[i].age = 0;
@@ -931,11 +994,12 @@ static void open_dex(struct fish *g, int back) {
 
 static void options_activate(struct fish *g) {
     switch (g->opt_sel) {
-    case OPT_WHEEL: g->wheel_speed = (g->wheel_speed + 1) % 3; g->dirty = 1; break;
-    case OPT_SOUND: g->sound_mode = (g->sound_mode + 1) % SOUND_MODES; g->dirty = 1; break;
-    case OPT_HINTS: g->hints = !g->hints; g->dirty = 1; break;
+    case OPT_WHEEL: g->wheel_speed = (g->wheel_speed + 1) % 3; g->dirty = 1; fish_sfx(g, SFX_TOGGLE); break;
+    case OPT_SOUND: g->sound_mode = fish_sound_next(g->sound_mode); g->dirty = 1; fish_sfx(g, SFX_TOGGLE); break;
+    case OPT_HINTS: g->hints = !g->hints; g->dirty = 1; fish_sfx(g, SFX_TOGGLE); break;
     case OPT_RESET:
-        if (!g->reset_armed) { g->reset_armed = 1; break; }
+        if (!g->reset_armed) { g->reset_armed = 1; fish_sfx(g, SFX_RESET_ARM); break; }
+        fish_sfx(g, SFX_RESET);
         for (int i = 0; i < MAX_SPECIES; i++) g->rec[i] = (struct record){0, 0};
         for (int i = 0; i < GEAR_LINES; i++) g->gear[i] = 0;
         g->daily_day = -1;   /* fresh challenges at the next clock read */
@@ -982,17 +1046,20 @@ void fish_press(struct fish *g) {
 static void press(struct fish *g) {
     switch (g->state) {
     case ST_TITLE:
-        if (g->title_sel == 0) open_travel(g, ST_TITLE);
+        if (g->title_sel == 0) { open_travel(g, ST_TITLE); fish_sfx(g, SFX_START); }
         else { g->opt_back = ST_TITLE; g->opt_sel = 0; g->reset_armed = 0; set_state(g, ST_OPTIONS); }
         break;
     case ST_OPTIONS: options_activate(g); break;
     case ST_AIM:
-        if (g->aim_step == 0) { g->aim_step = 1; g->aim_snap = aim_near_shadow(g); }
+        if (g->aim_step == 0) {
+            g->aim_step = 1; g->aim_snap = aim_near_shadow(g);
+            fish_sfx(g, g->aim_snap >= 0 ? SFX_AIM_LOCK : SFX_AIM_SET);
+        }
         else cast(g);
         break;
     case ST_WAIT:
         if (g->hooked >= 0) escape(g, ESC_EARLY);   /* yanked during a nibble */
-        else to_aim(g);                            /* nothing biting: reel back in */
+        else { fish_sfx(g, SFX_REEL_IN); to_aim(g); }   /* nothing biting: reel back in */
         break;
     case ST_BITE: start_fight(g); break;
     case ST_FIGHT: fight_press(g); break;
@@ -1008,12 +1075,13 @@ static void press(struct fish *g) {
     case ST_SHOP:
         if (g->shop_sel >= SHOP_BACK) { fish_back(g); break; }
         g->shop_msg = fish_shop_activate(g, g->shop_sel);
-        fish_sfx(g, g->shop_msg == 1 || g->shop_msg == 4 ? SFX_COIN : SFX_BACK);
+        fish_sfx(g, g->shop_msg == 1 ? (g->shop_sel < GEAR_LINES ? SFX_UPGRADE : SFX_COIN) : g->shop_msg == 4 ? SFX_REPAIR
+                    : g->shop_msg == 2 ? SFX_NO_COINS : SFX_ERROR);
         g->shop_msg_t = 0;
         break;
     case ST_PAUSE:
         switch (g->pause_sel) {
-        case PAUSE_RESUME: g->state = g->back_state; break;
+        case PAUSE_RESUME: g->state = g->back_state; fish_sfx(g, SFX_RESUME); break;
         case PAUSE_DAILY: g->state = ST_DAILY; g->menu_acc = 0; break;
         case PAUSE_BOX: open_box(g); break;
         case PAUSE_DEX: open_dex(g, ST_PAUSE); break;
@@ -1026,16 +1094,18 @@ static void press(struct fish *g) {
     case ST_TRAVEL: travel_to(g, g->travel_sel); break;
     case ST_BOX: box_activate(g); break;
     case ST_DAILY: g->state = ST_PAUSE; g->menu_acc = 0; break;
-    case ST_DEX: g->dex_view = !g->dex_view; g->menu_acc = 0; break;   /* Centre: rewards list and back */
+    case ST_DEX: g->dex_view = !g->dex_view; g->menu_acc = 0; fish_sfx(g, SFX_PAGE); break;   /* Centre: rewards list and back */
     default: break;
     }
 }
 
 static void back(struct fish *g);
 void fish_back(struct fish *g) {
-    int st = g->state;
+    int st = g->state, n = g->sfx_n;
     back(g);
-    if (g->state != ST_EXIT) fish_sfx(g, in_menu(st) ? SFX_BACK : SFX_SELECT);
+    if (g->state == ST_EXIT || g->sfx_n > n) return;
+    fish_sfx(g, st == ST_PAUSE && g->state != ST_PAUSE && !in_menu(g->state) ? SFX_RESUME
+                : !in_menu(st) && g->state == ST_PAUSE ? SFX_PAUSE : in_menu(st) ? SFX_BACK : SFX_SELECT);
 }
 
 static void back(struct fish *g) {
@@ -1050,7 +1120,7 @@ static void back(struct fish *g) {
     case ST_DAILY: g->state = ST_PAUSE; g->menu_acc = 0; break;
     case ST_EXIT: break;
     case ST_AIM:
-        if (g->aim_step) { g->aim_step = 0; break; }   /* Return: back to the distance */
+        if (g->aim_step) { g->aim_step = 0; fish_sfx(g, SFX_AIM_UNDO); break; }   /* Return: back to the distance */
         /* fall through */
     default:
         g->back_state = g->state;
@@ -1111,16 +1181,27 @@ static void wheel(struct fish *g, int cw) {
     case ST_AIM: {
         int step = cw * 3 * wheel_pct[g->wheel_speed] / 100;
         if (aim_near_shadow(g) >= 0) step = step / 3 ? step / 3 : (cw > 0) - (cw < 0);
+        int was = g->aim_step == 0 ? g->aim_dist : g->aim_side, snap = g->aim_snap;
         if (g->aim_step == 0) g->aim_dist = clampi(g->aim_dist + step, 0, 1000);
         else g->aim_side = clampi(g->aim_side + step, 0, 1000);
+        int now = g->aim_step == 0 ? g->aim_dist : g->aim_side;
         g->aim_snap = aim_near_shadow(g);
+        if (g->aim_snap >= 0 && g->aim_snap != snap) fish_sfx(g, SFX_AIM_LOCK);
+        else if (now != was && (g->tick_acc += now > was ? now - was : was - now) >= 40) { g->tick_acc = 0; fish_sfx(g, SFX_AIM_TICK); }
         break;
     }
     case ST_WAIT:
     case ST_BITE: {    /* clockwise reels the hook up, anticlockwise lets line out */
-        int want = g->depth_set - cw * 2 * wheel_pct[g->wheel_speed] / 100, reach = fish_depth_reach(g);
-        if (want > reach) { want = reach; if (cw < 0) g->depth_block_t = 45; }
+        int want = g->depth_set - cw * 2 * wheel_pct[g->wheel_speed] / 100, reach = fish_depth_reach(g), was = g->depth_set;
+        if (want > reach) {
+            want = reach;
+            if (cw < 0) { if (g->depth_block_t <= 0) fish_sfx(g, SFX_DEPTH_BLOCK); g->depth_block_t = 45; }
+        }
         g->depth_set = clampi(want, 0, 1000);
+        if (g->depth_set != was && (g->tick_acc += g->depth_set > was ? g->depth_set - was : was - g->depth_set) >= 30) {
+            g->tick_acc = 0;
+            fish_sfx(g, g->depth_set > was ? SFX_LINE_OUT : SFX_LINE_IN);
+        }
         break;
     }
     case ST_FIGHT:
@@ -1165,7 +1246,7 @@ void fish_input(struct fish *g, const char *s) {
     if (!parse_int(&p, &a)) return;
     if (a == KEY_CENTRE && kind == 'd') fish_press(g);
     else if (a == KEY_RETURN && kind == 'u') fish_back(g);
-    else if (a == KEY_PLAY && kind == 'u' && g->sound_mode == SOUND_TAKE) {   /* reaches us only while we have the sound */
+    else if (a == KEY_PLAY && kind == 'u' && (g->sound_mode == SOUND_TAKE || g->sound_mode == SOUND_MUSIC)) {   /* reaches us only while we have the sound */
         g->sound_mode = SOUND_JINGLES; g->dirty = 1;                    /* music back; jingles still play */
         g->music_toast_t = 90;                                /* music back; effects return from Options */
     }

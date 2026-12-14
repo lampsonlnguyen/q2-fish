@@ -102,6 +102,7 @@ void fish_set_day(struct fish *g, int day, int sec) {
     g->day_sec = sec;
     g->today = day;
     if (day == g->daily_day) return;
+    if (g->daily_day >= 0) fish_sfx(g, SFX_DAILY_NEW);   /* midnight came while fishing */
     unsigned seed = (unsigned)day * 2654435761u ^ 0x5eed1e55u;
     for (int i = 0; i < 4; i++) next(&seed);
     /* three different kinds; the species one comes up most often */

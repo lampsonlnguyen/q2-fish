@@ -170,7 +170,7 @@ static void load(void) {
                 for(int i=0;i<DAILY_COUNT;i++) g.daily[i]=io.v8.daily[i];
                 for(int i=0;i<MAX_SPECIES/32;i++) g.caught_today[i]=io.v8.caught_today[i];
             }
-            g.sound_mode=io.v8.pad[0]==1?SOUND_OFF:io.v8.pad[0]==2?SOUND_TAKE:SOUND_JINGLES;
+            g.sound_mode=io.v8.pad[0]==1?SOUND_OFF:io.v8.pad[0]==2?SOUND_TAKE:io.v8.pad[0]==3?SOUND_MUSIC:SOUND_JINGLES;
             g.dex_claimed=(unsigned short)(io.v8.pad[1]|io.v8.pad[2]<<8);
         }
     } else if(n==(long)sizeof io.v5 && io.v5.magic==SAVE_MAGIC_V5 && io.v5.check==fnv(&io.v5,sizeof io.v5-4)) {
@@ -229,7 +229,7 @@ static void save(void) {
     io.v6.check=fnv(&io.v6,sizeof io.v6-4);
     io.v8.base.magic=SAVE_MAGIC_V8; io.v8.base.check=fnv(&io.v8.base,sizeof io.v8.base-4);
     io.v8.daily_day=g.daily_day; io.v8.bonus_done=(unsigned char)g.daily_bonus_done;
-    io.v8.pad[0]=(unsigned char)(g.sound_mode==SOUND_OFF?1:g.sound_mode==SOUND_TAKE?2:0);   /* 0 over music, 1 off, 2 effects only */
+    io.v8.pad[0]=(unsigned char)(g.sound_mode==SOUND_OFF?1:g.sound_mode==SOUND_TAKE?2:g.sound_mode==SOUND_MUSIC?3:0);   /* 0 jingles, 1 off, 2 effects only, 3 game music */
     io.v8.pad[1]=(unsigned char)(g.dex_claimed&255); io.v8.pad[2]=(unsigned char)(g.dex_claimed>>8);   /* Fishpedia rewards paid */
     for(int i=0;i<DAILY_COUNT;i++) io.v8.daily[i]=g.daily[i];
     for(int i=0;i<MAX_SPECIES/32;i++) io.v8.caught_today[i]=g.caught_today[i];
@@ -354,7 +354,7 @@ static int sfx_start(char *answer) {
  * that come while it waits, and starts the worker in jingle mode ("jFD"),
  * which exits once they have played; the sound then goes straight back. */
 static unsigned char jingles[8];
-static int jingle_n;
+static int jingle_n, music_sent=-1;
 static void sound_update(u32 now) {
     int mode=g.sound_mode;
     if(mode==SOUND_JINGLES)                                     /* collect what is due */
@@ -373,7 +373,7 @@ static void sound_update(u32 now) {
     case AUDIO_ASKING: {
         char answer[96];
         unsigned n=read_text(AUDIO_FILE,answer,sizeof answer);
-        int jingle=mode==SOUND_JINGLES, want=mode==SOUND_TAKE || (jingle && jingle_n);
+        int jingle=mode==SOUND_JINGLES, want=mode==SOUND_TAKE || mode==SOUND_MUSIC || (jingle && jingle_n);
         if(n && !(answer[0]=='g'&&answer[1]=='a'&&answer[2]=='m'&&answer[3]=='e')) {
             sfx_jingle=jingle;
             if(want && sfx_start(answer)) g.audio_status=jingle?AUDIO_JINGLE:AUDIO_EFFECTS;
@@ -390,7 +390,7 @@ static void sound_update(u32 now) {
         long status=0;
         int dead=sfx_pid<=0 || sc(SYS_wait4,sfx_pid,(long)&status,1,0,0,0)==sfx_pid;
         if(dead) sfx_pid=-1;
-        int keep=jingle?mode==SOUND_JINGLES:mode==SOUND_TAKE;
+        int keep=jingle?mode==SOUND_JINGLES:mode==SOUND_TAKE||mode==SOUND_MUSIC;
         if(!keep || dead) {
             int done=jingle && dead && status==0;            /* jingles played: a normal end */
             sfx_stop();
@@ -401,8 +401,14 @@ static void sound_update(u32 now) {
         break;
     }
     }
-    if(sfx_fd>=0 && g.audio_status==AUDIO_EFFECTS && g.sfx_n)
-        sc(SYS_send,sfx_fd,(long)g.sfx_q,g.sfx_n,0x4040,0,0);  /* MSG_DONTWAIT|MSG_NOSIGNAL */
+    if(sfx_fd>=0 && g.audio_status==AUDIO_EFFECTS) {
+        int track=mode==SOUND_MUSIC?fish_music(&g):MUS_NONE;   /* the soundtrack, as the screen changes */
+        if(track!=music_sent) {
+            unsigned char b=(unsigned char)(WIRE_MUSIC|track);
+            if(sc(SYS_send,sfx_fd,(long)&b,1,0x4040,0,0)==1) music_sent=track;
+        }
+        if(g.sfx_n) sc(SYS_send,sfx_fd,(long)g.sfx_q,g.sfx_n,0x4040,0,0);  /* MSG_DONTWAIT|MSG_NOSIGNAL */
+    } else music_sent=-1;                                    /* a new worker starts silent */
     if(sfx_fd>=0 && g.audio_status==AUDIO_JINGLE && jingle_n) {
         sc(SYS_send,sfx_fd,(long)jingles,jingle_n,0x4040,0,0);
         jingle_n=0;

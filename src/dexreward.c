@@ -67,7 +67,7 @@ void fish_dex_tick(struct fish *g) {
     for (int k = 0; k < DEX_REWARDS; k++) if (g->dex_pending >> k & 1) {
         g->dex_pending &= (unsigned short)~(1u << k);
         g->dex_toast = k; g->dex_toast_t = DEX_TOAST_TICKS;
-        fish_sfx(g, k == DEX_REWARDS - 1 ? SFX_MYTHIC : SFX_DAILY);
+        fish_sfx(g, k == DEX_REWARDS - 1 ? SFX_MYTHIC : SFX_REWARD);
         return;
     }
 }

@@ -1,8 +1,12 @@
 /* Host gameplay tests: drive the game through its real input parser. */
 #include "fish.h"
 #include "clock.h"
+#include "mixer.h"
+#include "wav.h"
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Most tests cast with one Centre press, as before two-step aiming: while
@@ -508,15 +512,201 @@ int main(void) {
         assert(f.sound_mode == SOUND_JINGLES && f.music_toast_t > 0);  /* Play hands the music back */
         f.sound_mode = SOUND_OFF;
         fish_sfx(&f, SFX_CAST); assert(f.sfx_n == 0);             /* off: nothing queued */
-        f.sound_mode = SOUND_JINGLES;
-        for (int id = SFX_NONE + 1; id < SFX_COUNT; id++) {
-            static short pcm[SFX_RATE * 3];
-            int n = sfx_render(id, pcm, SFX_RATE * 3);
-            assert(n > SFX_RATE / 100 && n < SFX_RATE * 3);
-            int peak = 0;
-            for (int i = 0; i < n; i++) { int v = pcm[i] < 0 ? -pcm[i] : pcm[i]; if (v > peak) peak = v; }
-            assert(peak > 3000 && peak < 32000);
+        /* GAME MUSIC: everything, and Play hands the music back too */
+        f.sound_mode = SOUND_MUSIC; f.sfx_n = 0;
+        fish_sfx(&f, SFX_AIM_TICK); assert(f.sfx_n == 1);
+        fish_input(&f, "k u 171"); assert(f.sound_mode == SOUND_JINGLES);
+        /* Options order: JINGLES, GAME MUSIC, ALL EFFECTS, OFF */
+        int m = SOUND_JINGLES, seen = 0;
+        for (int i = 0; i < SOUND_MODES; i++) { seen |= 1 << m; m = fish_sound_next(m); }
+        assert(m == SOUND_JINGLES && seen == (1 << SOUND_MODES) - 1 && fish_sound_next(SOUND_JINGLES) == SOUND_MUSIC);
+        for (int id = 1; id < SFX_COUNT; id++) assert(!sfx_is_jingle(id) == !fish_sfx_jingle(id));
+    }
+    /* every effect is used by the game: its name is in the game's sources */
+    {
+        static const char *ids[] = { "",
+#define SFX_ID(id, file) "SFX_" #id,
+            SFX_LIST(SFX_ID)
+#undef SFX_ID
+        };
+        static char src[400000];
+        size_t n = 0;
+        const char *files[] = { "src/game.c", "src/daily.c", "src/dexreward.c" };
+        for (int k = 0; k < 3; k++) { FILE *fp = fopen(files[k], "rb"); assert(fp); n += fread(src + n, 1, sizeof src - 1 - n, fp); fclose(fp); }
+        src[n] = 0;
+        for (int id = 1; id < SFX_COUNT; id++) {
+            char want[48]; const char *p = src; int found = 0;
+            snprintf(want, sizeof want, "%s", ids[id]);
+            size_t len = strlen(want);
+            while ((p = strstr(p, want))) { char c = p[len]; if (!(c == '_' || (c >= 'A' && c <= 'Z'))) { found = 1; break; } p += len; }
+            if (!found) fprintf(stderr, "no game code plays %s\n", want);
+            assert(found);
         }
+    }
+    /* the sound files: every effect and track is a WAV the reader takes */
+    {
+        for (int id = 1; id < SFX_COUNT; id++) {
+            char path[256]; short *pcm; int ch;
+            snprintf(path, sizeof path, "sound/sfx/%s.wav", sfx_files[id]);
+            long n = wav_load(path, SFX_RATE, &pcm, &ch);
+            if (n <= 0) fprintf(stderr, "missing or unreadable: %s\n", path);
+            assert(n > SFX_RATE / 200 && n < SFX_RATE * 6 && ch == 1);
+            int peak = 0;
+            for (long i = 0; i < n; i++) { int v = abs(pcm[i]); if (v > peak) peak = v; }
+            assert(peak > 3000 && peak < 32767);
+            free(pcm);
+        }
+        for (int t = 1; t < MUS_COUNT; t++) {
+            char path[256]; struct wav w;
+            snprintf(path, sizeof path, "sound/music/%s.wav", music_files[t]);
+            assert(!wav_open(&w, path));
+            assert(w.rate == 22050 && w.channels == 1 && w.bits == 16);
+            assert(w.frames > w.rate * 15 && w.frames < w.rate * 90);       /* a 15-90 s loop */
+            float lr[2 * 1024]; double sum = 0; long got = 0; int k;
+            while ((k = wav_read(&w, lr, 1024)) > 0) { for (int i = 0; i < k; i++) sum += lr[2 * i] * lr[2 * i]; got += k; }
+            assert(got == w.frames);
+            double rms = sqrt(sum / (double)got);
+            assert(rms > 0.05 && rms < 0.3);
+            wav_close(&w);
+        }
+        /* other formats a replacement might come in: 8-bit stereo, 24-bit, float; any rate */
+        {
+            const char *tmp = "build/test-tone.wav";
+            for (int fmt = 0; fmt < 3; fmt++) {
+                int bits = fmt == 0 ? 8 : fmt == 1 ? 24 : 32, ch = fmt == 0 ? 2 : 1, rate = fmt == 0 ? 11025 : 48000;
+                int frames = rate / 2, bpf = ch * bits / 8;
+                FILE *fp = fopen(tmp, "wb"); assert(fp);
+                unsigned data = (unsigned)(frames * bpf), riff = 4 + 26 + 8 + 8 + data + 12, fmtsize = 18;
+                unsigned short tag = fmt == 2 ? 3 : 1, c16 = (unsigned short)ch, align = (unsigned short)bpf, b16 = (unsigned short)bits, ext = 0;
+                unsigned r32 = (unsigned)rate, br = (unsigned)(rate * bpf);
+                fwrite("RIFF", 1, 4, fp); fwrite(&riff, 4, 1, fp); fwrite("WAVE", 1, 4, fp);
+                fwrite("LIST", 1, 4, fp); unsigned four = 4; fwrite(&four, 4, 1, fp); fwrite("INFO", 1, 4, fp);   /* a chunk to skip */
+                fwrite("fmt ", 1, 4, fp); fwrite(&fmtsize, 4, 1, fp); fwrite(&tag, 2, 1, fp); fwrite(&c16, 2, 1, fp);
+                fwrite(&r32, 4, 1, fp); fwrite(&br, 4, 1, fp); fwrite(&align, 2, 1, fp); fwrite(&b16, 2, 1, fp); fwrite(&ext, 2, 1, fp);
+                fwrite("data", 1, 4, fp); fwrite(&data, 4, 1, fp);
+                for (int i = 0; i < frames; i++) {
+                    double v = 0.5 * sin(2 * 3.14159265 * 441 * i / rate);
+                    for (int c = 0; c < ch; c++) {
+                        double cv = c ? -v : v;
+                        if (bits == 8) { unsigned char b = (unsigned char)(128 + cv * 127); fwrite(&b, 1, 1, fp); }
+                        else if (bits == 24) { int x = (int)(cv * 8388607); fwrite(&x, 3, 1, fp); }
+                        else { float x = (float)cv; fwrite(&x, 4, 1, fp); }
+                    }
+                }
+                fclose(fp);
+                short *pcm; int got_ch;
+                long n = wav_load(tmp, SFX_RATE, &pcm, &got_ch);
+                assert(n >= SFX_RATE / 2 - 2 && n <= SFX_RATE / 2 + 2 && got_ch == ch);
+                int peak = 0, peak_r = 0;
+                for (long i = 0; i < n; i++) {
+                    int v = pcm[i * ch]; if (abs(v) > peak) peak = abs(v);
+                    if (ch == 2 && i > 10 && i < n - 10) { assert((v > 0) != (pcm[i * 2 + 1] > 0) || abs(v) < 600); if (abs(pcm[i * 2 + 1]) > peak_r) peak_r = abs(pcm[i * 2 + 1]); }
+                }
+                assert(peak > 15000 && peak < 17500);                         /* 0.5 of full scale */
+                if (ch == 2) assert(peak_r > 15000);
+                free(pcm);
+            }
+            /* not a WAV: refused, not crashed */
+            FILE *fp = fopen(tmp, "wb"); fputs("RIFF....WAVEjunk", fp); fclose(fp);
+            short *pcm; int ch; assert(wav_load(tmp, SFX_RATE, &pcm, &ch) < 0);
+            assert(wav_load("sound/sfx/no-such.wav", SFX_RATE, &pcm, &ch) < 0);
+        }
+    }
+    /* the mixer: effects, jingles one after another, the soundtrack */
+    {
+        static short out[SFX_RATE * 2 * 2];
+        mixer_init("sound/", 1);
+        mixer_settings(1.0f, 0, 0);
+        for (int id = 1; id < SFX_COUNT; id++) assert(mixer_loaded(id) > 0);
+        assert(!mixer_busy());
+        mixer_render(out, 4410);
+        for (int i = 0; i < 4410 * 2; i++) assert(out[i] == 0);                /* silence */
+        mixer_event(SFX_CAST); assert(mixer_busy());
+        mixer_render(out, 4410);
+        int peak = 0; for (int i = 0; i < 4410 * 2; i++) if (abs(out[i]) > peak) peak = abs(out[i]);
+        assert(peak > 3000);
+        for (int i = 0; i < 2 * 4410; i += 2) assert(out[i] == out[i + 1]);      /* mono effects, both sides */
+        mixer_render(out, SFX_RATE); assert(!mixer_busy());
+        mixer_event(SFX_CATCH); mixer_event(SFX_RECORD);                         /* queued, not stacked */
+        int catch_n = mixer_loaded(SFX_CATCH), rec_n = mixer_loaded(SFX_RECORD);
+        mixer_render(out, catch_n - 10); assert(mixer_busy());
+        mixer_render(out, 20); assert(mixer_busy());                             /* the record jingle now */
+        for (int left = rec_n; left > 0; left -= SFX_RATE) mixer_render(out, left < SFX_RATE ? left : SFX_RATE);
+        mixer_render(out, 10); assert(!mixer_busy());
+        mixer_event(200); mixer_event(0); assert(!mixer_busy());                 /* junk ignored */
+        /* music: fades in, switches, loops past its end, stops */
+        mixer_event(WIRE_MUSIC | MUS_LAKE); assert(mixer_music_track() == MUS_LAKE);
+        mixer_render(out, SFX_RATE);
+        double sum = 0; for (int i = SFX_RATE; i < 2 * SFX_RATE; i++) sum += (double)out[i] * out[i];
+        assert(sqrt(sum / SFX_RATE) > 800);
+        mixer_event(WIRE_MUSIC | MUS_FIGHT); assert(mixer_music_track() == MUS_FIGHT);
+        for (int s = 0; s < 30; s++) mixer_render(out, SFX_RATE);                /* the 25 s fight loop wraps */
+        sum = 0; for (int i = 0; i < 2 * SFX_RATE; i++) sum += (double)out[i] * out[i];
+        assert(sqrt(sum / SFX_RATE / 2) > 800);
+        mixer_event(WIRE_MUSIC | MUS_NONE); assert(mixer_music_track() == MUS_NONE);
+        mixer_render(out, SFX_RATE);
+        for (int i = 0; i < 2 * 1000; i++) assert(out[2 * SFX_RATE - 2000 + i] == 0);   /* faded right out */
+        /* Mono Audio and Swap L/R on a stereo source: here the mono effect stays the same both sides */
+        mixer_settings(0.5f, 1, 1); mixer_event(SFX_PLOP); mixer_render(out, 2000);
+        for (int i = 0; i < 2000; i++) assert(out[2 * i] == out[2 * i + 1]);
+        mixer_settings(1.0f, 0, 0);
+    }
+    /* which track plays where */
+    {
+        struct fish f; fish_init(&f, 21);
+        assert(fish_music(&f) == MUS_TITLE);
+        f.state = ST_AIM; f.scene = SCENE_LAKE; assert(fish_music(&f) == MUS_LAKE);
+        f.scene = SCENE_SWAMP; assert(fish_music(&f) == MUS_SWAMP);
+        f.scene = SCENE_SEA; f.state = ST_WAIT; assert(fish_music(&f) == MUS_SEA);
+        fish_set_day(&f, 20434, 23 * 3600); assert(fish_music(&f) == MUS_NIGHT);
+        fish_set_day(&f, 20434, 12 * 3600); assert(fish_music(&f) == MUS_SEA);
+        f.state = ST_FIGHT; f.hooked = 0; f.sh[0].mode = SH_HOOKED; f.sh[0].species = 0; assert(fish_music(&f) == MUS_FIGHT);
+        for (int i = 0; i < species_count; i++) if (species_table[i].legendary) { f.sh[0].species = i; break; }
+        assert(fish_music(&f) == MUS_LEGEND);
+        f.back_state = ST_FIGHT; f.state = ST_PAUSE; assert(fish_music(&f) == MUS_LEGEND);    /* paused: same track */
+        f.state = ST_SHOP; assert(fish_music(&f) == MUS_SHOP);
+        f.state = ST_DEX; assert(fish_music(&f) == MUS_DEX);
+        f.state = ST_TRAVEL; assert(fish_music(&f) == MUS_MAP);
+        f.state = ST_OPTIONS; f.opt_back = ST_TITLE; assert(fish_music(&f) == MUS_TITLE);
+    }
+    /* the game makes the new sounds where they belong */
+    {
+        struct fish f; fish_init(&f, 33);
+        f.sound_mode = SOUND_MUSIC; f.state = ST_AIM; f.aim_step = 0; f.sfx_n = 0;
+        for (int i = 0; i < MAX_SHADOWS; i++) f.sh[i].mode = SH_EMPTY;
+        raw_aim = 1;
+        fish_input(&f, "w -60");
+        int has = 0; for (int i = 0; i < f.sfx_n; i++) has |= f.sfx_q[i] == SFX_AIM_TICK;
+        assert(has);
+        f.sfx_n = 0; fish_input(&f, "k d 218"); assert(f.sfx_n == 1 && f.sfx_q[0] == SFX_AIM_SET);
+        f.sfx_n = 0; fish_input(&f, "k u 170"); assert(f.sfx_n == 1 && f.sfx_q[0] == SFX_AIM_UNDO);
+        fish_input(&f, "k d 218"); f.sfx_n = 0; fish_input(&f, "k d 218");
+        assert(f.state == ST_CAST && f.sfx_q[0] == SFX_CAST);
+        raw_aim = 0;
+        ticks(&f, 20); assert(f.state == ST_WAIT);
+        f.sfx_n = 0; fish_input(&f, "w 200");                                     /* line out: deeper */
+        has = 0; for (int i = 0; i < f.sfx_n; i++) has |= f.sfx_q[i] == SFX_LINE_OUT;
+        assert(has);
+        f.sfx_n = 0; fish_input(&f, "w -200");
+        has = 0; for (int i = 0; i < f.sfx_n; i++) has |= f.sfx_q[i] == SFX_LINE_IN;
+        assert(has);
+        ticks(&f, 50); f.sfx_n = 0; fish_input(&f, "w 4000"); fish_input(&f, "w 4000");   /* past the weight's reach */
+        has = 0; for (int i = 0; i < f.sfx_n; i++) has |= f.sfx_q[i] == SFX_DEPTH_BLOCK;
+        assert(has);
+        f.sfx_n = 0; f.hooked = -1; fish_input(&f, "k d 218"); assert(f.sfx_q[0] == SFX_REEL_IN && f.state == ST_AIM);
+        f.sfx_n = 0; fish_input(&f, "k u 170"); assert(f.state == ST_PAUSE && f.sfx_q[0] == SFX_PAUSE);
+        f.sfx_n = 0; fish_input(&f, "k u 170"); assert(f.state == ST_AIM && f.sfx_q[0] == SFX_RESUME);
+        f.coins = 0; fish_open_shop(&f); f.shop_sel = 0; f.sfx_n = 0;
+        fish_input(&f, "k d 218"); assert(f.shop_msg == 2 && f.sfx_q[0] == SFX_NO_COINS && f.sfx_n == 1);
+        f.coins = 100000; f.sfx_n = 0; fish_input(&f, "k d 218"); assert(f.shop_msg == 1 && f.sfx_q[0] == SFX_UPGRADE);
+        f.shop_sel = SHOP_LURE0; f.sfx_n = 0; fish_input(&f, "k d 218"); assert(f.sfx_q[0] == SFX_COIN);
+        fish_input(&f, "k u 170");
+        f.state = ST_TRAVEL; f.travel_back = ST_PAUSE; f.travel_sel = SCENE_SWAMP; f.sfx_n = 0;
+        for (int i = 0; i < MAX_SPECIES; i++) f.rec[i].count = 0;
+        fish_input(&f, "k d 218"); assert(f.sfx_q[0] == SFX_LOCKED && f.state == ST_TRAVEL);
+        f.travel_sel = SCENE_LAKE; f.sfx_n = 0; fish_input(&f, "k d 218"); assert(f.sfx_q[0] == SFX_TRAVEL && f.state == ST_AIM);
+        f.state = ST_OPTIONS; f.opt_back = ST_PAUSE; f.opt_sel = OPT_HINTS; f.sfx_n = 0;
+        fish_input(&f, "k d 218"); assert(f.sfx_q[0] == SFX_TOGGLE && f.sfx_n == 1);
     }
 
     /* time of day and seasons */

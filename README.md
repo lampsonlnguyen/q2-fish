@@ -23,7 +23,7 @@ Only the clickwheel and the two centre buttons play the game. Play/Pause and the
 | Clickwheel | Move up/down on the title menu; other menus; aim the cast; **reel** on the catch meter (clockwise lifts the bar) |
 | Centre | Start, set the cast distance then cast, strike, select, buy |
 | Return | Pause menu (Resume, Daily Challenges, Tackle Box, Fishpedia, Tackle Shop, Travel, Options, Title screen); back out of a screen; quit from the title |
-| Play/Pause, Previous, Next | Your music, as everywhere on Q2 Pod. With Sound on ALL EFFECTS they reach the game: then Play/Pause gives the music back |
+| Play/Pause, Previous, Next | Your music, as everywhere on Q2 Pod. With Sound on GAME MUSIC or ALL EFFECTS they reach the game: then Play/Pause gives the music back |
 
 Touch is not used.
 
@@ -381,19 +381,33 @@ New challenges arrive at your local midnight. The Q2's clock runs in UTC and Q2 
 
 ## Sound
 
-Fishing has 21 sound effects, all synthesised in code (no sample files): cast whoosh, bobber plop, nibble ticks, the bite and strike, a reel ratchet that clicks as you turn the wheel, QTE prompts and Perfect/Good/Miss stings, jump splash, line snap, the escape, catch, new-entry and mythic jingles, coin, menu move/select/back, and the daily-challenge fanfare. Listen to all of them: [docs/sfx/all-effects.wav](docs/sfx/all-effects.wav).
+Fishing has its own soundtrack (12 loops) and 66 sound effects, one for every action: aiming ticks and the lock-on ping, the cast, the plop, line out and line in as you set the depth, the hook settling, nibbles and the bite, the strike, reel clicks, line strain, each fight challenge (leap, run, reel now, tug-of-war), the leap out of the water, jingles for a catch, a new entry, a new record, a treble bonus, a legendary, a reward and a new location, and every shop, tackle box, travel and menu action.
+
+Every sound is a WAV file in [`sound/`](sound/) and on the card in `.fish/sound/`, so any of them can be replaced: drop in your own WAV with the same name (8, 16, 24 or 32-bit PCM or 32-bit float, mono or stereo, any sample rate; effects up to a minute). Nothing needs rebuilding.
+
+| Music (`sound/music/`) | Plays |
+| --- | --- |
+| `title.wav` | title screen and its Options |
+| `sunset-lake.wav`, `pine-river.wav`, `coral-bay.wav`, `lily-pond.wav`, `cypress-swamp.wav` | fishing at each location by day |
+| `night.wav` | fishing anywhere at night |
+| `fight.wav` | reeling a fish in |
+| `legendary-fight.wav` | reeling a legendary in |
+| `tackle-shop.wav`, `fishpedia.wav`, `travel-map.wav` | those screens |
+
+The pause menu, tackle box and daily challenges keep the track that was playing. Each track picks up where it left off when you come back to it, crossfades on a change, loops at its end, and dips under a jingle. The effects' names are listed in [`src/sfx.h`](src/sfx.h) with when each plays.
 
 | Options → Sound | What happens |
 | --- | --- |
-| **JINGLES** (default) | Your music keeps playing and Play/Pause/Prev/Next keep controlling it. For the big moments (a catch, a new Fishpedia entry, a legendary, a daily challenge or Fishpedia reward) the game takes the sound, plays the jingle and gives it straight back: the music pauses for a second or two and carries on from where it was. Other effects are skipped. |
-| **ALL EFFECTS** | The game keeps the sound and plays every effect (reel clicks, splashes, menus...). The music pauses; Play/Pause brings it back and switches to JINGLES. |
-| **OFF** | No effects; the music is never touched. |
+| **JINGLES** (default) | Your music keeps playing and Play/Pause/Prev/Next keep controlling it. For the big moments (a catch, a new Fishpedia entry, a record, a legendary showing up or landed, a daily challenge, a reward, a new location) the game takes the sound, plays the jingle and gives it straight back: the music pauses for a second or two and carries on from where it was. Other effects are skipped. |
+| **GAME MUSIC** | The game keeps the sound and plays its soundtrack and every effect. Your music pauses; Play/Pause brings it back and switches to JINGLES. |
+| **ALL EFFECTS** | Every effect, no soundtrack. Your music pauses; Play/Pause brings it back and switches to JINGLES. |
+| **OFF** | No sound; your music is never touched. |
 
-JINGLES and ALL EFFECTS need a Q2 Pod with the `audio2` capability; on older firmware Options says so and the game stays silent. Leaving the game always gives the sound back.
+JINGLES, GAME MUSIC and ALL EFFECTS need a Q2 Pod with the `audio2` capability; on older firmware Options says so and the game stays silent. Leaving the game always gives the sound back.
 
 Why not effects over the music? The music player holds the output (jack, Bluetooth or USB), and none of them takes a second stream, so a game can only play by pausing the music. JINGLES does what QUIIZ does for its cues, but only for the few moments worth the pause.
 
-How it works: `q2app` has `audio=2`, so the game starts without the sound. To play, the game writes `game` to `/tmp/q2-fish.audio`; Q2 Pod pauses the music and answers with the output device (and the volume on Bluetooth/USB). The game then starts `.fish/q2-fish-sfx`, a small worker linked against the Q2's own glibc and alsa-lib, and sends it one byte per effect over a socket. The worker renders every effect into memory once at startup and mixes up to six at a time. In ALL EFFECTS it runs until the game closes the socket; in JINGLES (`jFD`) it exits 0.4 s after the last jingle, and any jingle that comes while the game is asking or playing joins it. The game then writes `music`, and Q2 Pod resumes the music from its place. The worker and its synth are written from scratch against Q2 Pod's documented contract (`docs/internals.md`), so the project stays MIT.
+How it works: `q2app` has `audio=2`, so the game starts without the sound. To play, the game writes `game` to `/tmp/q2-fish.audio`; Q2 Pod pauses the music and answers with the output device (and the volume on Bluetooth/USB). The game then starts `.fish/q2-fish-sfx`, a small worker linked against the Q2's own glibc and alsa-lib, and sends it one byte per effect (and one per music change) over a socket. The worker loads the effects' WAVs into memory, streams the music from its WAV, and mixes up to eight effects and two tracks (for the crossfade) at a time, resampled to 44.1 kHz; jingles queue so two never play over each other. In GAME MUSIC and ALL EFFECTS it runs until the game closes the socket; in JINGLES (`jFD`) it exits 0.4 s after the last jingle, and any jingle that comes while the game is asking or playing joins it. The game then writes `music`, and Q2 Pod resumes the music from its place. The worker and its mixer are written from scratch against Q2 Pod's documented contract (`docs/internals.md`), so the project stays MIT.
 
 ## Roadmap
 
@@ -406,7 +420,8 @@ Done
 - [x] Rod durability and repair, one-use lures and bait balls, legendaries and Nessy
 - [x] Six legendaries: a five-star one per location and the roaming four-star Magical Carp; Epic and Legendary tiers
 - [x] Daily challenges with coin and item rewards, local-midnight reset
-- [x] Sound: 21 synthesised effects through Q2 Pod's `audio=2` hand-over; JINGLES pauses the music only for the big moments
+- [x] Sound: Q2 Pod's `audio=2` hand-over; JINGLES pauses the music only for the big moments
+- [x] Soundtrack (12 loops) and 66 effects as replaceable WAV files, made by `tools/sound.py`; GAME MUSIC mode
 - [x] Time of day and seasons: graded scenes, night/dawn/dusk fish, seasonal fish
 - [x] Fishpedia completion rewards
 - [x] Depth: set the hook's depth with the wheel; fish keep to shallow, mid or deep water; weights (rod-limited) decide how deep you can go
@@ -416,7 +431,7 @@ Next
 
 - [ ] **Play-test on a Q2**: wheel feel, catch-meter and QTE difficulty, rod wear, prices, time-of-day colours, effect levels
 - [x] Release pipeline: `VERSION` on main publishes `v<VERSION>` with the zip; a dashed version is a pre-release
-- [ ] **Beta test** (v0.9.0-beta.7, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
+- [ ] **Beta test** (v0.9.0-beta.9, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
 
 Later
 
@@ -425,7 +440,7 @@ Later
 
 ## Adding a fish
 
-Every species lives in [`data/species.py`](data/species.py): name, location, rarity, spawn weight, size range, shadow class, meter behaviour, difficulty, value, the baits it bites on, catch line and historical sprite design metadata (not used to render sprites). Mythic fish have rarity 5 and weight 0 (they only arrive as special spawns). Nessy is a special exception: rarity 4 and weight 0, with its own rarer spawn roll. Append new fish at the end: saves store records by position.
+Every species lives in [`data/species.py`](data/species.py): name, location, rarity, spawn weight, size range, shadow class, meter behaviour, difficulty, value, the baits it bites on, catch line and historical sprite design metadata (not used to render sprites). Legendaries (`LEGENDARIES` in the file) have weight 0: they only arrive as special spawns. Nessy is a special exception: rarity 4 and weight 0, with its own rarer spawn roll. Append new fish at the end: saves store records by position.
 
 The sprites are 16-bit-style pixel art, 30 to 130 px across, drawn from hand-written specs: fish from a body template in [`tools/fish16_specs.py`](tools/fish16_specs.py) (body shape, fins, tail, colours and patterns per species) and everything else (eels, crabs, shells, frogs, turtles, mammals, junk) in [`tools/fish16_critters.py`](tools/fish16_critters.py). [`tools/fish16.py`](tools/fish16.py) draws each one 4x oversized, brings it down to size, and finishes it with a small palette, light from above, a self-coloured outline and an eye glint. The PNGs in `art/fish/` are the result and what the game builds from; a hand-made PNG can replace any of them (Magical Carp is one). The Fishpedia grid uses build-time thumbnails; elsewhere big sprites are drawn 1:1 and small ones doubled.
 
@@ -452,7 +467,7 @@ sudo apt-get install -y git clang lld gcc make python3 python3-pil zip unzip fil
 make check         # host gameplay tests
 make               # dist/q2-fish.zip (game + sound worker when a Q2 sysroot is present)
                    # releases: set VERSION (0.9.0-beta.2, 1.0.0...) on main; CI tags and publishes it
-make sfx-preview   # docs/sfx/all-effects.wav
+make sounds        # remake every WAV in sound/ (python3 tools/sound.py NAME... for just those; needs numpy, scipy)
 make screenshots   # docs/screenshots/*.png from the host renderer
 make docs          # README sheets: docs/gameplay.png, challenges.png, daily.png, items.png, mythic*.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
 ```
@@ -469,7 +484,7 @@ The sound worker links the Q2's glibc and alsa-lib, so it needs a sysroot made f
 | Input | Q2 Pod datagrams on `/tmp/q2-fish.input.sock`: wheel, Centre (218), Return (170); Play (171) while the game has the sound |
 | Clock | Q2 RTC (UTC) + `TIMEZONE=` index from `/mnt/data/config.ini`, mapped with DST rules in `src/clock.c`: daily challenges, time of day, seasons |
 | Save | `.fish/state`, version 8, checksummed, temp file + rename |
-| Sound | `audio=2` hand-over (per jingle, or for the whole game); `q2-fish-sfx` worker (dynamic, Q2 glibc + alsa-lib), 44.1 kHz stereo, 6-voice mixer, effects synthesised in `src/sfx_synth.c` |
+| Sound | `audio=2` hand-over (per jingle, or for the whole game); `q2-fish-sfx` worker (dynamic, Q2 glibc + alsa-lib), 44.1 kHz stereo; 8 effect voices plus streamed, crossfaded music from the WAVs in `sound/` (`src/mixer.c`, `src/wav.c`) |
 | Art | PNGs converted at build time by `tools/gen_assets.py` (palette + RLE for full screens) |
 
 ```text
@@ -482,8 +497,12 @@ src/dexreward.c     Fishpedia completion rewards
 src/clock.c         time zone index -> local day, DST, hemisphere
 src/render.c        renderer, pixel font, UI, time-of-day grading
 src/platform_q2.c   startup, framebuffer, input socket, saves, sound hand-over
-src/sfx_synth.c     the 21 effects, synthesised (no libm)
-src/sfx_worker.c    q2-fish-sfx: ALSA output and mixer
+src/sfx.h           every effect and music track, by file name
+src/mixer.c         the worker's mixer: effects, jingle queue, music streaming and crossfades
+src/wav.c           WAV reader (PCM 8-32 bit, float, any rate)
+src/sfx_worker.c    q2-fish-sfx: ALSA output
+sound/sfx, music    the WAV files (replaceable)
+tools/sound.py      makes them: soundlib.py (synth), songs.py (the 12 tracks), sfx_designs.py (effects)
 src/sfx_crt.c       q2-fish-sfx program entry
 tests/              host gameplay tests and screenshot renderer
 .github/workflows/  CI: tests, Q2 build, V1.36 sysroot for the sound worker, package checks

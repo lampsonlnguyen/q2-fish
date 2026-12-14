@@ -1311,7 +1311,7 @@ static void options_screen(canvas c, const struct fish *g) {
         text(c, 60, ry + 10, labels[i], 2, 0xffffff);
         const char *v = 0;
         if (i == OPT_WHEEL) v = speed[g->wheel_speed];
-        static const char *mode[SOUND_MODES] = { "JINGLES", "ALL EFFECTS", "OFF" };
+        static const char *mode[SOUND_MODES] = { "JINGLES", "ALL EFFECTS", "OFF", "GAME MUSIC" };
         if (i == OPT_SOUND) v = mode[g->sound_mode];
         if (i == OPT_HINTS) v = g->hints ? "ON" : "OFF";
         if (v) text(c, 316 - text_w(v, 2), ry + 10, v, 2, 0xffe070);
@@ -1323,6 +1323,7 @@ static void options_screen(canvas c, const struct fish *g) {
         else if (g->sound_mode == SOUND_JINGLES && g->audio_status != AUDIO_OLD_FIRMWARE) note = "MUSIC PAUSES A MOMENT FOR CATCH JINGLES.";
         else if (g->audio_status == AUDIO_OLD_FIRMWARE) { note = "SOUND NEEDS A NEWER Q2 POD"; warn = 1; }
         else if (g->audio_status == AUDIO_FAILED) { note = "COULDN'T OPEN THE SOUND. MUSIC KEEPS PLAYING."; warn = 1; }
+        else if (g->sound_mode == SOUND_MUSIC) note = "GAME SOUNDTRACK. PLAY/PAUSE: YOUR MUSIC BACK.";
         else note = "MUSIC PAUSES. PLAY/PAUSE BRINGS IT BACK.";
     }
     if (note) text_c(c, WIDTH / 2, 274, note, 1, warn ? 0xffa080 : 0xbfe8ff);

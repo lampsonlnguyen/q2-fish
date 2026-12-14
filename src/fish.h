@@ -1,6 +1,7 @@
 #pragma once
 #include "assets.h"
 #include "sfx.h"
+struct fish;
 
 enum { WIDTH = 375, HEIGHT = 320, TICK_HZ = 30, MAX_SPECIES = 256, MAX_SHADOWS = 6, MAX_RIPPLES = 10 };
 enum { KEY_CENTRE = 218, KEY_RETURN = 170 };
@@ -75,12 +76,15 @@ struct shadow {
 struct ripple { float x, y; int age, big; };
 
 /* Options > Sound. JINGLES: the music keeps the sound and its buttons; for a
- * big moment (a catch, a new entry, a mythic, a reward) the game takes the
+ * big moment (a catch, a new entry, a legendary, a reward) the game takes the
  * sound, plays the jingle and gives it straight back, so the music pauses
- * for a few seconds (as QUIIZ does for its cues). ALL EFFECTS: the game keeps
- * the sound and plays everything; the music pauses. OFF. Q2 Pod has no way
- * yet to mix a game's sound over the music. */
-enum sound_mode { SOUND_JINGLES, SOUND_TAKE, SOUND_OFF, SOUND_MODES };
+ * for a few seconds (as QUIIZ does for its cues). GAME MUSIC: the game keeps
+ * the sound and plays its own soundtrack and every effect; the player's music
+ * pauses. EFFECTS: every effect, no soundtrack. OFF. Q2 Pod has no way yet to
+ * mix a game's sound over the music. (The values are the save's order.) */
+enum sound_mode { SOUND_JINGLES, SOUND_TAKE, SOUND_OFF, SOUND_MUSIC, SOUND_MODES };
+int fish_sound_next(int mode);    /* Options order: JINGLES, GAME MUSIC, EFFECTS, OFF */
+int fish_music(const struct fish *);   /* the soundtrack for what is on screen (enum music) */
 enum audio_status { AUDIO_MUSIC, AUDIO_ASKING, AUDIO_EFFECTS, AUDIO_JINGLE, AUDIO_OLD_FIRMWARE, AUDIO_FAILED };
 int fish_sfx_jingle(int id);   /* worth pausing the music for */
 enum { KEY_PLAY = 171, KEY_PREV = 222, KEY_NEXT = 223 };
@@ -187,8 +191,10 @@ struct fish {
     /* sound: effects queued for the platform, which sends them to the worker */
     int sound_mode;                    /* enum sound_mode */
     int audio_status;                  /* set by the platform: enum audio_status */
-    unsigned char sfx_q[16];
+    unsigned char sfx_q[32];
     int sfx_n, reel_click, music_toast_t;
+    int tick_acc;                      /* wheel units toward the next aim or line tick */
+    int sink_moved;                    /* how far the hook has moved since it last settled */
     int dirty, save_failed;
 };
 

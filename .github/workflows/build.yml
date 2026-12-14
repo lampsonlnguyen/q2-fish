@@ -39,6 +39,8 @@ jobs:
           file dist/.fish/q2-fish-sfx | grep -E 'ELF 32-bit LSB.*MIPS.*dynamically linked.*ld-linux-mipsn8'
           unzip -l dist/q2-fish.zip | grep -F '.fish/q2-fish-sfx'
           readelf -d dist/.fish/q2-fish-sfx | grep -F 'libasound.so.2'
+          unzip -l dist/q2-fish.zip | grep -F '.fish/sound/music/title.wav'
+          unzip -l dist/q2-fish.zip | grep -F '.fish/sound/sfx/cast.wav'
       - uses: actions/upload-artifact@v6
         with:
           name: q2-fish-card-app
