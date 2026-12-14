@@ -68,18 +68,25 @@ sheet([shot(n) for n in ("06a-jump", "06b-run", "06c-sprint", "06d-tug", "06e-pe
 sheet([shot(n) for n in ("13b-shop-lures", "13c-shop-balls", "19-tackle-box", "19b-tackle-box-ball", "20-bait-ball", "13-shop")],
       ["Shop: lures", "Shop: bait balls and rod repair", "Tackle box: equip a lure", "Tackle box: throw a bait ball",
        "Bait ball in the water (timer in the top bar)", "Shop: gear"], 3, OUT / "items.png")
-# mythic fish
-myth = [s for s in SPECIES if s["rarity"] == 5]
-sheet([shot("21-mythic-shadow"), shot("22-mythic-caught")], ["A mythic shadow glints (and spouts)", "Mythic catch"], 2, OUT / "mythic.png")
-ims = [Image.open(ROOT / f"art/fish/{s['id']}.png").convert("RGBA") for s in myth]
-cell_w = max(i.width for i in ims) * 3 + 24
-canvas = Image.new("RGB", (cell_w * len(ims), max(i.height for i in ims) * 3 + 60), BG)
+# the six legendaries
+myth = sorted([s for s in SPECIES if s["legendary"]], key=lambda s: (s["rarity"] == 4, HABITATS.index(s["habitat"])))
+sheet([shot("21-mythic-shadow"), shot("22-mythic-caught"), shot("22b-legendary-carp")], ["A legendary shadow glints", "Legendary catch", "The Magical Carp, anywhere"], 3, OUT / "mythic.png")
+ims = []
+for s in myth:
+    im = Image.open(ROOT / f"art/fish/{s['id']}.png").convert("RGBA")
+    ims.append(im.crop(im.getbbox()))
+k2 = [max(1, min(2, 150 // max(i.width, i.height))) for i in ims]
+cell_w = max(max(i.width * k for i, k in zip(ims, k2)) + 24, 230)
+canvas = Image.new("RGB", (cell_w * 3, (max(i.height * k for i, k in zip(ims, k2)) + 60) * 2), BG)
 d = ImageDraw.Draw(canvas)
+row_h = canvas.height // 2
 for k, (im, sp) in enumerate(zip(ims, myth)):
-    big = im.resize((im.width * 3, im.height * 3), Image.NEAREST)
-    x = k * cell_w + (cell_w - big.width) // 2
-    canvas.paste(big, (x, 12), big)
-    d.text((k * cell_w + 12, canvas.height - 40), f"{sp['name']} ({dict(zip(HABITATS, HABITAT_NAMES))[sp['habitat']]})", fill=GOLD, font=font(16))
+    big = im.resize((im.width * k2[k], im.height * k2[k]), Image.NEAREST)
+    cx, cy = (k % 3) * cell_w, (k // 3) * row_h
+    canvas.paste(big, (cx + (cell_w - big.width) // 2, cy + 12 + (row_h - 60 - big.height) // 2), big)
+    where = "anywhere" if sp["id"] == "magicalcarp" else dict(zip(HABITATS, HABITAT_NAMES))[sp["habitat"]]
+    d.text((cx + 12, cy + row_h - 46), sp["name"], fill=GOLD, font=font(16))
+    d.text((cx + 12, cy + row_h - 26), f"{where}, {'*' * sp['rarity']}", fill=(200, 220, 235), font=font(14))
 canvas.save(OUT / "mythic-fish.png")
 # daily challenges
 sheet([shot(n) for n in ("23-daily", "24-daily-done", "25-pause-daily")],

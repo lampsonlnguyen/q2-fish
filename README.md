@@ -92,7 +92,7 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Crappie | Medium | 15–32 cm | Common | 14 | worm, spinner | any time |
 | Common Carp | Large | 35–80 cm | Common | 24 | no lure, dough | any time |
 | Largemouth Bass | Large | 25–60 cm | Uncommon | 40 | worm, spinner | any time |
-| Golden Koi | Large | 40–90 cm | Legendary | 500 | dough | any time |
+| Golden Koi | Large | 40–90 cm | Epic | 500 | dough | any time |
 | Bitterling | Tiny | 4–9 cm | Common | 9 | no lure, worm | any time |
 | Goldfish | Tiny | 5–15 cm | Uncommon | 13 | no lure, dough | any time |
 | Pop-eyed Goldfish | Tiny | 8–16 cm | Rare | 130 | dough, worm | any time |
@@ -100,7 +100,7 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Crucian Carp | Small | 15–35 cm | Common | 16 | no lure, dough, worm | any time |
 | Killifish | Tiny | 2–5 cm | Uncommon | 30 | no lure, worm | any time |
 | Giant Snakehead | Very large | 50–100 cm | Rare | 550 | spinner | dawn, dusk · spring, summer, autumn |
-| Magical Carp | Large | 35–65 cm | Legendary | 1800 | dough | any time |
+| Magical Carp | Large | 35–65 cm | **Legendary** (4★, every location) | 2500 | worm dough shrimp | any time |
 | Pond Turtle | Medium | 15–35 cm | Uncommon | 130 | worm, dough | day · spring, summer, autumn |
 | Old Boot | Small | 15–30 cm | Common | 1 | no lure, worm, dough | any time |
 
@@ -117,15 +117,15 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Freshwater Goby | Small | 5–12 cm | Common | 40 | no lure, worm | any time |
 | Cherry Salmon | Medium | 25–50 cm | Uncommon | 100 | worm, spinner | any time · spring, summer |
 | Char | Medium | 30–60 cm | Rare | 380 | spinner | any time · autumn, winter |
-| Golden Trout | Medium | 30–60 cm | Legendary | 1500 | spinner | dawn, day · spring |
+| Golden Trout | Medium | 30–60 cm | Epic | 1500 | spinner | dawn, day · spring |
 | Salmon | Large | 60–100 cm | Uncommon | 70 | spinner, shrimp | any time · autumn |
 | King Salmon | Huge | 80–150 cm | Rare | 180 | spinner, big game | any time · summer, autumn |
 | Piranha | Small | 15–30 cm | Rare | 250 | spinner | any time · summer |
 | Angelfish | Small | 8–15 cm | Uncommon | 300 | worm | any time |
-| Arowana | Large | 50–100 cm | Legendary | 1000 | spinner | any time · summer, autumn |
+| Arowana | Large | 50–100 cm | Epic | 1000 | spinner | any time · summer, autumn |
 | Sturgeon | Huge | 100–250 cm | Rare | 1000 | dough, big game | dawn, dusk, night |
 | Gar | Huge | 100–200 cm | Rare | 600 | spinner, big game | dawn, day, dusk |
-| Dorado | Very large | 50–100 cm | Legendary | 1500 | spinner | day · summer |
+| Dorado | Very large | 50–100 cm | Epic | 1500 | spinner | day · summer |
 | Rusty Can | Tiny | 8–15 cm | Common | 1 | no lure, worm, dough | any time |
 
 **Coral Bay** (25)
@@ -146,11 +146,11 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Moray Eel | Narrow | 60–150 cm | Rare | 200 | jig | dusk, night |
 | Ribbon Eel | Narrow | 70–130 cm | Uncommon | 60 | shrimp | any time |
 | Tuna | Huge | 100–250 cm | Rare | 700 | jig, big game | dawn, day · summer, autumn |
-| Blue Marlin | Huge | 150–400 cm | Legendary | 1000 | big game | dawn, day · summer |
+| Blue Marlin | Huge | 150–400 cm | Epic | 1000 | big game | dawn, day · summer |
 | Ocean Sunfish | Fin | 100–300 cm | Rare | 400 | jig, big game | day · summer |
 | Hammerhead Shark | Fin | 200–400 cm | Rare | 800 | big game | any time · summer |
-| Great White Shark | Fin | 300–600 cm | Legendary | 1500 | big game | any time · autumn |
-| Oarfish | Huge | 300–800 cm | Legendary | 900 | big game | night · winter |
+| Great White Shark | Fin | 300–600 cm | Epic | 1500 | big game | any time · autumn |
+| Oarfish | Huge | 300–800 cm | Epic | 900 | big game | night · winter |
 | Blue Tang | Small | 12–30 cm | Uncommon | 110 | shrimp | day |
 | Red Crab | Small | 8–22 cm | Uncommon | 125 | shrimp, jig | any time |
 | Moon Jellyfish | Medium | 12–40 cm | Uncommon | 90 | no lure, shrimp | dusk, night · summer, autumn |
@@ -178,35 +178,35 @@ Shared habitats use a single Fishpedia record. Mammals, reptiles and birds are f
 | Axolotl | pond, lake | Rare | 350 | worm shrimp |
 | Newt | pond, swamp | Uncommon | 85 | worm |
 | Red-eared Slider | pond, lake, swamp | Uncommon | 125 | worm dough |
-| Platypus | river, pond | Legendary | 1200 | shrimp spinner |
+| Platypus | river, pond | Epic | 1200 | shrimp spinner |
 | River Otter | river, lake, swamp | Rare | 600 | spinner shrimp |
-| Nile Crocodile | swamp, river | Legendary | 2500 | biggame |
-| Hippopotamus | swamp, river | Legendary | 3000 | biggame |
+| Nile Crocodile | swamp, river | Epic | 2500 | biggame |
+| Hippopotamus | swamp, river | Epic | 3000 | biggame |
 | Spectacled Caiman | swamp, river | Rare | 850 | biggame |
 | Mudpuppy | lake, river, swamp | Uncommon | 115 | worm shrimp |
-| Electric Eel | river, swamp | Legendary | 1800 | biggame spinner |
+| Electric Eel | river, swamp | Epic | 1800 | biggame spinner |
 | Freshwater Eel | river, lake, swamp | Rare | 300 | worm spinner |
 | Mudskipper | swamp, sea | Uncommon | 110 | worm shrimp |
-| Bottlenose Dolphin | sea | Legendary | 1700 | biggame |
-| Orca | sea | Legendary | 4500 | biggame |
+| Bottlenose Dolphin | sea | Epic | 1700 | biggame |
+| Orca | sea | Epic | 4500 | biggame |
 | Common Octopus | sea | Uncommon | 230 | jig shrimp |
-| Giant Pacific Octopus | sea | Legendary | 2500 | jig biggame |
+| Giant Pacific Octopus | sea | Epic | 2500 | jig biggame |
 | Pink Shrimp | sea | Common | 25 | plain shrimp |
 | American Lobster | sea | Rare | 450 | shrimp jig |
 | Oyster | sea | Uncommon | 65 | plain shrimp |
 | Hard Clam | sea | Common | 25 | plain shrimp |
 | Harbor Seal | sea | Rare | 700 | biggame |
 | Little Penguin | sea | Rare | 550 | shrimp jig |
-| Nessy | lake | Legendary | 2800 | biggame |
+| Nessy | lake | Epic | 2800 | biggame |
 | Sea Otter | sea | Rare | 800 | shrimp jig |
 | Banded Sea Snake | sea | Rare | 500 | jig shrimp |
 | Conger Eel | sea | Rare | 550 | jig biggame |
 | Mantis Shrimp | sea | Rare | 380 | shrimp jig |
 | Scallop | sea | Uncommon | 90 | plain shrimp |
 | Green Sea Turtle | sea | Rare | 600 | shrimp jig |
-| Walrus | sea | Legendary | 2500 | biggame |
-| Manatee | sea, swamp | Legendary | 1900 | biggame |
-| Narwhal | sea | Legendary | 2900 | biggame |
+| Walrus | sea | Epic | 2500 | biggame |
+| Manatee | sea, swamp | Epic | 1900 | biggame |
+| Narwhal | sea | Epic | 2900 | biggame |
 
 
 ### Freshwater and marine expansion (32 new entries)
@@ -227,7 +227,7 @@ Shared habitats use a single Fishpedia record. Mammals, reptiles and birds are f
 | Fiddler Crab | swamp, sea | Common | 22 | plain shrimp |
 | Blue Crab | river, swamp, sea | Uncommon | 120 | shrimp jig |
 | Hermit Crab | sea | Common | 30 | plain shrimp |
-| Red King Crab | sea | Legendary | 1800 | jig biggame |
+| Red King Crab | sea | Epic | 1800 | jig biggame |
 | Spiny Lobster | sea | Rare | 400 | shrimp jig |
 | Horseshoe Crab | sea | Rare | 320 | shrimp jig |
 | Krill | sea | Common | 9 | plain shrimp |
@@ -240,31 +240,35 @@ Shared habitats use a single Fishpedia record. Mammals, reptiles and birds are f
 | Abalone | sea | Rare | 230 | shrimp jig |
 | Queen Conch | sea | Uncommon | 110 | shrimp |
 | Cuttlefish | sea | Rare | 300 | jig shrimp |
-| Chambered Nautilus | sea | Legendary | 850 | jig shrimp |
+| Chambered Nautilus | sea | Epic | 850 | jig shrimp |
 | Stingray | sea, river | Rare | 540 | shrimp jig |
-| Manta Ray | sea | Legendary | 2300 | biggame |
-| Giant Salamander | river | Legendary | 1200 | worm biggame |
+| Manta Ray | sea | Epic | 2300 | biggame |
+| Giant Salamander | river | Epic | 1200 | worm biggame |
 | Greater Siren | swamp, pond | Rare | 310 | worm shrimp |
 
-Magical Carp replaces Balloon Fish at the same save index, retaining catch counts and size records. Its shimmering violet scales and golden flowing fins distinguish it from Golden Koi.
+Magical Carp replaces Balloon Fish at the same save index, retaining catch counts and size records. It is the roaming legendary (see below).
 
-### Legendary lake monster
+### Nessy, the lake monster
 
-**Nessy** is exclusive to Sunset Lake: a four-star legendary catch with a massive shadow, 4–8 m length, a base reward of 2,800 coins, and Big Game Plug or Golden Lure compatibility. Nessy is the rarest encounter in Sunset Lake, despite its four-star Legendary label: its special roll is 1 in 10,000 eligible spawn attempts (0.01%), after the normal mythic roll, versus Ghost Koi's 4 in 1,000 base roll (0.4%). Mythic-boosting lures and bait balls also multiply Nessy's special roll, up to 9 in 10,000 (0.09%). Only one Nessy shadow may exist at a time. Nessy replaces the redundant Yellowfin Tuna entry; the existing Tuna remains in the catalogue.
+**Nessy** is exclusive to Sunset Lake: a four-star epic catch with a massive shadow, 4–8 m length, a base reward of 2,800 coins, and Big Game Plug or Golden Lure compatibility. Nessy is the rarest encounter in Sunset Lake, despite its four-star Legendary label: its special roll is 1 in 10,000 eligible spawn attempts (0.01%), after the normal mythic roll, versus Ghost Koi's 4 in 1,000 base roll (0.4%). Mythic-boosting lures and bait balls also multiply Nessy's special roll, up to 9 in 10,000 (0.09%). Only one Nessy shadow may exist at a time. Nessy replaces the redundant Yellowfin Tuna entry; the existing Tuna remains in the catalogue.
 
-### Mythic fish
+### Legendaries
 
-Once in a while a mythic fish shows up: a glinting shadow (Moby Dick even spouts). They're the hardest fights in the game. A Golden Lure and a Golden Ball each make them about three times more likely.
+Six legendaries: one five-star legendary for each location, and the **Magical Carp**, a four-star legendary that can turn up **anywhere**. They come as special spawns, one at a time: a glinting golden shadow. Landing one plays the legendary fanfare. They're the hardest fights in the game; a Golden Lure and a Golden Ball each make them about three times more likely. The five-stars swim at any depth and need Big-Game Hooks. The Magical Carp is about as likely as each location's five-star, so it is the one you will meet most.
 
-| Mythic | Where | Size | Value | Bites on |
-| --- | --- | --- | --- | --- |
-| Ghost Koi | Sunset Lake | 80–120 cm | 3000 | dough, golden |
-| Old Whiskers | Pine River | 250–400 cm | 4000 | dough, big game, golden |
-| Kraken | Coral Bay | 800–1500 cm | 6000 | jig, big game, golden |
-| Moby Dick | Coral Bay | 18–26 m | 10000 | big game, golden |
+| Legendary | Stars | Where | Size | Value | Bites on |
+| --- | --- | --- | --- | --- | --- |
+| Ghost Koi | ★★★★★ | Sunset Lake | 80–120 cm | 3000 | dough, golden |
+| Old Whiskers | ★★★★★ | Pine River | 250–400 cm | 4000 | dough, big game, golden |
+| Kraken | ★★★★★ | Coral Bay | 800–1500 cm | 6000 | jig, big game, golden |
+| Lotus Dragon | ★★★★★ | Lily Pond | 90–220 cm | 4000 | spinner, big game, golden |
+| Swamp Guardian | ★★★★★ | Cypress Swamp | 250–600 cm | 7000 | big game, golden |
+| Magical Carp | ★★★★ | every location | 35–65 cm | 2500 | worm, dough, shrimp, golden |
 
-![Mythic fish](docs/mythic-fish.png)
-![Mythic shadow and catch](docs/mythic.png)
+Rarity tiers: Common ★, Uncommon ★★, Rare ★★★, Epic ★★★★, Legendary ★★★★★ (and the Magical Carp). **Moby Dick** is now an epic: a rare 4-star whale of Coral Bay's deep water (5000 coins, big game, Deep-Sea Lead to reach it).
+
+![The six legendaries](docs/mythic-fish.png)
+![Legendary shadow and catches](docs/mythic.png)
 
 Complete 160-entry sprite sheet (refresh with `make sprites`):
 
@@ -284,16 +288,16 @@ Filling in the Fishpedia pays. Press **Centre** in the Fishpedia to see the rewa
 
 | Reward | Earned by | Pays |
 | --- | --- | --- |
-| Sunset Lake page | every Sunset Lake fish (17) | 1,500 coins, 1 Golden Lure |
+| Sunset Lake page | every Sunset Lake fish (16) | 1,500 coins, 1 Golden Lure |
 | Lily Pond page | every Lily Pond fish (28) | 2,000 coins, 1 Golden Ball |
 | Pine River page | every Pine River fish (29) | 3,000 coins, 1 Golden Lure, 1 Golden Ball |
 | Cypress Swamp page | every Cypress Swamp fish (20) | 4,000 coins, 2 Golden Lures, 1 Golden Ball |
-| Coral Bay page | every Coral Bay fish (59) | 6,000 coins, 2 Golden Lures, 2 Golden Balls |
+| Coral Bay page | every Coral Bay fish (60) | 6,000 coins, 2 Golden Lures, 2 Golden Balls |
 | 25 / 50 / 75 species | species found | 500 / 1,500 (+1 Golden Ball) / 3,000 (+1 Golden Lure, +1 Golden Ball) coins |
 | 100 / 125 / 150 species | species found | 6,000 / 10,000 / 20,000 coins, with Golden Lures and Balls |
-| Complete Fishpedia | all 160 entries, mythics and Nessy included | 50,000 coins, 5 Golden Lures, 5 Golden Balls, and the Master Angler crown in the Fishpedia |
+| Complete Fishpedia | all 160 entries, legendaries and Nessy included | 50,000 coins, 5 Golden Lures, 5 Golden Balls, and the Master Angler crown in the Fishpedia |
 
-A location's page counts the fish listed under it in the Fishpedia, leaving out its mythic fish and Nessy (they only arrive as special spawns); the complete Fishpedia needs them too.
+A location's page counts the fish listed under it in the Fishpedia, leaving out the legendaries and Nessy (they only arrive as special spawns); the complete Fishpedia needs them too.
 
 | Rewards list | Reward banner |
 | --- | --- |
@@ -320,7 +324,7 @@ A location's page counts the fish listed under it in the Fishpedia, leaving out 
 | Bent Pin | free, endless | light fish only |
 | Small Hooks | 30 for 10 | light and medium fish |
 | Large Hooks | 90 for 10 | medium and heavy fish |
-| Big-Game Hooks | 300 for 5 | heavy fish, giants and every mythic |
+| Big-Game Hooks | 300 for 5 | heavy fish, giants and every five-star legendary |
 | Treble Hooks | 900 for 3 | light to heavy fish; 40% of catches bring up a second fish |
 
 **Every strike uses a hook**, landed or not. A fish too heavy for the hook **bends it** and gets away; a fish too small for it won't take it. The shadow's size tells you which hook to put on, and the Fishpedia shows each fish's depth and weight class. Out of hooks, you're back to the bent pin. You start with 10 small hooks; pick the hook in the **Tackle Box**.
@@ -338,8 +342,8 @@ Each rod looks like its material: Bamboo is split cane with nodes and red silk w
 | Shrimp | 10 | small sea fish | +10% |
 | Spinner | 25 | bass, trout, pike, salmon, piranha... | +25% |
 | Squid Jig | 40 | sea predators | +30% |
-| Big Game Plug | 120 | tuna, marlin, sharks, oarfish | +40%, mythic ×2 |
-| Golden Lure | 300 | every fish | +150%, mythic ×3 |
+| Big Game Plug | 120 | tuna, marlin, sharks, oarfish | +40%, legendary ×2 |
+| Golden Lure | 300 | every fish | +150%, legendary ×3 |
 
 **Every cast uses one bait**, whether a fish bites or not, so choose before you cast. Run out and you're back to a bare hook (common fish only). You start with 5 worms.
 
@@ -347,7 +351,7 @@ Each rod looks like its material: Bamboo is split cane with nodes and red silk w
 | --- | --- | --- |
 | Bread Ball | 15 | more fish in the water, faster bites |
 | Chum Ball | 40 | the same, plus +50% rare fish |
-| Golden Ball | 250 | the same, plus +150% rare fish, mythic ×3 |
+| Golden Ball | 250 | the same, plus +150% rare fish, legendary ×3 |
 
 Bait balls are **used up when thrown**. Equip lures and throw bait balls from the **Tackle Box** (pause menu). The top bar shows your lure, how many are left, and the bait ball timer.
 
@@ -381,7 +385,7 @@ Fishing has 21 sound effects, all synthesised in code (no sample files): cast wh
 
 | Options → Sound | What happens |
 | --- | --- |
-| **JINGLES** (default) | Your music keeps playing and Play/Pause/Prev/Next keep controlling it. For the big moments (a catch, a new Fishpedia entry, a mythic, a daily challenge or Fishpedia reward) the game takes the sound, plays the jingle and gives it straight back: the music pauses for a second or two and carries on from where it was. Other effects are skipped. |
+| **JINGLES** (default) | Your music keeps playing and Play/Pause/Prev/Next keep controlling it. For the big moments (a catch, a new Fishpedia entry, a legendary, a daily challenge or Fishpedia reward) the game takes the sound, plays the jingle and gives it straight back: the music pauses for a second or two and carries on from where it was. Other effects are skipped. |
 | **ALL EFFECTS** | The game keeps the sound and plays every effect (reel clicks, splashes, menus...). The music pauses; Play/Pause brings it back and switches to JINGLES. |
 | **OFF** | No effects; the music is never touched. |
 
@@ -399,7 +403,8 @@ Done
 - [x] Reeling challenges: jump, run, reel and tug-of-war QTEs
 - [x] Gear progression: fish values, tackle shop, five rod materials
 - [x] Catalogue: 160 catches, five locations with unlocks, Fishpedia
-- [x] Rod durability and repair, one-use lures and bait balls, mythic fish (Ghost Koi, Old Whiskers, Kraken, Moby Dick) and Nessy
+- [x] Rod durability and repair, one-use lures and bait balls, legendaries and Nessy
+- [x] Six legendaries: a five-star one per location and the roaming four-star Magical Carp; Epic and Legendary tiers
 - [x] Daily challenges with coin and item rewards, local-midnight reset
 - [x] Sound: 21 synthesised effects through Q2 Pod's `audio=2` hand-over; JINGLES pauses the music only for the big moments
 - [x] Time of day and seasons: graded scenes, night/dawn/dusk fish, seasonal fish

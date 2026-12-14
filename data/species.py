@@ -335,7 +335,7 @@ SPECIES = [
          quip="Release the... wait, I caught it!",
          look=dict(body="kraken", top="8a1a2a", mid="c83a4a", belly="f08a8a",
                    fin="a82a3a", pattern_color="5a0a1a")),
-    dict(id="mobydick", bait="biggame", value=10000, name="Moby Dick", habitat="sea", rarity=5, weight=0,
+    dict(id="mobydick", bait="biggame", value=5000, name="Moby Dick", habitat="sea", rarity=4, weight=1,
          size_cm=(1800, 2600), shadow=9, behavior="mixed", difficulty=100,
          quip="Thar she blows! The white whale!",
          look=dict(body="whale", top="e8ecf0", mid="f6f8fa", belly="d8dee6",
@@ -346,7 +346,7 @@ SPECIES = [
          quip="Just keep swimming!",
          look=dict(body="bluetang", top="2248b6", mid="3278ed", belly="64abfa",
                    fin="f4cf35", pattern_color="161c46")),
-    dict(id="magicalcarp", bait="dough", value=1800, name="Magical Carp", habitat="lake", rarity=4, weight=1,
+    dict(id="magicalcarp", bait="worm dough shrimp", value=2500, name="Magical Carp", habitat="lake", rarity=4, weight=0,
          size_cm=(35, 65), shadow=4, behavior="floater", difficulty=86,
          quip="Every scale holds a little magic!",
          look=dict(length=34, height=13, top="553a9e", mid="a37ce8", belly="bcebe3",
@@ -492,6 +492,7 @@ SPECIES = [
 ]
 
 EXTRA_HABITATS = {
+    "magicalcarp": ("river", "sea", "pond", "swamp"),     # the roaming legendary
     "redswampcrawfish": ("pond", "river",),
     "signalcrawfish": ("lake",),
     "bluecrawfish": ("pond",),
@@ -588,7 +589,7 @@ DEPTH = {
     "mudskipper": "shallow", "medaka": "shallow", "molly": "shallow", "platy": "shallow", "bullfrog": "shallow",
     "platypus": "shallow", "seaotter": "shallow", "caiman": "shallow", "toad": "shallow", "slider": "shallow",
     "anchovy": "shallow", "fiddlercrab": "shallow", "trashbottle": "shallow", "kelp": "mid",
-    "mobydick": "deep", "hammerhead": "deep", "oarfish": "deep", "nautilus": "deep", "sunfish": "mid", "mantaray": "mid",
+    "mobydick": "deep", "magicalcarp": "any", "hammerhead": "deep", "oarfish": "deep", "nautilus": "deep", "sunfish": "mid", "mantaray": "mid",
     "seaturtle": "mid", "laketurtle": "mid", "alligator": "mid", "crocodile": "mid", "hippo": "mid", "walrus": "mid",
     "seal": "mid", "manatee": "mid", "penguin": "mid", "squid": "deep", "greatwhite": "deep", "tuna": "mid",
     "sturgeon": "deep", "electriceel": "mid", "fresheel": "deep", "pike": "mid", "gar": "shallow", "alligatorgar": "mid",
@@ -607,7 +608,15 @@ assert set(ACTIVE) <= {_s["id"] for _s in SPECIES}, set(ACTIVE) - {_s["id"] for 
 for _species in SPECIES:
     _species["habitats"] = (_species["habitat"],) + EXTRA_HABITATS.get(_species["id"], ())
 
-RARITY_NAMES = ["", "Common", "Uncommon", "Rare", "Legendary", "Mythic"]
+RARITY_NAMES = ["", "Common", "Uncommon", "Rare", "Epic", "Legendary"]
+# The six legendaries: one 5-star per location, and the Magical Carp (4 stars),
+# which can turn up anywhere. They come as special spawns (weight 0), shimmer,
+# and land with the legendary fanfare.
+LEGENDARIES = {"ghostkoi": "lake", "oldwhiskers": "river", "kraken": "sea", "lotusdragon": "pond", "swampguardian": "swamp", "magicalcarp": "all"}
+for _species in SPECIES:
+    _species["legendary"] = _species["id"] in LEGENDARIES
+    assert not _species["legendary"] or _species["weight"] == 0, _species["id"]
+assert sorted(s["id"] for s in SPECIES if s["rarity"] == 5) == sorted(k for k, v in LEGENDARIES.items() if v != "all")
 BEHAVIORS = ["smooth", "mixed", "dart", "sinker", "floater"]
 BAITS = ["plain", "worm", "dough", "shrimp", "spinner", "jig", "biggame"]  # bit order, see src/fish.h
 HABITATS = ["lake", "river", "sea", "pond", "swamp"]

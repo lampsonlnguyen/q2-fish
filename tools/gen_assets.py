@@ -118,16 +118,16 @@ def main():
         assert 1 <= s["rarity"] <= 5 and 0 <= s["difficulty"] <= 100 and 1 <= s["shadow"] <= 9
         assert len(s["quip"]) <= 34, s["quip"]
         assert 0 < lo <= hi <= 6553, s["id"]
-        assert 1 <= s["value"] <= 60000 and (s["weight"] > 0) == (s["rarity"] < 5 and s["id"] != "nessy")
+        assert 1 <= s["value"] <= 60000 and (s["weight"] > 0) == (not s["legendary"] and s["id"] != "nessy")
         mask = 0
         for b in s["bait"].split():
             mask |= 1 << BAITS.index(b)
         assert mask, s["id"]
-        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s,&thumb_%s}" % (
+        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s,&thumb_%s}" % (
             cstr(s["id"]), cstr(s["name"]), cstr(s["quip"]), HABITATS.index(s["habitat"]), sum(1 << HABITATS.index(h) for h in set(s["habitats"])),
             s["rarity"], s["weight"], s["shadow"], BEHAVIORS.index(s["behavior"]),
             s["difficulty"], lo * 10, hi * 10, s["value"], mask,
-            sum(1 << TIMES.index(x) for x in s["times"]), sum(1 << SEASONS.index(x) for x in s["seasons"]), DEPTHS.index(s["depth"]), s["id"], s["id"]))
+            sum(1 << TIMES.index(x) for x in s["times"]), sum(1 << SEASONS.index(x) for x in s["seasons"]), DEPTHS.index(s["depth"]), int(s["legendary"]), s["id"], s["id"]))
     out.append("const struct species_info species_table[]={\n%s\n};" % ",\n".join(rows))
     out.append(f"const int species_count={len(SPECIES)};")
     assert len(SPECIES) <= 256

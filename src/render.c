@@ -327,7 +327,7 @@ static void draw_shadow(canvas c, const struct shadow *s, int frame) {
         float h = 0.6f + i * (ry / tail) * 1.1f;
         line(c, iround(tx - s->facing * i), iround(s->y - h + wob * i * 0.2f), iround(tx - s->facing * i), iround(s->y + h + wob * i * 0.2f), col, a);
     }
-    if (species_table[s->species].rarity == 5 && s->mode != SH_FLEE) {   /* mythic: golden glints */
+    if (species_table[s->species].legendary && s->mode != SH_FLEE) {   /* legendary: golden glints */
         for (int k = 0; k < 6; k++) {
             int ph = (frame + k * 7) % 42;
             if (ph > 10) continue;
@@ -823,9 +823,9 @@ static void catch_card(canvas c, const struct fish *g) {
     panel(c, x, y, w, h, 0x1f4468, 0x0a1424);
     rect(c, x + 4, y + 4, w - 8, 22, 0xf2a83a);
     rect(c, x + 4, y + 24, w - 8, 2, 0xc8782a);
-    if (sp->rarity == 5) {
+    if (sp->legendary) {
         rect(c, x + 4, y + 4, w - 8, 22, (g->frame / 6) % 2 ? 0xa86ae8 : 0x8a4ad8);
-        text_c(c, WIDTH / 2, y + 9, "MYTHIC CATCH!", 1, 0xffffff);
+        text_c(c, WIDTH / 2, y + 9, "LEGENDARY CATCH!", 1, 0xffffff);
     } else text_c(c, WIDTH / 2, y + 9, "YOU CAUGHT A", 1, 0xffffff);
     int cy = y + 86;
     sunburst(c, WIDTH / 2, cy, 54, g->frame, 0xffd77a, 120);
@@ -1553,7 +1553,7 @@ static void dex_rewards_view(canvas c, const struct fish *g) {
 
 static void dex_screen(canvas c, const struct fish *g) {
     static const char *shadow_names[10] = { "", "TINY", "SMALL", "MEDIUM", "LARGE", "VERY LARGE", "HUGE", "NARROW", "FIN", "MASSIVE" };
-    static const char *rarity_names[6] = { "", "COMMON", "UNCOMMON", "RARE", "LEGENDARY", "MYTHIC" };
+    static const char *rarity_names[6] = { "", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY" };
     char buf[48], n[16];
     rect(c, 0, 0, WIDTH, HEIGHT, 0x10283e);
     for (int y = 0; y < HEIGHT; y += 4) rect(c, 0, y, WIDTH, 1, 0x132e46);
@@ -1580,7 +1580,7 @@ static void dex_screen(canvas c, const struct fish *g) {
         rect(c, x, y, cw - 3, ch - 3, sel ? 0xffe070 : 0x0a1424);
         rect(c, x + 1, y + 1, cw - 5, ch - 5, sel ? 0x3a8ab8 : hab[species_table[si].habitat]);
         sprite_fit(c, species_table[si].thumb, x + (cw - 3) / 2, y + (ch - 3) / 2, cw - 7, ch - 6, 1, 0, caught ? 0 : 0x0a1a28);
-        if (species_table[si].rarity == 5) rect(c, x + 1, y + 1, 3, 3, 0xffc83a);
+        if (species_table[si].legendary) rect(c, x + 1, y + 1, 3, 3, 0xffc83a);
     }
     /* details for the selected fish */
     int si = fish_dex_order(g->dex_sel);
@@ -1610,8 +1610,9 @@ static void dex_screen(canvas c, const struct fish *g) {
         text(c, WIDTH - 14 - text_w(buf, 1), py + 28, buf, 1, 0x9ad0ff);
     }
     if (caught) {
-        text(c, tx, py + 42, rarity_names[sp->rarity], 1, sp->rarity >= 3 ? 0xffc070 : 0xd8f0ff);
-        for (int k = 0; k < sp->rarity; k++) text_raw(c, tx + text_w(rarity_names[sp->rarity], 1) + 8 + k * 10, py + 42, "*", 1, 0xffd040);
+        const char *rn = sp->legendary ? "LEGENDARY" : rarity_names[sp->rarity];   /* the Magical Carp: a 4-star legendary */
+        text(c, tx, py + 42, rn, 1, sp->legendary ? 0xffd040 : sp->rarity >= 3 ? 0xffc070 : 0xd8f0ff);
+        for (int k = 0; k < sp->rarity; k++) text_raw(c, tx + text_w(rn, 1) + 8 + k * 10, py + 42, "*", 1, 0xffd040);
         when_line(c, g, si, tx, py + 58);
         buf[0] = 0; cat(buf, "LONGEST: "); fmt_size(n, r->best_mm); cat(buf, n);
         cat(buf, "   CAUGHT: "); fmt_u(n, r->count); cat(buf, n);

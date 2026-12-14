@@ -31,6 +31,7 @@ struct species_info {
     unsigned char bait;          /* bit mask of enum bait the fish bites on */
     unsigned char times, seasons; /* bit masks of enum period and enum season it is about in */
     unsigned char depth;         /* enum depth_zone */
+    unsigned char legendary;     /* one of the six: special spawn, shimmer, fanfare */
     const struct sprite_asset *sprite;
     const struct sprite_asset *thumb;  /* at most 28x19, for the Fishpedia grid */
 };

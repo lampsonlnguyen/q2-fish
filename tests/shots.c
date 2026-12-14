@@ -121,15 +121,17 @@ int main(int argc, char **argv) {
     if (g.state == ST_LANDING) { ticks(&g, LAND_TICKS); }
     if (g.state == ST_CAUGHT) { ticks(&g, 24); shot(&g, "17-sea-caught"); }
     fish_input(&g, "k d 218");
-    /* Moby Dick surfaces: a massive glinting shadow with a spout */
-    { int moby = -1; for (int i = 0; i < species_count; i++) if (species_table[i].shadow == SHADOW_MASSIVE && species_table[i].habitat == HABITAT_SEA && species_table[i].value >= 10000) moby = i;
+    /* the Kraken surfaces: the bay's legendary, a massive glinting shadow */
+    { int moby = -1; for (int i = 0; i < species_count; i++) if (species_table[i].legendary && species_table[i].rarity == 5 && species_table[i].habitat == HABITAT_SEA) moby = i;
       for (int i = 0; i < MAX_SHADOWS; i++) if (g.sh[i].mode != SH_EMPTY) g.sh[i].mode = SH_EMPTY;
       g.sh[0] = (struct shadow){ SH_WANDER, moby, SHADOW_MASSIVE, 9999, 255, 99999, 230, 205, 230, 205, 0.2f, -1, 300 };
       g.sh[1] = (struct shadow){ SH_WANDER, 0, SHADOW_SMALL, 9999, 255, 99999, 170, 250, 170, 250, 0.2f, 1, 100 };
       g.spawn_t = 99999; g.frame = 90 * 3 + 12; shot(&g, "21-mythic-shadow");
       /* and the card for landing it */
-      g.state = ST_CAUGHT; g.state_t = 30; g.catch_species = moby; g.catch_mm = 22100; g.catch_new = 1; g.catch_coins = 20000; g.rod_broke = 1;
-      shot(&g, "22-mythic-caught"); g.rod_broke = 0; g.state = ST_AIM; }
+      g.state = ST_CAUGHT; g.state_t = 30; g.catch_species = moby; g.catch_mm = 11800; g.catch_new = 1; g.catch_coins = 12000; g.rod_broke = 1;
+      shot(&g, "22-mythic-caught"); g.rod_broke = 0;
+      /* and the roaming Magical Carp, here in the pond */
+      g.catch_species = 55; g.catch_mm = 610; g.catch_coins = 5000; shot(&g, "22b-legendary-carp"); g.state = ST_AIM; }
     pause_to(&g, PAUSE_OPTIONS); shot(&g, "18-options");
     /* daily challenges: one done, one under way */
     fish_set_day(&g, 20434, 13 * 3600 + 28 * 60);

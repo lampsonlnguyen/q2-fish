@@ -64,7 +64,7 @@ const struct hook_info hook_table[HOOK_KINDS] = {
     { "BENT PIN",      "FREE - SMALL FISH ONLY",           0,  0, SIZE_LIGHT,  SIZE_LIGHT,  0, 0xa8aeb4 },
     { "SMALL HOOKS",   "SMALL AND MEDIUM FISH",           30, 10, SIZE_LIGHT,  SIZE_MEDIUM, 0, 0xc8d0d8 },
     { "LARGE HOOKS",   "MEDIUM AND BIG FISH",             90, 10, SIZE_MEDIUM, SIZE_HEAVY,  0, 0x8a9aa8 },
-    { "BIG-GAME HOOKS","BIG FISH, GIANTS AND MYTHICS",   300,  5, SIZE_HEAVY,  SIZE_GIANT,  0, 0xd8402a },
+    { "BIG-GAME HOOKS","BIG FISH, GIANTS, LEGENDARIES",   300,  5, SIZE_HEAVY,  SIZE_GIANT,  0, 0xd8402a },
     { "TREBLE HOOKS",  "RARE: MAY LAND TWO FISH AT ONCE", 900,  3, SIZE_LIGHT,  SIZE_HEAVY,  1, 0xffc83a },
 };
 
@@ -72,7 +72,7 @@ const struct hook_info hook_table[HOOK_KINDS] = {
  * giant: huge and massive, and every mythic */
 int fish_size_class(int species) {
     const struct species_info *sp = &species_table[species];
-    if (sp->rarity == 5) return SIZE_GIANT;
+    if (sp->rarity == 5) return SIZE_GIANT;            /* the 5-star legendaries */
     switch (sp->shadow) {
     case SHADOW_TINY: case SHADOW_SMALL: return SIZE_LIGHT;
     case SHADOW_MEDIUM: case SHADOW_NARROW: return SIZE_MEDIUM;
@@ -167,7 +167,7 @@ const struct lure_info lure_table[LURE_KINDS] = {
 const struct ball_info ball_table[BALL_KINDS] = {
     { "BREAD BALL",  "MORE FISH, FASTER BITES",  15,   0, 1, 90, 0xe8d0a0 },
     { "CHUM BALL",   "+ MORE RARE FISH",         40,  50, 1, 90, 0xc86a5a },
-    { "GOLDEN BALL", "+ RARE AND MYTHIC FISH",  250, 150, 3, 90, 0xffc83a },
+    { "GOLDEN BALL", "+ RARE AND LEGENDARY FISH",  250, 150, 3, 90, 0xffc83a },
 };
 const int rod_durability[5] = { 25, 50, 90, 140, 250 };
 const int rod_repair[5] = { 5, 40, 120, 350, 900 };
@@ -325,14 +325,19 @@ static int pick_species_at(struct fish *g, float y, int must_accept, int depth) 
     return 0;
 }
 
-/* Once in a while a mythic fish of this location shows up instead. */
+/* Once in a while a legendary shows up instead: this location's 5-star one,
+ * or (more often, anywhere) the roaming Magical Carp. */
 static int pick_mythic(struct fish *g) {
     for (int i = 0; i < MAX_SHADOWS; i++)
-        if (g->sh[i].mode != SH_EMPTY && species_table[g->sh[i].species].rarity == 5) return -1;   /* one at a time */
+        if (g->sh[i].mode != SH_EMPTY && species_table[g->sh[i].species].legendary) return -1;   /* one at a time */
+    if (range(g, 0, 999) < 4 * mythic_mul(g)) {
+        for (int i = 0; i < species_count; i++)
+            if (species_table[i].legendary && species_table[i].rarity == 4 && fish_active(g, i)) return i;
+    }
     if (range(g, 0, 999) >= 4 * mythic_mul(g)) return -1;
     int n = 0, pick[8];
     for (int i = 0; i < species_count && i < MAX_SPECIES && n < 8; i++)
-        if (species_table[i].rarity == 5 && (species_table[i].habitat_mask & (1u << g->scene))) pick[n++] = i;
+        if (species_table[i].legendary && species_table[i].rarity == 5 && (species_table[i].habitat_mask & (1u << g->scene))) pick[n++] = i;
     return n ? pick[range(g, 0, n - 1)] : -1;
 }
 
@@ -545,7 +550,7 @@ static void land_catch(struct fish *g) {
     g->bonus_species = -1;
     if (hook_table[g->fight_hook].multi && range(g, 0, 99) < 40) {   /* a second fish on the treble */
         int b = pick_species_at(g, g->bob_y, 0, g->hook_depth);
-        if (fish_size_class(b) <= SIZE_HEAVY && species_table[b].rarity < 5) {
+        if (fish_size_class(b) <= SIZE_HEAVY && !species_table[b].legendary) {
             const struct species_info *bs = &species_table[b];
             int bmm = bs->min_mm + (bs->max_mm - bs->min_mm) / 3, bc = bs->value + (g->rec[b].count ? 0 : bs->value);
             if (g->rec[b].count < 65535) g->rec[b].count++;
@@ -570,8 +575,7 @@ static void land_catch(struct fish *g) {
 }
 
 static void catch_card(struct fish *g) {
-    int r = species_table[g->catch_species].rarity;
-    fish_sfx(g, r >= 5 ? SFX_MYTHIC : g->catch_new ? SFX_NEW : SFX_CATCH);
+    fish_sfx(g, species_table[g->catch_species].legendary ? SFX_MYTHIC : g->catch_new ? SFX_NEW : SFX_CATCH);
     set_state(g, ST_CAUGHT);
 }
 

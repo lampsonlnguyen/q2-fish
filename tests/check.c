@@ -151,14 +151,26 @@ int main(void) {
     assert(species_table[0].habitat_mask & (1u << HABITAT_SWAMP));
     assert(species_table[54].habitat == HABITAT_SEA && species_table[54].rarity == 2);
     assert(species_table[55].habitat == HABITAT_LAKE && species_table[55].rarity == 4);
-    assert(species_table[55].weight == 1);
+    assert(species_table[55].weight == 0 && species_table[55].legendary);   /* the roaming legendary */
     assert(!strcmp(species_table[55].id, "MAGICALCARP"));
     assert(!strcmp(species_table[55].name, "MAGICAL CARP"));
-    assert(species_table[55].habitat_mask == (1u << HABITAT_LAKE));
-    assert(species_table[55].value == 1800);
+    assert(species_table[55].habitat_mask == (1u << HABITAT_COUNT) - 1);    /* every location */
+    assert(species_table[55].value == 2500);
+    /* six legendaries: one 5-star per location and the 4-star Magical Carp */
+    {
+        int n5[HABITAT_COUNT] = {0}, all = 0;
+        for (int i = 0; i < species_count; i++) {
+            if (!species_table[i].legendary) { assert(species_table[i].rarity < 5); continue; }
+            all++;
+            if (species_table[i].rarity == 5) n5[species_table[i].habitat]++;
+        }
+        assert(all == 6);
+        for (int h = 0; h < HABITAT_COUNT; h++) assert(n5[h] == 1);
+        for (int i = 0; i < species_count; i++) if (!strcmp(species_table[i].id, "MOBYDICK")) assert(species_table[i].rarity == 4 && species_table[i].weight > 0 && !species_table[i].legendary);
+    }
     for (int i = 54; i < 64; i++) {
         assert(species_table[i].sprite->w && species_table[i].sprite->h);
-        assert(species_table[i].weight > 0);
+        assert(species_table[i].weight > 0 || species_table[i].legendary);
     }
     for (int i = 61; i < 64; i++) {
         assert(species_table[i].habitat == i - 61);
@@ -537,7 +549,7 @@ int main(void) {
         for (int t = 0; t < 30 * 60 * 20; t++) {
             fish_tick(&f);
             for (int i = 0; i < MAX_SHADOWS; i++)
-                if (f.sh[i].mode != SH_EMPTY && species_table[f.sh[i].species].rarity < 5) assert(fish_active(&f, f.sh[i].species));
+                if (f.sh[i].mode != SH_EMPTY && !species_table[f.sh[i].species].legendary) assert(fish_active(&f, f.sh[i].species));
             if (f.state != ST_WAIT) { f.state = ST_AIM; fish_input(&f, "k d 218"); }
         }
         /* daily challenges ask only for fish about all day, in season */
@@ -562,11 +574,11 @@ int main(void) {
         fish_dex_check(&f); assert(f.coins == coins + 500);                 /* paid once */
         /* the lake page: every lake fish but the mythics and Nessy */
         for (int i = 0; i < species_count; i++)
-            if (species_table[i].habitat == HABITAT_LAKE && species_table[i].rarity < 5 && species_table[i].weight) f.rec[i].count = 1;
+            if (species_table[i].habitat == HABITAT_LAKE && !species_table[i].legendary && species_table[i].weight) f.rec[i].count = 1;
         int lures = f.lures[LURE_GOLDEN];
         fish_dex_check(&f);
         assert(f.dex_claimed & 1u && f.lures[LURE_GOLDEN] == lures + 1);
-        int have, need; fish_dex_progress(&f, 0, &have, &need); assert(have == need && need == 17);
+        int have, need; fish_dex_progress(&f, 0, &have, &need); assert(have == need && need == 16);
         fish_dex_progress(&f, DEX_REWARDS - 1, &have, &need); assert(need == species_count && have < need);
         /* banners one at a time, held while paused */
         f.state = ST_AIM; f.toast = -1;
@@ -636,7 +648,7 @@ int main(void) {
         for (int i = 0; i < species_count; i++) {
             if (species_table[i].depth == DEPTH_SHALLOW) assert(fish_depth_ok(i, 100) && !fish_depth_ok(i, 900));
             if (species_table[i].depth == DEPTH_DEEP) assert(!fish_depth_ok(i, 100) && fish_depth_ok(i, 900));
-            if (species_table[i].rarity == 5) assert(species_table[i].depth == DEPTH_ANY && fish_size_class(i) == SIZE_GIANT);
+            if (species_table[i].rarity == 5) assert(species_table[i].depth == DEPTH_ANY && fish_size_class(i) == SIZE_GIANT && species_table[i].legendary);
         }
         /* the wheel sets the depth while the line is out: anticlockwise lets line out */
         f.gear[GEAR_WEIGHT] = 0;
@@ -687,6 +699,19 @@ int main(void) {
             if (t.state == ST_LANDING && t.bonus_species >= 0) { doubles++; assert(t.total == 2 && t.rec[t.bonus_species].count); }
         }
         assert(doubles > 5);
+    }
+
+    /* the Magical Carp roams: with the luckiest gear it turns up in every location */
+    for (int sc = 0; sc < SCENE_COUNT; sc++) {
+        struct fish f; fish_init(&f, 500 + sc);
+        f.scene = sc; f.state = ST_AIM; f.lure_eq = LURE_GOLDEN + 1; f.lures[LURE_GOLDEN] = 99; f.ball_on = 3; f.ball_left = 999999;
+        int seen = 0;
+        for (int n = 0; n < 200000 && !seen; n++) {
+            fish_tick(&f);
+            for (int i = 0; i < MAX_SHADOWS; i++) seen |= f.sh[i].mode != SH_EMPTY && f.sh[i].species == 55;
+            if (f.state != ST_AIM) f.state = ST_AIM;
+        }
+        assert(seen);
     }
 
     puts("Q2 Fishing gameplay and renderer tests passed");

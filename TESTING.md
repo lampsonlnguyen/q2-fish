@@ -24,7 +24,7 @@ The version is in the bottom-right corner of the title screen and at the bottom 
 
 Options → Sound:
 
-- **JINGLES** (default): your music plays; when you land a fish, get a new Fishpedia entry, a mythic or a reward, the music pauses for a second or two for a jingle, then carries on.
+- **JINGLES** (default): your music plays; when you land a fish, get a new Fishpedia entry, a legendary or a reward, the music pauses for a second or two for a jingle, then carries on.
 - **ALL EFFECTS**: every effect (reel clicks, splashes, menus), but your music stays paused; Play/Pause brings it back.
 - **OFF**: silence, music untouched.
 

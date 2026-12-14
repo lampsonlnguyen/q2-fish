@@ -5,7 +5,7 @@
 #include "fish.h"
 
 /* A location's page counts its own fish (the Fishpedia's grouping) without
- * the mythics and Nessy, which only come as special spawns; the whole
+ * the legendaries and Nessy, which only come as special spawns; the whole
  * Fishpedia (the last prize) counts every entry. */
 const struct dex_reward dex_rewards[DEX_REWARDS] = {
     { "SUNSET LAKE PAGE",    DEXR_PAGE,  HABITAT_LAKE,  1500,  1, 0 },
@@ -24,7 +24,7 @@ const struct dex_reward dex_rewards[DEX_REWARDS] = {
 
 static int page_fish(int i, int habitat) {
     const struct species_info *sp = &species_table[i];
-    return sp->habitat == habitat && sp->rarity < 5 && sp->weight > 0;
+    return sp->habitat == habitat && !sp->legendary && sp->weight > 0;
 }
 
 /* how far along: *have of *need */
