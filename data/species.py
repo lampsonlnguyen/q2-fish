@@ -12,7 +12,7 @@ Fields
   id         short lowercase id, also the sprite file name
   name       display name (A-Z, 0-9, space, ' . -)
   habitat    primary location: lake, river, sea, pond, swamp; additional locations below
-  rarity     1 common, 2 uncommon, 3 rare, 4 legendary, 5 mythic (special spawns)
+  rarity     1 common, 2 uncommon, 3 rare, 4 epic, 5 legendary (special spawns; see LEGENDARIES)
   weight     relative spawn weight inside its habitat
   size_cm    (min, max) length range in centimetres
   shadow     shadow seen in the water, Animal Crossing style:
