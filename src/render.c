@@ -661,7 +661,8 @@ static void hud(canvas c, const struct fish *g) {
     rect_blend(c, 0, 22, WIDTH, 1, 0x000000, 90);
     /* the screen's corners are rounded: the bar keeps to x SAFE_X..WIDTH-SAFE_X */
     coin(c, SAFE_X, 7);
-    fmt_u(buf, g->coins); text(c, SAFE_X + 12, 7, buf, 1, 0xffd86a);
+    if (g->fx.coin_bump_t > 0) ring(c, SAFE_X + 4, 11, 5 + (6 - g->fx.coin_bump_t), 5 + (6 - g->fx.coin_bump_t), 0xfff0a0, g->fx.coin_bump_t * 40);
+    fmt_u(buf, g->coins); text(c, SAFE_X + 12, 7, buf, 1, g->fx.coin_bump_t > 0 ? 0xffffff : 0xffd86a);
     icon_fish(c, 84, 7, 0x9ad0f0, 0x183048);
     buf[0] = 0; fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)species_count); cat(buf, n);
     text(c, 104, 7, buf, 1, 0xd8f0ff);
@@ -1028,6 +1029,28 @@ static void price_tag(canvas c, int right, int y, unsigned price, int afford) {
     text(c, right - w + 2, y, buf, 2, afford ? 0xffd86a : 0xe87060);
 }
 
+static int sel_nudge(const struct fish *g) {   /* the selected row: a little hop on a move, a shake on a "no" */
+    if (g->fx.deny_t > 0) return (g->fx.deny_t % 4 < 2 ? 3 : -3) * (g->fx.deny_t > 6 ? 1 : 0);
+    return g->fx.bounce_t > 0 ? g->fx.bounce_t / 2 : 0;
+}
+
+/* move a drawn region sideways (the selected row's hop or shake) */
+static void nudge_region(canvas c, int x0, int y0, int w, int h, int dx) {
+    if (!dx) return;
+    x0 = clampi(x0, 0, WIDTH); w = clampi(w, 0, WIDTH - x0);
+    y0 = clampi(y0, 0, HEIGHT); h = clampi(h, 0, HEIGHT - y0);
+    for (int k = 0; k < w; k++) {                    /* read each column before it is overwritten */
+        int x = dx > 0 ? x0 + w - 1 - k : x0 + k, sx = clampi(x - dx, x0, x0 + w - 1);
+        u32 *d = c.p + (unsigned)x * c.stride, *src = c.p + (unsigned)sx * c.stride;
+        for (int y = y0; y < y0 + h; y++) d[HEIGHT - 1 - y] = src[HEIGHT - 1 - y];
+    }
+}
+
+static void row_fx(canvas c, const struct fish *g, int x, int y, int w, int h) {
+    if (g->fx.deny_t > 0) rect_blend(c, x, y, w, h, 0xff3020, g->fx.deny_t * 5);
+    nudge_region(c, x, y, w, h, sel_nudge(g));
+}
+
 static void row_box(canvas c, int y, int sel) {
     if (sel) panel(c, 22, y, 331, SHOP_ROW - 3, 0x2f6a94, 0xe8f4ff);
     else panel_blend(c, 22, y, 331, SHOP_ROW - 3, 0x000000, 70, 0x0a1424);
@@ -1102,6 +1125,10 @@ static void shop_screen(canvas c, const struct fish *g) {
         }
     }
     /* scroll marks */
+    {
+        int sv = g->shop_sel - top, ry = SHOP_TOP + sv * SHOP_ROW;
+        if (sv >= 0 && sv < SHOP_VISIBLE) { fish_ui_anchor_x = 330; fish_ui_anchor_y = ry + 18; row_fx(c, g, 20, ry - 1, 336, SHOP_ROW); }
+    }
     if (top > 0) text_raw(c, WIDTH / 2 - 2, SHOP_TOP - 6, "^", 1, 0xffe070);
     if (top + SHOP_VISIBLE < SHOP_ROWS) text_raw(c, WIDTH / 2 - 2, SHOP_TOP + SHOP_VISIBLE * SHOP_ROW - 2, "v", 1, 0xffe070);
     /* what the selected row does */
@@ -1205,6 +1232,10 @@ static void box_screen(canvas c, const struct fish *g) {
             buf[0] = 0; cat(buf, "ACTIVE "); fmt_u(n, (unsigned)(sec / 60)); cat(buf, n); cat(buf, ":"); fmt_u(n, (unsigned)(sec % 60)); if (sec % 60 < 10) cat(buf, "0"); cat(buf, n);
             text(c, 342 - text_w(buf, 1), ry + 26, buf, 1, 0x8ae070);
         }
+    }
+    {
+        int sv = g->box_sel - top, ry = SHOP_TOP + sv * SHOP_ROW;
+        if (sv >= 0 && sv < SHOP_VISIBLE) { fish_ui_anchor_x = 330; fish_ui_anchor_y = ry + 18; row_fx(c, g, 20, ry - 1, 336, SHOP_ROW); }
     }
     if (top > 0) text_raw(c, WIDTH / 2 - 2, SHOP_TOP - 6, "^", 1, 0xffe070);
     if (top + SHOP_VISIBLE < BOX_ROWS) text_raw(c, WIDTH / 2 - 2, SHOP_TOP + SHOP_VISIBLE * SHOP_ROW - 2, "v", 1, 0xffe070);
@@ -1316,6 +1347,7 @@ static void options_screen(canvas c, const struct fish *g) {
         if (i == OPT_HINTS) v = g->hints ? "ON" : "OFF";
         if (v) text(c, 316 - text_w(v, 2), ry + 10, v, 2, 0xffe070);
     }
+    row_fx(c, g, 44, 80 + g->opt_sel * 38 - 1, 287, 36);
     /* what the sound setting means right now */
     const char *note = 0; int warn = 0;
     if (g->opt_sel == OPT_SOUND || g->audio_status >= AUDIO_OLD_FIRMWARE) {
@@ -1348,6 +1380,7 @@ static void pause_menu(canvas c, const struct fish *g) {
             text_raw(c, 302, ry + 11, n, 1, 0xffffff);
         }
     }
+    row_fx(c, g, 72, 56 + g->pause_sel * 31 - 1, 231, 30);
 }
 
 /* ---- daily challenges ---- */
@@ -1470,7 +1503,8 @@ static void travel_screen(canvas c, const struct fish *g) {
             text_c(c, x + 58, y + 122 - lift, buf, 1, found == total ? 0x8ae070 : 0xbfe8ff);
             if (i == g->scene) text_c(c, x + 58, y + 138 - lift, "YOU ARE HERE", 1, 0xffe9a8);
         } else {
-            lock_icon(c, x + 50, y + 30 - lift);
+            int lk = sel && g->fx.lock_t > 0 ? (g->fx.lock_t % 4 < 2 ? 3 : -3) : 0;
+            lock_icon(c, x + 50 + lk, y + 30 - lift);
             buf[0] = 0; cat(buf, "CATCH "); fmt_u(n, (unsigned)fish_scene_needs(i)); cat(buf, n);
             text_c(c, x + 58, y + 120 - lift, buf, 1, 0xffc070);
             text_c(c, x + 58, y + 134 - lift, "KINDS OF FISH", 1, 0xffc070);
@@ -1729,6 +1763,87 @@ static void qte_panel(canvas c, const struct fish *g) {
     rect(c, x + 6, y + h - 8, (w - 12) * left / (g->qte_len > 0 ? g->qte_len : 1), 3, left * 3 < g->qte_len ? 0xff8060 : 0xa8c8e0);
 }
 
+/* ---- effects (fx.c) ---- */
+static void star_shape(canvas c, float x, float y, int r, u32 col, int t) {
+    int xi = iround(x), yi = iround(y);
+    for (int k = -r; k <= r; k++) {
+        int a = t * (r + 1 - absi(k)) / (r + 1);
+        blend(c, xi + k, yi, col, a);
+        blend(c, xi, yi + k, col, a);
+    }
+    blend(c, xi, yi, 0xffffff, t);
+}
+
+static void fx_world(canvas c, const struct fish *g) {   /* in the scene: water, sparks, splinters */
+    for (int i = 0; i < MAX_PARTS; i++) {
+        const struct particle *p = &g->fx.p[i];
+        if (!p->life) continue;
+        int fade = 256 - 200 * p->age / p->life;
+        switch (p->kind) {
+        case PART_DROP:
+            ellipse(c, p->x, p->y, p->size + 0.6f, p->size + 1.2f, 0x3a6a8a, fade / 3);
+            ellipse(c, p->x, p->y, p->size, p->size + 0.6f, p->col, fade * 7 / 8);
+            break;
+        case PART_BUBBLE:
+            ring(c, p->x, p->y, 2.2f, 2.2f, p->col, fade * 3 / 4);
+            blend(c, iround(p->x) - 1, iround(p->y) - 1, 0xffffff, fade);
+            break;
+        case PART_SPARK:
+            line(c, iround(p->x), iround(p->y), iround(p->x - p->vx * 1.5f), iround(p->y - p->vy * 1.5f), p->col, fade);
+            break;
+        case PART_SPLINTER:
+            line(c, iround(p->x), iround(p->y), iround(p->x + (p->age % 4 < 2 ? 3 : 1)), iround(p->y + (p->age % 4 < 2 ? 1 : 3)), p->col, 256);
+            blend(c, iround(p->x), iround(p->y), 0x5a3414, 200);
+            break;
+        default: break;
+        }
+    }
+}
+
+static void fx_top(canvas c, const struct fish *g) {      /* over everything: confetti, stars, coins */
+    for (int i = 0; i < MAX_PARTS; i++) {
+        const struct particle *p = &g->fx.p[i];
+        if (!p->life) continue;
+        int left = p->life - p->age, fade = left < 12 ? left * 21 : 256;
+        switch (p->kind) {
+        case PART_CONFETTI: {
+            int ph = (p->age / 4 + i) % 4;                  /* a paper strip tumbling: wide, edge-on, tall, edge-on */
+            int w = ph == 0 ? p->size : ph == 2 ? 2 : (p->size + 2) / 2, h = ph == 0 ? 2 : ph == 2 ? p->size : (p->size + 2) / 2;
+            if (fade >= 256) rect(c, iround(p->x), iround(p->y), w, h, p->col);
+            else for (int yy = 0; yy < h; yy++) for (int xx = 0; xx < w; xx++) blend(c, iround(p->x) + xx, iround(p->y) + yy, p->col, fade);
+            break;
+        }
+        case PART_STAR: {
+            int tw = (p->age / 2 + i) % 3;
+            star_shape(c, p->x, p->y, tw == 0 ? 3 : 2, p->col, fade);
+            break;
+        }
+        case PART_COIN: {
+            int spin = (p->age / 3 + i) % 4;                 /* edge-on every so often */
+            float rx = spin == 1 ? 1.2f : spin == 3 ? 2.6f : 3.6f;
+            ellipse(c, p->x, p->y, rx + 0.8f, 4.4f, 0x7a4e10, fade);
+            ellipse(c, p->x, p->y, rx, 3.6f, p->col, fade);
+            if (spin != 1) blend(c, iround(p->x - 1), iround(p->y - 1), 0xfff8c0, fade);
+            break;
+        }
+        default: break;
+        }
+    }
+}
+
+static void legend_shimmer(canvas c, const struct fish *g) {   /* a legendary arrives: the water darkens, light runs over it */
+    int t = g->fx.legend_t;
+    if (t <= 0) return;
+    int a = t > 80 ? (100 - t) * 5 : t < 20 ? t * 5 : 100;
+    rect_blend(c, 0, WATER_Y0 - 30, WIDTH, HEIGHT - WATER_Y0 + 30, 0x000a18, a);
+    int band = (100 - t) * 5 - 60;
+    for (int y = WATER_Y0 - 20; y < HEIGHT; y++)
+        for (int k = 0; k < 18; k++) {
+            int x = band + k + (y - WATER_Y0) / 3;
+            if ((x + y) % 3 == 0) blend(c, x, y, 0xffe9a0, 200 - k * 12);
+        }
+}
+
 static void draw_frame(const struct fish *g, u32 *fb, unsigned stride) {
     canvas c = { fb, stride };
     if (g->state == ST_TITLE) {
@@ -1750,6 +1865,7 @@ static void draw_frame(const struct fish *g, u32 *fb, unsigned stride) {
     chum_cloud(c, g);
     for (int i = 0; i < MAX_SHADOWS; i++) draw_shadow(c, &v->sh[i], g->frame);
     draw_ripples(c, g);
+    legend_shimmer(c, g);
 
     float tx, ty;
     struct fish tmp_state;  /* rod_tip reads state; use the underlying one while paused */
@@ -1819,7 +1935,8 @@ static void draw_frame(const struct fish *g, u32 *fb, unsigned stride) {
                 if (k < 0.2f || k > 0.85f) ring(c, g->bob_x, g->bob_y + 1, 10 + k * 6, 4, 0xffffff, 200);
             }
         } else {
-            draw_bobber(c, g->bob_x, g->bob_y, g->dip, g->frame, gear_table[GEAR_BOBBER][g->gear[GEAR_BOBBER]].color);
+            float jig = g->fx.jiggle_t > 0 ? (g->fx.jiggle_t % 4 < 2 ? 1.5f : -1.5f) : 0;
+            draw_bobber(c, g->bob_x + jig, g->bob_y, g->dip, g->frame, gear_table[GEAR_BOBBER][g->gear[GEAR_BOBBER]].color);
         }
         if (st == ST_BITE) {
             int bx = iround(g->bob_x), by = iround(g->bob_y) - 34;
@@ -1829,6 +1946,25 @@ static void draw_frame(const struct fish *g, u32 *fb, unsigned stride) {
         }
     }
     if (st == ST_LANDING) landing(c, g, tx, ty);
+    if (st == ST_ESCAPED && g->fx.snap_t > 0) {   /* the snapped line whips back towards the rod and falls slack */
+        float k = (24 - g->fx.snap_t) / 24.0f, amp = 12 * (1 - k);
+        float ex = tx + (g->bob_x - tx) * (1 - 0.6f * k), ey = ty + (g->bob_y - ty) * (1 - 0.6f * k) + 20 * k;
+        float px = tx, py = ty;
+        for (int j = 1; j <= 20; j++) {
+            float u = j / 20.0f;
+            float x = tx + (ex - tx) * u + fsin(u * 12 + k * 20) * amp * u;
+            float y = ty + (ey - ty) * u + sin_0pi(PI * u) * (14 + 30 * k) + fcos(u * 9 + k * 16) * amp * 0.5f * u;
+            line(c, iround(px), iround(py), iround(x), iround(y), 0xf0f6ff, 140 + 4 * g->fx.snap_t);
+            px = x; py = y;
+        }
+    }
+    if (st == ST_ESCAPED && g->fx.bent_t > 0 && (g->fx.bent_t / 3) % 2) {   /* the bent hook glints */
+        float hx = g->bob_x, hy = g->bob_y - 10;
+        thick(c, hx, hy - 6, hx, hy + 2, 1.2f, 0xfff0a0);
+        thick(c, hx, hy + 2, hx + 6, hy - 1, 1.2f, 0xfff0a0);
+        star_shape(c, hx + 6, hy - 2, 4, 0xffffff, 230);
+    }
+    fx_world(c, g);
     draw_rod(c, rs, tx, ty);
     hud(c, g);
     if (st == ST_FIGHT) { draw_meter(c, g); qte_panel(c, g); }
@@ -1862,8 +1998,36 @@ static void draw_frame(const struct fish *g, u32 *fb, unsigned stride) {
 /* The Q2's display controller (Ingenic X2000) reads a pixel's top byte as
  * alpha: 0 shows black. Everything above draws plain 0xRRGGBB, so the frame is
  * made opaque in one pass at the end (as QUIIZ, 2048 and Arcade do). */
+static void shift_frame(u32 *fb, unsigned stride, int dx, int dy) {
+    /* stored rotated: fb[x * stride + HEIGHT-1-y]; the edges repeat */
+    for (int k = 0; dx && k < WIDTH; k++) {          /* columns, each read before it is overwritten */
+        int x = dx > 0 ? WIDTH - 1 - k : k, sx = clampi(x - dx, 0, WIDTH - 1);
+        u32 *d = fb + (unsigned)x * stride, *src = fb + (unsigned)sx * stride;
+        for (int i = 0; i < HEIGHT; i++) d[i] = src[i];
+    }
+    if (dy) for (int x = 0; x < WIDTH; x++) {
+        u32 *col = fb + (unsigned)x * stride;              /* index HEIGHT-1-y: a move down is towards index 0 */
+        if (dy > 0) { for (int i = 0; i < HEIGHT - dy; i++) col[i] = col[i + dy]; }
+        else { for (int i = HEIGHT - 1; i >= -dy; i--) col[i] = col[i + dy]; }
+    }
+}
+
 void fish_render(const struct fish *g, u32 *fb, unsigned stride) {
     draw_frame(g, fb, stride);
+    canvas c = { fb, stride };
+    if (g->fx.shake_t > 0 && g->state != ST_PAUSE) {
+        static const signed char px[8] = { 1, -1, 1, 0, -1, 1, -1, 0 }, py[8] = { 0, 1, -1, 1, 0, -1, 1, -1 };
+        int k = g->fx.shake_t % 8, a = g->fx.shake_amp * (g->fx.shake_t > 4 ? 4 : g->fx.shake_t) / 4;
+        shift_frame(fb, stride, px[k] * a, py[k] * a);
+    }
+    fx_top(c, g);
+    if (g->fx.flash_t > 0) {
+        int t = g->fx.flash_t * 8; if (t > 110) t = 110;
+        for (int x = 0; x < WIDTH; x++) {
+            u32 *row = fb + (unsigned)x * stride;
+            for (int y = 0; y < HEIGHT; y++) row[y] = mixc(row[y], g->fx.flash_col, t);
+        }
+    }
     for (int x = 0; x < WIDTH; x++) {
         u32 *row = fb + (unsigned)x * stride;
         for (int y = 0; y < HEIGHT; y++) row[y] |= 0xff000000u;

@@ -169,5 +169,26 @@ int main(int argc, char **argv) {
         char name[16]; snprintf(name, sizeof name, "rod-%d", t);
         g.gear[GEAR_ROD] = (unsigned char)t; shot(&g, name);
     }
+    /* effects, for docs/effects.png: a still from each */
+    {
+        struct fish base = g, q;
+        base.gear[GEAR_ROD] = 2; base.state = ST_WAIT; base.bob_x = 230; base.bob_y = 214;
+        base.hook_depth = base.depth_set = 200; base.hooked = -1; base.wait_t = 0;
+        memset(&base.fx.p, 0, sizeof base.fx.p);
+#define FX(setup, ev, n, name) do { q = base; setup; fish_sfx(&q, ev); for (int i_ = 0; i_ < (n); i_++) { q.frame++; fish_fx_tick(&q); } shot(&q, name); } while (0)
+        FX((void)0, SFX_BITE, 5, "fx-01-bite-splash");
+        FX(q.depth_set = 900, SFX_NONE, 40, "fx-02-hook-sinking");
+        FX((q.state = ST_ESCAPED, q.state_t = 4, q.escape = ESC_SNAP), SFX_SNAP, 5, "fx-03-line-snap");
+        FX((q.state = ST_ESCAPED, q.state_t = 4, q.escape = ESC_BENT), SFX_BENT, 4, "fx-04-hook-bent");
+        FX((q.state = ST_ESCAPED, q.state_t = 4, q.escape = ESC_LOST, q.rod_broke = 1, q.rod_dur = 0), SFX_ROD_BROKE, 7, "fx-05-rod-broke");
+        FX((q.state = ST_AIM, q.aim_step = 0), SFX_LEGEND_NEAR, 45, "fx-06-legendary-near");
+        FX((q.state = ST_CAUGHT, q.state_t = 30, q.catch_species = 6, q.catch_mm = 420, q.catch_new = 1, q.catch_coins = 240), SFX_NEW, 22, "fx-07-new-species");
+        { int leg = 0; for (int i = 0; i < species_count; i++) if (species_table[i].legendary && species_table[i].rarity == 5) { leg = i; break; }
+          FX((q.state = ST_CAUGHT, q.state_t = 30, q.catch_species = leg, q.catch_mm = 1000, q.catch_new = 1, q.catch_coins = 6000), SFX_MYTHIC, 9, "fx-08-legendary-catch"); }
+        FX((q.state = ST_CAUGHT, q.state_t = 30, q.catch_species = 6, q.catch_mm = 420, q.catch_coins = 120), SFX_CATCH, 16, "fx-09-coins");
+        FX((q.state = ST_SHOP, q.shop_sel = GEAR_HOOK, q.coins = 9000, fish_render(&q, fb, HEIGHT)), SFX_UPGRADE, 6, "fx-10-shop-upgrade");
+        FX((q.state = ST_SHOP, q.shop_sel = SHOP_LURE0 + 4, q.coins = 3, fish_render(&q, fb, HEIGHT)), SFX_NO_COINS, 3, "fx-11-shop-cant-afford");
+        FX((q.state = ST_TRAVEL, q.travel_sel = SCENE_SWAMP, q.travel_msg_t = 0), SFX_LOCKED, 3, "fx-12-locked");
+    }
     return 0;
 }

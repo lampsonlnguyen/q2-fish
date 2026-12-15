@@ -38,6 +38,7 @@ static int music_for(const struct fish *g, int st) {
 int fish_music(const struct fish *g) { return music_for(g, g->state); }
 
 void fish_sfx(struct fish *g, int id) {
+    fish_fx(g, id);
     if (g->sound_mode == SOUND_JINGLES && !fish_sfx_jingle(id)) return;
     if (g->sound_mode == SOUND_OFF || id <= SFX_NONE || id >= SFX_COUNT || g->sfx_n >= (int)sizeof g->sfx_q) return;
     g->sfx_q[g->sfx_n++] = (unsigned char)id;
@@ -426,6 +427,7 @@ static void spawn_all(struct fish *g) {
 void fish_init(struct fish *g, unsigned seed) {
     *g = (struct fish){0};
     g->rng = seed ? seed : 1;
+    g->fx.seed = (seed ? seed : 1) * 2654435761u;
     g->state = ST_TITLE;
     g->wheel_speed = 1;
     g->hints = 1;
@@ -891,6 +893,7 @@ water:;
 
 void fish_tick(struct fish *g) {
     g->frame++;
+    fish_fx_tick(g);
     int playing = g->state >= ST_AIM && g->state <= ST_ESCAPED;
     if (playing) g->state_t++;
     else if (g->state == ST_TITLE) g->state_t++;

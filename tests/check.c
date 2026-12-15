@@ -651,6 +651,52 @@ int main(void) {
         for (int i = 0; i < 2000; i++) assert(out[2 * i] == out[2 * i + 1]);
         mixer_settings(1.0f, 0, 0);
     }
+    /* visual effects: follow the sound events whatever the Sound setting, never touch the game's dice, die away */
+    {
+        struct fish f; fish_init(&f, 44);
+        f.sound_mode = SOUND_OFF; f.state = ST_WAIT; f.bob_x = 230; f.bob_y = 214;
+        unsigned rng = f.rng;
+        int live = 0;
+        fish_sfx(&f, SFX_BITE);
+        for (int i = 0; i < MAX_PARTS; i++) live += f.fx.p[i].life > 0;
+        assert(live >= 10 && f.sfx_n == 0 && f.rng == rng && f.fx.jiggle_t > 0);
+        for (int id = 1; id < SFX_COUNT; id++) fish_sfx(&f, id);   /* everything at once: the pool just recycles */
+        assert(f.rng == rng && f.fx.shake_t > 0 && f.fx.flash_t > 0 && f.fx.legend_t > 0);
+        for (int st = ST_TITLE; st <= ST_EXIT; st++) {               /* every screen draws with effects running */
+            f.state = st == ST_EXIT ? ST_AIM : st;
+            if (f.state == ST_PAUSE) f.back_state = ST_AIM;
+            if (f.state == ST_CAUGHT || f.state == ST_LANDING) { f.catch_species = 3; f.land_x = 200; f.land_y = 220; }
+            if (f.state == ST_FIGHT) { f.hooked = 0; f.sh[0].mode = SH_HOOKED; f.sh[0].species = 3; }
+            render(&f);
+            for (int i = 0; i < WIDTH * HEIGHT; i += 97) assert(frame[i] >> 24 == 0xff);
+            fish_fx_tick(&f);
+        }
+        f.state = ST_AIM;
+        int bumped = 0;
+        for (int t = 0; t < 200; t++) { fish_fx_tick(&f); bumped |= f.fx.coin_bump_t > 0; }
+        assert(bumped);                                              /* coins reached the counter */
+        live = 0;
+        for (int i = 0; i < MAX_PARTS; i++) live += f.fx.p[i].life > 0;
+        assert(!live && !f.fx.shake_t && !f.fx.flash_t && !f.fx.legend_t);
+        /* a shaken frame differs from a still one; the same game otherwise */
+        static u32 still[WIDTH * HEIGHT];
+        render(&f); memcpy(still, frame, sizeof still);
+        fish_sfx(&f, SFX_SNAP); for (int i = 0; i < MAX_PARTS; i++) f.fx.p[i].life = 0; f.fx.snap_t = 0;
+        f.fx.shake_t = 5; render(&f);
+        assert(memcmp(still, frame, sizeof still));
+        /* fishing with effects plays the same as before: the same seed lands the same fish */
+        struct fish a, b; fish_init(&a, 77); fish_init(&b, 77);
+        a.state = b.state = ST_AIM;
+        for (int t = 0; t < 3000; t++) {
+            fish_tick(&a); fish_tick(&b);
+            if (t % 50 == 0) memset(&b.fx, 0, sizeof b.fx);           /* b's effects keep being wiped */
+            if (a.state == ST_AIM && t % 90 == 0) { fish_input(&a, "k d 218"); fish_input(&b, "k d 218"); }
+            if (a.state == ST_BITE) { fish_input(&a, "k d 218"); fish_input(&b, "k d 218"); }
+            if (a.state == ST_FIGHT) { fish_input(&a, "w -10"); fish_input(&b, "w -10"); }
+            if (a.state == ST_CAUGHT || a.state == ST_ESCAPED) { fish_input(&a, "k d 218"); fish_input(&b, "k d 218"); }
+            assert(a.state == b.state && a.rng == b.rng);
+        }
+    }
     /* which track plays where */
     {
         struct fish f; fish_init(&f, 21);

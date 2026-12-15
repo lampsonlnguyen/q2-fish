@@ -379,6 +379,21 @@ New challenges arrive at your local midnight. The Q2's clock runs in UTC and Q2 
 
 ![Daily challenges](docs/daily.png)
 
+## Effects
+
+Every sound has a picture too, whatever the Sound setting:
+
+- **Water**: droplets fly up when the bobber lands, on a nibble and a bite, at the strike, when a fish jumps or leaps out, and when one gets away; the hook trails bubbles as it sinks or rises
+- **Screen shake**: the strike, a snapped line, a broken rod (splinters fly), a missed challenge, line strain, a legendary landed
+- **Celebrations**: confetti for a new species, a new record, a reward or a new location; a star burst on Perfect; a gold burst and flash for a legendary; coins fly from the catch card into your coin counter
+- **Trouble**: the snapped line whips back and falls slack; a bent hook glints; the bobber jiggles when the hook can't go deeper
+- **A legendary shows up**: the water darkens and a band of light runs across it
+- **Menus**: the selected row hops as you move; it shakes red when you can't afford something or can't do it; coins pop out of the price when you buy; a locked place's padlock rattles
+
+The effects have their own random numbers, so they never change how the game plays (a test checks this).
+
+![Effects](docs/effects.png)
+
 ## Sound
 
 Fishing has its own soundtrack (12 loops) and 66 sound effects, one for every action: aiming ticks and the lock-on ping, the cast, the plop, line out and line in as you set the depth, the hook settling, nibbles and the bite, the strike, reel clicks, line strain, each fight challenge (leap, run, reel now, tug-of-war), the leap out of the water, jingles for a catch, a new entry, a new record, a treble bonus, a legendary, a reward and a new location, and every shop, tackle box, travel and menu action.
@@ -422,6 +437,7 @@ Done
 - [x] Daily challenges with coin and item rewards, local-midnight reset
 - [x] Sound: Q2 Pod's `audio=2` hand-over; JINGLES pauses the music only for the big moments
 - [x] Soundtrack (12 loops) and 66 effects as replaceable WAV files, made by `tools/sound.py`; GAME MUSIC mode
+- [x] Visual effects: splashes, bubbles, screen shake, confetti, stars, flying coins, menu nudges
 - [x] Time of day and seasons: graded scenes, night/dawn/dusk fish, seasonal fish
 - [x] Fishpedia completion rewards
 - [x] Depth: set the hook's depth with the wheel; fish keep to shallow, mid or deep water; weights (rod-limited) decide how deep you can go
@@ -431,7 +447,7 @@ Next
 
 - [ ] **Play-test on a Q2**: wheel feel, catch-meter and QTE difficulty, rod wear, prices, time-of-day colours, effect levels
 - [x] Release pipeline: `VERSION` on main publishes `v<VERSION>` with the zip; a dashed version is a pre-release
-- [ ] **Beta test** (v0.9.0-beta.9, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
+- [ ] **Beta test** (v0.9.0-beta.10, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
 
 Later
 
@@ -492,6 +508,7 @@ data/species.py     species table (single source of truth)
 art/                title, scenes, fish sprites (PNG)
 tools/              sprite sheet, scene painter, asset converter, icons
 src/game.c          rules: menus, shadows, bites, catch meter, QTEs, shop, travel, records, time of day
+src/fx.c            visual effects: particles, shake, flashes (drawn in render.c)
 src/daily.c         daily challenges
 src/dexreward.c     Fishpedia completion rewards
 src/clock.c         time zone index -> local day, DST, hemisphere

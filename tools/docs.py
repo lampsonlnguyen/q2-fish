@@ -91,3 +91,7 @@ canvas.save(OUT / "mythic-fish.png")
 # daily challenges
 sheet([shot(n) for n in ("23-daily", "24-daily-done", "25-pause-daily")],
       ["Daily challenges", "A challenge done: reward paid at once", "Pause menu: open challenges counted"], 3, OUT / "daily.png")
+
+# effects: a still from each
+fx = sorted((ROOT / "docs/screenshots").glob("fx-*.png"))
+sheet([Image.open(p) for p in fx], [p.stem[6:].replace("-", " ").capitalize() for p in fx], 4, OUT / "effects.png")

@@ -75,6 +75,17 @@ struct shadow {
 
 struct ripple { float x, y; int age, big; };
 
+/* visual effects (fx.c): particles, shake, flashes, UI nudges */
+enum { MAX_PARTS = 160 };
+enum part_kind { PART_DROP, PART_BUBBLE, PART_CONFETTI, PART_STAR, PART_SPARK, PART_SPLINTER, PART_COIN };
+struct particle { float x, y, vx, vy; short life, age; unsigned char kind, size; unsigned col; };
+struct fx {
+    struct particle p[MAX_PARTS];
+    unsigned seed, flash_col;
+    int shake_t, shake_amp, flash_t;
+    int legend_t, bent_t, snap_t, jiggle_t, bounce_t, deny_t, lock_t, coin_bump_t, bubble_acc;
+};
+
 /* Options > Sound. JINGLES: the music keeps the sound and its buttons; for a
  * big moment (a catch, a new entry, a legendary, a reward) the game takes the
  * sound, plays the jingle and gives it straight back, so the music pauses
@@ -84,7 +95,10 @@ struct ripple { float x, y; int age, big; };
  * mix a game's sound over the music. (The values are the save's order.) */
 enum sound_mode { SOUND_JINGLES, SOUND_TAKE, SOUND_OFF, SOUND_MUSIC, SOUND_MODES };
 int fish_sound_next(int mode);    /* Options order: JINGLES, GAME MUSIC, EFFECTS, OFF */
-int fish_music(const struct fish *);   /* the soundtrack for what is on screen (enum music) */
+int fish_music(const struct fish *);
+void fish_fx(struct fish *, int sfx);       /* the picture for a sound event (fx.c) */
+void fish_fx_tick(struct fish *);
+extern int fish_ui_anchor_x, fish_ui_anchor_y;   /* the selected menu row's price, for coin pops */   /* the soundtrack for what is on screen (enum music) */
 enum audio_status { AUDIO_MUSIC, AUDIO_ASKING, AUDIO_EFFECTS, AUDIO_JINGLE, AUDIO_OLD_FIRMWARE, AUDIO_FAILED };
 int fish_sfx_jingle(int id);   /* worth pausing the music for */
 enum { KEY_PLAY = 171, KEY_PREV = 222, KEY_NEXT = 223 };
@@ -150,6 +164,7 @@ struct fish {
     int hooked;            /* shadow index or -1 */
     int spawn_t;
     struct ripple rip[MAX_RIPPLES];
+    struct fx fx;
     /* fight (meter units 0..1000, 0 is the bottom) */
     float fish_pos, fish_vel, fish_target;
     float bar_pos, bar_vel;
