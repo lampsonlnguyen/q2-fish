@@ -1,11 +1,11 @@
 # Testing Q2 Fishing
 
-Thanks for testing. This is a beta: everything builds and passes its tests on a computer, but it has had little play on a real Q2, so feel, balance and sound are what we most need to hear about.
+Thanks for testing. Everything builds and passes its tests on a computer, but it has had little play on a real Q2, so feel, balance and sound are what we most need to hear about.
 
 ## Install
 
 1. You need a Shanling Q2 running **Q2 Pod 2.0** or newer.
-2. Download `q2-fish.zip` from the newest **pre-release** on the [Releases page](https://github.com/lampsonlnguyen/q2-fish/releases).
+2. Download `q2-fish.zip` from the newest release on the [Releases page](https://github.com/lampsonlnguyen/q2-fish/releases) (a pre-release, if there is a newer one, is the latest test build).
 3. Extract it to the **root of the microSD card**. It makes a hidden `.fish/` folder (a newer build replaces the old files; your progress stays).
 4. Open **Library → Games → Fishing**.
 

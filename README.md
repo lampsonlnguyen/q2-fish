@@ -447,7 +447,8 @@ Next
 
 - [ ] **Play-test on a Q2**: wheel feel, catch-meter and QTE difficulty, rod wear, prices, time-of-day colours, effect levels
 - [x] Release pipeline: `VERSION` on main publishes `v<VERSION>` with the zip; a dashed version is a pre-release
-- [ ] **Beta test** (v0.9.0-beta.10, see [TESTING.md](TESTING.md)), then **v1.0.0** and a `sources.list` PR to list Fishing on the Q2 Pod App Store's Games tab
+- [x] Beta builds (v0.9.0-beta.1 to beta.10) and **v1.0.0**
+- [ ] Keep play-testing on the Q2 and tuning (reports: [TESTING.md](TESTING.md))
 
 Later
 
@@ -525,7 +526,7 @@ tests/              host gameplay tests and screenshot renderer
 .github/workflows/  CI: tests, Q2 build, V1.36 sysroot for the sound worker, package checks
 ```
 
-**Status:** builds and passes host tests; not yet validated on a physical Q2. Wheel feel and difficulty need tuning on hardware.
+**Status:** v1.0.0. Builds and passes host tests, and runs on the Q2; wheel feel, difficulty and sound levels are still being tuned from play on hardware.
 
 ## Credits and license
 
