@@ -30,7 +30,7 @@ Current state:
 | **Controls** | Only the **wheel, Centre and Return** play the game. Play/Pause, Prev and Next belong to the music player. The exception is GAME MUSIC / ALL EFFECTS modes: there Play/Pause hands the music back. |
 | **Rounded corners** | The Q2 screen has very rounded corners (~34 px radius). Anything near a corner is hidden. HUD and UI keep `SAFE_X = 26` from the sides along the top and bottom edges. |
 | **Talk before redesigning** | For a new mechanic or UI change, Lam sometimes wants the plan first. For example, aiming: "talk to me first, how are you gonna implement it?" When a request is a design change and not a clear fix, propose briefly, then build. |
-| **His art** | `art/fish/magicalcarp.png` is Lam's own art: never redraw it. Every other fish sprite was hand-redrawn by the agent in a 16-bit style, and those can change. `art/title.png` and `art/title-menu.png` are his title art. |
+| **His art and taste** | `art/fish/magicalcarp.png` is Lam's own art: never redraw it. He prefers the **original chunky pixel sprites** in `art/fish/` (the cuter ones): a 16-bit redraw shipped in beta.4 to 1.0.0, he didn't like it, and the pixel set was restored after 1.0.0. The 16-bit set sits unused in `art/fish-16bit/`. Don't redraw the fish in another style without asking. `art/title.png` and `art/title-menu.png` are his title art. |
 | **Explain, then one step** | He's a senior engineer (aerospace/defense, embedded). Be direct and technical. When debugging: state the likely cause, give one diagnostic, check, then continue. Don't make destructive changes without saying so. |
 | **Device-first** | The real target is the Q2. Always ask how it looks and behaves on hardware. The black-screen bug passed every host test. |
 
@@ -59,13 +59,14 @@ src/
   wav.c / wav.h       WAV reader (PCM 8/16/24/32, float, mono/stereo, any rate) + resampling
   sfx_crt.c           tiny crt for the dynamic worker (__start, no init_array)
 data/species.py       the 160 species: single source of truth (append-only, see section 6)
-art/fish/*.png        one sprite per species id (16-bit style; magicalcarp.png is Lam's)
+art/fish/*.png        one sprite per species id: chunky pixel art the game uses (magicalcarp.png is Lam's)
+art/fish-16bit/*.png  the 16-bit redraw from the betas, kept aside, unused
 art/scene_*.png       the five location backgrounds
 sound/sfx/*.wav       66 effects, 44.1 kHz mono   (replaceable, same names)
 sound/music/*.wav     12 loops, 22.05 kHz mono    (replaceable, same names)
 tools/
   gen_assets.py       species.py + PNGs -> build/assets.c (sprites, thumbnails, tables)
-  fish16.py, fish16_specs.py, fish16_critters.py   the 16-bit fish drawing toolkit and specs
+  fish16.py, fish16_specs.py, fish16_critters.py   the 16-bit toolkit (writes art/fish-16bit/, unused)
   paint_scene.py      scene painter; icons.py, sprite_sheet.py, ppm2png.py, docs.py
   sound.py            writes the WAVs: soundlib.py (synth + sequencer), songs.py (12 tracks),
                       sfx_designs.py (effects)
@@ -75,7 +76,7 @@ docs/                 README images (screenshots, sheets, effects.png, legendari
 README.md, TESTING.md
 ```
 
-Line counts at v1.0.0: render.c ~2000, game.c ~1250, check.c ~950, species.py ~620.
+Line counts at v1.0.0 (the pixel sprites were restored on main after 1.0.0): render.c ~2000, game.c ~1250, check.c ~950, species.py ~620.
 
 ## 4. Build, test, release
 
@@ -88,7 +89,7 @@ make docs           # README sheets from the screenshots (tools/docs.py, needs P
 make                # MIPS game binary + dist/q2-fish.zip (no sound worker without SFX=1)
 make SFX=1          # also the sound worker + sound/ in the zip: needs the Q2 sysroot
 make sounds         # regenerate ALL WAVs (overwrites replacements!); python3 tools/sound.py NAME for one
-make fish16         # redraw fish sprites from tools/fish16_specs.py (never magicalcarp)
+make fish16         # redraw the unused 16-bit set in art/fish-16bit/
 ```
 
 ### Toolchain
@@ -335,7 +336,7 @@ Adding a fish:
 3. `make check`.
 4. Update the README catalogue tables and the Fishpedia counts in tests and README if location totals change.
 
-**Sprites:** `art/fish/*.png` are editable sources. The 16-bit look comes from `tools/fish16.py`: 4× supersample, box-filter down, a small palette, top light rim, selective outline and an eye glint. Per-species specs are in `fish16_specs.py` and `fish16_critters.py`. The build crops each sprite to its alpha bounding box and makes 28×19 thumbnails.
+**Sprites:** `art/fish/*.png` are the editable sources the game uses: small chunky pixel art, drawn at the biggest whole scale that fits (`sprite_fit` maxscale 4 on the catch card and Fishpedia detail, 3 in the landing, 2 in the Fishpedia grid; a sprite too big for a grid cell uses its smoothed thumbnail). The build crops each sprite to its alpha bounding box and makes 28×19 thumbnails. The 16-bit set in `art/fish-16bit/` (from `tools/fish16.py`) is not used; Lam preferred the pixel set.
 
 **Scenes:** `art/scene_<habitat>.png`, painted by `tools/paint_scene.py`. Time-of-day grading is applied at render time.
 
@@ -398,7 +399,7 @@ Adding a fish:
 
 ### Nice to have
 
-- Polish the weaker 16-bit sprites (conch, mussel, dolphin were noted).
+- Polish any pixel sprites Lam points out (ask first; he likes the current chunky style).
 - Fishpedia detail screens for legendaries (lore), and more daily challenge kinds.
 - The README still has some older "mythic" file names. `data/species.py`'s docstring rarity line is updated, but scan for leftovers.
 - Optional: a per-option music volume in Options.

@@ -97,7 +97,7 @@ sprites:
 	$(PYTHON) tools/sprite_sheet.py
 scenes:
 	$(PYTHON) tools/paint_scene.py art
-# Redraw the 16-bit fish from tools/fish16_specs.py (+ fish16_critters.py) into art/fish.
+# Redraw the 16-bit fish set (kept aside, not used by the game) into art/fish-16bit.
 fish16:
 	$(PYTHON) tools/fish16.py
 

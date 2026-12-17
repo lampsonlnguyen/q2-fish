@@ -459,10 +459,12 @@ Later
 
 Every species lives in [`data/species.py`](data/species.py): name, location, rarity, spawn weight, size range, shadow class, meter behaviour, difficulty, value, the baits it bites on, catch line and historical sprite design metadata (not used to render sprites). Legendaries (`LEGENDARIES` in the file) have weight 0: they only arrive as special spawns. Nessy is a special exception: rarity 4 and weight 0, with its own rarer spawn roll. Append new fish at the end: saves store records by position.
 
-The sprites are 16-bit-style pixel art, 30 to 130 px across, drawn from hand-written specs: fish from a body template in [`tools/fish16_specs.py`](tools/fish16_specs.py) (body shape, fins, tail, colours and patterns per species) and everything else (eels, crabs, shells, frogs, turtles, mammals, junk) in [`tools/fish16_critters.py`](tools/fish16_critters.py). [`tools/fish16.py`](tools/fish16.py) draws each one 4x oversized, brings it down to size, and finishes it with a small palette, light from above, a self-coloured outline and an eye glint. The PNGs in `art/fish/` are the result and what the game builds from; a hand-made PNG can replace any of them (Magical Carp is one). The Fishpedia grid uses build-time thumbnails; elsewhere big sprites are drawn 1:1 and small ones doubled.
+The sprites are small, chunky pixel art (about 16 to 48 px across), drawn at the biggest whole scale that fits, so every pixel stays square: up to 4x on the catch card and in the Fishpedia. The PNGs in `art/fish/` are what the game builds from; a hand-made PNG can replace any of them (Magical Carp is one). A sprite too big for its Fishpedia grid cell uses a smoothed build-time thumbnail there.
+
+A 16-bit-style set (finer detail, 30 to 130 px) was tried in the betas and is kept in `art/fish-16bit/` with its drawing tools ([`tools/fish16.py`](tools/fish16.py), [`fish16_specs.py`](tools/fish16_specs.py), [`fish16_critters.py`](tools/fish16_critters.py)); the game doesn't use it. Copying a file from there into `art/fish/` swaps that one fish.
 
 ```sh
-make fish16          # redraw art/fish/*.png from the specs (all, or: python3 tools/fish16.py ID...)
+make fish16          # redraw the unused 16-bit set in art/fish-16bit/ (all, or: python3 tools/fish16.py ID...)
 make sprites         # refresh docs/fish-sheet.png from the editable PNGs
 make scenes          # repaint the location backgrounds
 make check && make   # regenerate C assets, test and build

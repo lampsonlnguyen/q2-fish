@@ -5,7 +5,7 @@ shapes are laid out in sprite pixels, drawn 4x supersampled, then brought down
 to the sprite size and finished like SNES-era pixel art: a small palette, light
 from above, a darker self-coloured outline ("sel-out") and a glint in the eye.
 
-Run: python3 tools/fish16.py [id ...]   (writes art/fish/<id>.png)
+Run: python3 tools/fish16.py [id ...]   (writes art/fish-16bit/<id>.png, the 16-bit set kept aside; the game uses art/fish/)
 """
 import math
 import random
@@ -421,7 +421,7 @@ def draw_fish(spec):
 def main(argv):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import fish16_specs as specs
-    out = ROOT / "art" / "fish"
+    out = ROOT / "art" / "fish-16bit"
     if argv[:1] == ["--out"]:
         out = Path(argv[1]); argv = argv[2:]
         out.mkdir(parents=True, exist_ok=True)
