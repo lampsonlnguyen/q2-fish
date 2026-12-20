@@ -50,8 +50,10 @@ __asm__(".text\n.set noreorder\n.globl sc\nsc:\n"
 
 
 #define INPUT_SOCKET "/tmp/q2-fish.input.sock"
-#define SAVE_FILE "/mnt/mmc/.fish/state"
-#define SAVE_TEMP "/mnt/mmc/.fish/state.new"
+#define Q2_APP_ID "fish"
+#include "q2_app_dir_fs.h"
+#define SAVE_FILE q2_app_path("state")
+#define SAVE_TEMP q2_app_path("state.new")
 static struct fish g;
 #define SAVE_MAGIC_V1 0x46495331u
 #define SAVE_MAGIC_V2 0x46495332u
@@ -281,7 +283,7 @@ static void update_day(void) {
  * linked against the Q2's alsa-lib, plays the effects the game queues. */
 #define AUDIO_FILE "/tmp/q2-fish.audio"
 #define AUDIO_TEMP "/tmp/q2-fish.audio.new"
-#define SFX_WORKER "/mnt/mmc/.fish/q2-fish-sfx"
+#define SFX_WORKER q2_app_path("q2-fish-sfx")
 static char **env_vars;
 static int audio_caps, sfx_fd=-1, sfx_pid=-1, asked_ms, sfx_jingle;
 static unsigned read_text(const char *path,char *out,unsigned size) {
@@ -417,6 +419,7 @@ static void sound_update(u32 now) {
 }
 int q2_main(int argc, char **argv) {
     env_vars=argv+argc+1;
+    q2_app_dir_init(argc, argv);
     unsigned var[40]={0}, fix[17]={0};
     int fb=(int)sc(SYS_open,(long)"/dev/fb0",O_RDWR|O_CLOEXEC,0,0,0,0);
     if(fb<0) return 1;

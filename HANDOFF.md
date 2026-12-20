@@ -139,7 +139,7 @@ Extract the zip to the microSD root. That gives `.fish/q2-fish`, `.fish/q2-fish-
 
 ### Launch and exit
 
-- Q2 Pod reads `.fish/q2app` (`name=Fishing game=1 audio=2 wifi=0`), then forks and execs `/mnt/mmc/.fish/q2-fish`.
+- Q2 Pod reads `.fish/q2app` (`name=Fishing game=1 audio=2 wifi=0`), then forks and execs `q2-fish` in the app folder: `/mnt/mmc/.fish/`, or `/mnt/mmc/.q2/apps/fish/` once Q2 Pod 2.0.6+ has moved it (`relocatable=1`). The game finds its folder with `src/q2_app_dir_fs.h` (`Q2_APP_DIR`, else `/proc/self/exe`); never hard-code `/mnt/mmc/.fish`.
 - Return held ~700 ms sends TERM (KILL after 3 s).
 - Two minutes idle closes the game unless it owns the audio.
 
@@ -293,7 +293,7 @@ A fish too big for the hook bends it (`ESC_BENT`). Running out falls back to the
 
 ### Saves (`platform_q2.c`)
 
-- The file is `/mnt/mmc/.fish/state`, written to `state.new`, fsynced, then renamed. Each version is checked with an FNV checksum.
+- The file is `state` in the app folder (see above), written to `state.new`, fsynced, then renamed. Each version is checked with an FNV checksum.
 - **Current magic is V8** (`struct saved_v8` = `saved_v6` base + daily challenges). Loading accepts v1…v8 and migrates.
 - Newer fields were packed into spare bytes to avoid a format bump:
 
