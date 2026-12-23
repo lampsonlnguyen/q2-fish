@@ -57,7 +57,7 @@ static void wait_bite(struct fish *g) {
     }
 }
 
-/* one full cast; returns 1 on a catch */
+/* one full cast; returns 1 on a catch (a fish, not trash) */
 static int fish_once(struct fish *g) {
     static unsigned turn;
     assert(g->state == ST_AIM);
@@ -82,9 +82,10 @@ static int fish_once(struct fish *g) {
         const struct species_info *sp = &species_table[g->catch_species];
         assert((sp->habitat_mask & (1u << g->scene)));
         assert(g->catch_mm >= sp->min_mm && g->catch_mm <= sp->max_mm);
-        assert(g->catch_coins >= sp->value * 6 / 10 - 1 && g->catch_coins <= sp->value * 15 / 10 + sp->value);
+        if (sp->trash) assert(g->catch_coins <= 0 && -g->catch_coins <= sp->value * 12 / 10);
+        else assert(g->catch_coins >= sp->value * 6 / 10 - 1 && g->catch_coins <= sp->value * 15 / 10 + sp->value);
         ticks(g, 13); fish_input(g, "k d 218"); assert(g->state == ST_AIM);
-        return 1;
+        return !sp->trash;   /* trash isn't a catch */
     }
     assert(g->state == ST_ESCAPED);
     ticks(g, 9); fish_input(g, "k d 218"); assert(g->state == ST_AIM);
@@ -99,7 +100,7 @@ int main(void) {
     assert(g.lures[0] == 5 && g.rod_dur == rod_durability[0]);
     for (int i = 0; i < species_count; i++) assert(species_table[i].bait);
     /* Appended catch records must not shift existing save indices. */
-    assert(species_count == 160 && MAX_SPECIES == 256 && SCENE_COUNT == 5);
+    assert(species_count == 168 && fish_dex_total() == 157 && MAX_SPECIES == 256 && SCENE_COUNT == 5);
     for (int i = 88; i < species_count; i++) {
         assert(species_table[i].sprite->w && species_table[i].sprite->h);
         assert(species_table[i].habitat_mask & (1u << species_table[i].habitat));
@@ -176,9 +177,9 @@ int main(void) {
         assert(species_table[i].sprite->w && species_table[i].sprite->h);
         assert(species_table[i].weight > 0 || species_table[i].legendary);
     }
-    for (int i = 61; i < 64; i++) {
-        assert(species_table[i].habitat == i - 61);
-        assert(species_table[i].value == 1 && species_table[i].weight <= 3);
+    for (int i = 61; i < 64; i++) {                 /* the first trash: boot, can, bottle (the old indexes) */
+        assert(species_table[i].habitat == i - 61 && species_table[i].trash);
+        assert(species_table[i].value >= 10 && species_table[i].weight > 0);
     }
     for (int h = 0; h < HABITAT_COUNT; h++) {   /* every spot has fish that take a plain hook, and one mythic */
         int plain = 0, myth = 0;
@@ -194,10 +195,10 @@ int main(void) {
             if ((species_table[i].habitat_mask & (1u << h)) && !seen[species_table[i].shadow]++) sizes++;
         assert(sizes >= 5);
     }
-    for (int i = 0; i < species_count; i++) {      /* Fishpedia lists every fish once */
+    for (int i = 0; i < species_count; i++) {      /* Fishpedia lists every fish once, and no trash */
         int hits = 0;
-        for (int k = 0; k < species_count; k++) hits += fish_dex_order(k) == i;
-        assert(hits == 1);
+        for (int k = 0; k < fish_dex_total(); k++) hits += fish_dex_order(k) == i;
+        assert(hits == !species_table[i].trash);
     }
     render(&g); assert(frame[0] != 0);
     /* title menu: wheel to Options and back */
@@ -286,7 +287,7 @@ int main(void) {
     render(&g);
     fish_input(&g, "w -60"); assert(g.dex_sel == 3);
     for (int i = 0; i < 4; i++) fish_input(&g, "w -4000");
-    assert(g.dex_sel == species_count - 1);
+    assert(g.dex_sel == fish_dex_total() - 1);
     render(&g);
     fish_input(&g, "k u 170"); assert(g.state == ST_PAUSE);
     /* tackle shop */
@@ -464,7 +465,7 @@ int main(void) {
         a.daily[2] = (struct daily){ DAY_PERFECT, REWARD_BALL, 1, 0, 0, 1, 0, 1 };
         a.scene = SCENE_LAKE; a.coins = 0;
         int sp0 = -1, sp1 = -1;
-        for (int i = 0; i < species_count && sp1 < 0; i++) if ((species_table[i].habitat_mask >> SCENE_LAKE) & 1) { if (sp0 < 0) sp0 = i; else sp1 = i; }
+        for (int i = 0; i < species_count && sp1 < 0; i++) if (!species_table[i].trash && ((species_table[i].habitat_mask >> SCENE_LAKE) & 1)) { if (sp0 < 0) sp0 = i; else sp1 = i; }
         fish_daily_catch(&a, sp0, 300, 10); assert(a.daily[0].have == 1 && a.daily[1].have == 1 && !a.daily[0].done);
         fish_daily_catch(&a, sp0, 300, 10); assert(a.daily[0].done && a.coins == 150 && a.toast == 0 && a.toast_t == DAILY_TOAST_TICKS);
         assert(a.daily[1].have == 1);                                    /* same kind twice doesn't count */
@@ -697,6 +698,50 @@ int main(void) {
             assert(a.state == b.state && a.rng == b.rng);
         }
     }
+    /* trash: costs coins (never below 0), not in the Fishpedia, no challenges, more common than rare fish */
+    {
+        int trash = -1;
+        for (int i = 0; i < species_count; i++) if (species_table[i].trash && species_table[i].value >= 30) { trash = i; break; }
+        assert(trash >= 0);
+        struct fish f; fish_init(&f, 91);
+        f.scene = species_table[trash].habitat; f.state = ST_FIGHT; f.hooked = 0;
+        f.sh[0].mode = SH_HOOKED; f.sh[0].species = trash; f.coins = 1000;
+        int found = fish_species_found(&f), total = f.total;
+        f.progress = 999; fish_tick(&f);                         /* landed */
+        assert(f.state == ST_LANDING && f.catch_coins < 0 && f.coins == 1000u - (unsigned)-f.catch_coins);
+        assert(!f.catch_new && fish_species_found(&f) == found && (int)f.total == total && f.rec[trash].count == 1);
+        for (int i = 0; i < LAND_TICKS + 5 && f.state != ST_CAUGHT; i++) fish_tick(&f);
+        assert(f.state == ST_CAUGHT);
+        { int hit = 0; f.sound_mode = SOUND_TAKE; f.sfx_n = 0; f.state = ST_LANDING; f.state_t = LAND_TICKS - 1; fish_tick(&f);
+          for (int i = 0; i < f.sfx_n; i++) hit |= f.sfx_q[i] == SFX_TRASH;
+          assert(hit && f.fx.coin_bump_t > 0); }
+        render(&f);
+        /* broke: the fee takes what there is */
+        f.state = ST_FIGHT; f.hooked = 0; f.sh[0].mode = SH_HOOKED; f.coins = 3; f.progress = 999; fish_tick(&f);
+        assert(f.coins == 0 && f.catch_coins == -3);
+        /* no reeling challenges with trash */
+        f.state = ST_BITE; f.hooked = 0; f.sh[0].mode = SH_NIBBLE; f.sh[0].species = trash;
+        fish_input(&f, "k d 218");
+        if (f.state == ST_FIGHT) assert(f.next_qte > 100000);
+        /* spawns, everywhere and with the luckiest gear: more trash than rare fish */
+        for (int sc = 0; sc < SCENE_COUNT; sc++) for (int lucky = 0; lucky < 2; lucky++) {
+            struct fish s; fish_init(&s, 300 + sc);
+            s.scene = sc; s.state = ST_AIM; s.spawn_t = 99999;
+            if (lucky) { s.gear[GEAR_BOBBER] = 4; s.lure_eq = LURE_GOLDEN + 1; s.lures[LURE_GOLDEN] = 99; s.ball_on = 3; s.ball_left = 999999; }
+            int junk = 0, rare = 0;
+            for (int n = 0; n < 4000; n++) {
+                for (int i = 0; i < MAX_SHADOWS; i++) s.sh[i].mode = SH_EMPTY;
+                s.spawn_t = 0; fish_tick(&s);
+                for (int i = 0; i < MAX_SHADOWS; i++) if (s.sh[i].mode != SH_EMPTY) {
+                    const struct species_info *sp = &species_table[s.sh[i].species];
+                    junk += sp->trash; rare += !sp->trash && !sp->legendary && sp->rarity >= 3;
+                }
+                s.state = ST_AIM;
+            }
+            if (junk <= rare) fprintf(stderr, "scene %d lucky %d: trash %d, rare %d\n", sc, lucky, junk, rare);
+            assert(junk > rare && rare > 0);
+        }
+    }
     /* which track plays where */
     {
         struct fish f; fish_init(&f, 21);
@@ -810,12 +855,12 @@ int main(void) {
         fish_dex_check(&f); assert(f.coins == coins + 500);                 /* paid once */
         /* the lake page: every lake fish but the mythics and Nessy */
         for (int i = 0; i < species_count; i++)
-            if (species_table[i].habitat == HABITAT_LAKE && !species_table[i].legendary && species_table[i].weight) f.rec[i].count = 1;
+            if (species_table[i].habitat == HABITAT_LAKE && !species_table[i].legendary && !species_table[i].trash && species_table[i].weight) f.rec[i].count = 1;
         int lures = f.lures[LURE_GOLDEN];
         fish_dex_check(&f);
         assert(f.dex_claimed & 1u && f.lures[LURE_GOLDEN] == lures + 1);
-        int have, need; fish_dex_progress(&f, 0, &have, &need); assert(have == need && need == 16);
-        fish_dex_progress(&f, DEX_REWARDS - 1, &have, &need); assert(need == species_count && have < need);
+        int have, need; fish_dex_progress(&f, 0, &have, &need); assert(have == need && need == 15);
+        fish_dex_progress(&f, DEX_REWARDS - 1, &have, &need); assert(need == fish_dex_total() && have < need);
         /* banners one at a time, held while paused */
         f.state = ST_AIM; f.toast = -1;
         fish_tick(&f); assert(f.dex_toast >= 0 && f.dex_toast_t > 0);

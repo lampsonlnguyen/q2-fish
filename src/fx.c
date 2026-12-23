@@ -121,6 +121,10 @@ void fish_fx(struct fish *g, int id) {
     case SFX_DAILY_NEW: burst(f, PART_STAR, cx, 40, 10, 3.0f, 0, 30, 0xffe9a8); break;
     case SFX_LEAP: burst(f, PART_SPARK, g->land_x, g->land_y - 10, 8, 2.5f, 2, 14, 0xffffff); break;
     case SFX_LEGEND_NEAR: f->legend_t = 100; break;
+    case SFX_TRASH:                                  /* coins drop out of the counter; a grey puff at the card */
+        coins(f, 34, 14, 5, 0); f->coin_bump_t = 6; shake(f, 2, 6);
+        burst(f, PART_SPARK, cx, cy, 10, 2.5f, 0.5f, 16, 0x9aa4ae);
+        break;
     case SFX_AIM_LOCK:
         if (g->aim_snap >= 0 && g->aim_snap < MAX_SHADOWS)
             burst(f, PART_SPARK, g->sh[g->aim_snap].x, g->sh[g->aim_snap].y, 6, 2.5f, 0.5f, 12, 0xffe070);

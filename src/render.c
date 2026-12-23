@@ -798,7 +798,7 @@ static void hud(canvas c, const struct fish *g) {
     if (g->fx.coin_bump_t > 0) ring(c, SAFE_X + 4, 11, 5 + (6 - g->fx.coin_bump_t), 5 + (6 - g->fx.coin_bump_t), 0xfff0a0, g->fx.coin_bump_t * 40);
     fmt_u(buf, g->coins); text(c, SAFE_X + 12, 7, buf, 1, g->fx.coin_bump_t > 0 ? 0xffffff : 0xffd86a);
     icon_fish(c, 84, 7, 0x9ad0f0, 0x183048);
-    buf[0] = 0; fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)species_count); cat(buf, n);
+    buf[0] = 0; fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)fish_dex_total()); cat(buf, n);
     text(c, 104, 7, buf, 1, 0xd8f0ff);
     /* equipped lure */
     int lx = 152;
@@ -958,24 +958,34 @@ static void catch_card(canvas c, const struct fish *g) {
     panel(c, x, y, w, h, 0x1f4468, 0x0a1424);
     rect(c, x + 4, y + 4, w - 8, 22, 0xf2a83a);
     rect(c, x + 4, y + 24, w - 8, 2, 0xc8782a);
-    if (sp->legendary) {
-        rect(c, x + 4, y + 4, w - 8, 22, (g->frame / 6) % 2 ? 0xa86ae8 : 0x8a4ad8);
-        text_c(c, WIDTH / 2, y + 9, "LEGENDARY CATCH!", 1, 0xffffff);
-    } else text_c(c, WIDTH / 2, y + 9, "YOU CAUGHT A", 1, 0xffffff);
     int cy = y + 86;
-    sunburst(c, WIDTH / 2, cy, 54, g->frame, 0xffd77a, 120);
-    ellipse(c, WIDTH / 2, cy, 42, 42, 0xffe6a8, 110);
+    if (sp->trash) {                            /* trash: grey and glum, no rays */
+        rect(c, x + 4, y + 4, w - 8, 22, 0x6a7078);
+        rect(c, x + 4, y + 24, w - 8, 2, 0x4a5058);
+        text_c(c, WIDTH / 2, y + 9, "TRASH! YOU REELED IN", 1, 0xffffff);
+        ellipse(c, WIDTH / 2, cy, 44, 40, 0x3a4a58, 160);
+    } else {
+        if (sp->legendary) {
+            rect(c, x + 4, y + 4, w - 8, 22, (g->frame / 6) % 2 ? 0xa86ae8 : 0x8a4ad8);
+            text_c(c, WIDTH / 2, y + 9, "LEGENDARY CATCH!", 1, 0xffffff);
+        } else text_c(c, WIDTH / 2, y + 9, "YOU CAUGHT A", 1, 0xffffff);
+        sunburst(c, WIDTH / 2, cy, 54, g->frame, 0xffd77a, 120);
+        ellipse(c, WIDTH / 2, cy, 42, 42, 0xffe6a8, 110);
+    }
     int bob = iround(fsin(g->frame * 0.15f) * 2);
     sprite_fit(c, s, WIDTH / 2, cy + bob, 170, 76, 4, 0, 0);
-    text_c(c, WIDTH / 2, y + 144, sp->name, 2, 0xffe070);
+    text_c(c, WIDTH / 2, y + 144, sp->name, 2, sp->trash ? 0xc8d0d8 : 0xffe070);
     char buf[24];
     fmt_size(buf, g->catch_mm);
     text_c(c, WIDTH / 2, y + 166, buf, 1, 0xffffff);
-    stars(c, WIDTH / 2, y + 178, sp->rarity);
+    if (sp->trash) text_c(c, WIDTH / 2, y + 178, "IT COSTS YOU TO GET RID OF IT", 1, 0xff9a80);
+    else stars(c, WIDTH / 2, y + 178, sp->rarity);
     text_c(c, WIDTH / 2, y + 198, sp->quip, 1, 0xbfe8ff);
-    char cn[20] = "+"; fmt_u(buf, (unsigned)g->catch_coins); cat(cn, buf);
+    char cn[20] = "+";
+    if (g->catch_coins < 0) { cn[0] = '-'; fmt_u(buf, (unsigned)-g->catch_coins); } else fmt_u(buf, (unsigned)g->catch_coins);
+    cat(cn, buf);
     coin(c, x + w - 18 - text_w(cn, 1) - 12, y + h - 18);
-    text(c, x + w - 16 - text_w(cn, 1), y + h - 18, cn, 1, 0xffd86a);
+    text(c, x + w - 16 - text_w(cn, 1), y + h - 18, cn, 1, g->catch_coins < 0 ? 0xff6a5a : 0xffd86a);
     if (g->catch_new && (g->frame / 8) % 4 != 0) {
         panel(c, x + 10, y + 32, 44, 18, 0xe8403a, 0x5a1010);
         text(c, x + 17, y + 37, "NEW!", 1, 0xffffff);
@@ -1650,7 +1660,7 @@ static void travel_screen(canvas c, const struct fish *g) {
     hint(c, msg, 1, col, 236);
     text_c(c, WIDTH / 2, 257, g->travel_sel < 3 ? "1-3 / 5  >" : "<  3-5 / 5", 1, 0xbfe8ff);
     buf[0] = 0; cat(buf, "SPECIES FOUND "); fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n);
-    cat(buf, "/"); fmt_u(n, (unsigned)species_count); cat(buf, n);
+    cat(buf, "/"); fmt_u(n, (unsigned)fish_dex_total()); cat(buf, n);
     text_c(c, WIDTH / 2, 278, buf, 1, 0xffffff);
 }
 
@@ -1728,7 +1738,7 @@ static void dex_screen(canvas c, const struct fish *g) {
     for (int y = 0; y < HEIGHT; y += 4) rect(c, 0, y, WIDTH, 1, 0x132e46);
     rect(c, 0, 0, WIDTH, 26, 0x8a5a2e); rect(c, 0, 26, WIDTH, 2, 0x5a3a1e);
     text(c, SAFE_X + 4, 6, "FISHPEDIA", 2, 0xffe070);
-    buf[0] = 0; fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)species_count); cat(buf, n);
+    buf[0] = 0; fmt_u(n, (unsigned)fish_species_found(g)); cat(buf, n); cat(buf, "/"); fmt_u(n, (unsigned)fish_dex_total()); cat(buf, n);
     text(c, WIDTH - SAFE_X - 4 - text_w(buf, 2), 6, buf, 2, 0xffffff);
     {   /* rewards paid so far; a crown once the Fishpedia is complete */
         int paid = 0;
@@ -1739,7 +1749,7 @@ static void dex_screen(canvas c, const struct fish *g) {
         if (g->dex_claimed >> (DEX_REWARDS - 1) & 1) crown(c, 214, 13);
     }
     if (g->dex_view) { dex_rewards_view(c, g); return; }
-    int count = species_count < MAX_SPECIES ? species_count : MAX_SPECIES;
+    int count = fish_dex_total();
     const int cols = 10, cw = 35, ch = 25, gx = 13, gy = 33;
     int start = (g->dex_sel / 60) * 60;
     for (int i = start; i < count && i < start + 60; i++) {

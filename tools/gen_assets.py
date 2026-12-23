@@ -123,11 +123,12 @@ def main():
         for b in s["bait"].split():
             mask |= 1 << BAITS.index(b)
         assert mask, s["id"]
-        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s,&thumb_%s}" % (
+        assert not s["trash"] or (s["rarity"] == 1 and not s["legendary"]), s["id"]
+        rows.append("{%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,&spr_%s,&thumb_%s}" % (
             cstr(s["id"]), cstr(s["name"]), cstr(s["quip"]), HABITATS.index(s["habitat"]), sum(1 << HABITATS.index(h) for h in set(s["habitats"])),
             s["rarity"], s["weight"], s["shadow"], BEHAVIORS.index(s["behavior"]),
             s["difficulty"], lo * 10, hi * 10, s["value"], mask,
-            sum(1 << TIMES.index(x) for x in s["times"]), sum(1 << SEASONS.index(x) for x in s["seasons"]), DEPTHS.index(s["depth"]), int(s["legendary"]), s["id"], s["id"]))
+            sum(1 << TIMES.index(x) for x in s["times"]), sum(1 << SEASONS.index(x) for x in s["seasons"]), DEPTHS.index(s["depth"]), int(s["legendary"]), int(s["trash"]), s["id"], s["id"]))
     out.append("const struct species_info species_table[]={\n%s\n};" % ",\n".join(rows))
     out.append(f"const int species_count={len(SPECIES)};")
     assert len(SPECIES) <= 256

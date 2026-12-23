@@ -212,6 +212,7 @@ static int lure_on(const struct fish *g) {
 
 int fish_accepts(const struct fish *g, int species) {
     const struct species_info *sp = &species_table[species];
+    if (sp->trash) return 1;                   /* trash snags on anything */
     int lure = lure_on(g);
     if (lure == LURE_GOLDEN + 1) return 1;
     int bait = lure ? lure_table[lure - 1].bait : BAIT_PLAIN;
@@ -270,16 +271,22 @@ void fish_migrate_legacy_tuna(struct fish *g) {
     *old = (struct record){0, 0};
 }
 
-int fish_species_found(const struct fish *g) {
+int fish_species_found(const struct fish *g) {   /* Fishpedia entries caught (trash doesn't count) */
     int n = 0;
-    for (int i = 0; i < species_count && i < MAX_SPECIES; i++) n += g->rec[i].count > 0;
+    for (int i = 0; i < species_count && i < MAX_SPECIES; i++) n += !species_table[i].trash && g->rec[i].count > 0;
+    return n;
+}
+
+int fish_dex_total(void) {
+    int n = 0;
+    for (int i = 0; i < species_count && i < MAX_SPECIES; i++) n += !species_table[i].trash;
     return n;
 }
 
 int fish_habitat_found(const struct fish *g, int habitat, int *total) {
     int n = 0, t = 0;
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++)
-        if ((species_table[i].habitat_mask & (1u << habitat))) { t++; n += g->rec[i].count > 0; }
+        if (!species_table[i].trash && (species_table[i].habitat_mask & (1u << habitat))) { t++; n += g->rec[i].count > 0; }
     if (total) *total = t;
     return n;
 }
@@ -293,7 +300,7 @@ int fish_dex_order(int i) {
     int k = 0;
     for (int h = 0; h < HABITAT_COUNT; h++)
         for (int s = 0; s < species_count && s < MAX_SPECIES; s++)
-            if (species_table[s].habitat == h && k++ == i) return s;
+            if (species_table[s].habitat == h && !species_table[s].trash && k++ == i) return s;
     return 0;
 }
 
@@ -338,7 +345,7 @@ static int pick_species_at(struct fish *g, float y, int must_accept, int depth);
 static int pick_species(struct fish *g, float y, int must_accept) { return pick_species_at(g, y, must_accept, -1); }
 /* depth >= 0: only fish that swim at that depth (one swimming in to the hook) */
 static int pick_species_at(struct fish *g, float y, int must_accept, int depth) {
-    int total = 0, w[MAX_SPECIES], boost = rare_boost(g);
+    int total = 0, w[MAX_SPECIES], boost = rare_boost(g), rare = 0, junk = 0;
     for (int i = 0; i < species_count && i < MAX_SPECIES; i++) {
         const struct species_info *s = &species_table[i];
         w[i] = (s->habitat_mask & (1u << g->scene)) && fish_active(g, i) && (depth < 0 || fish_depth_ok(i, depth)) ? s->weight * 4 : 0;
@@ -347,7 +354,16 @@ static int pick_species_at(struct fish *g, float y, int must_accept, int depth) 
         if (s->rarity >= 2) w[i] += w[i] * boost / 100;
         if (s->rarity == 1 && y > 240) w[i] += w[i] / 2;   /* small fry near shore */
         if (!fish_accepts(g, i)) w[i] = must_accept ? 0 : w[i] / 4;
+        if (s->trash) junk += w[i]; else if (s->rarity >= 3) rare += w[i];
         total += w[i];
+    }
+    /* Trash always turns up more often than rare fish: its share is set from
+     * the rare fish's (after every boost), at least 1/16 of the rest. */
+    if (junk) {
+        int fish = total - junk, want = rare * 5 / 4 > fish / 16 ? rare * 5 / 4 : fish / 16;
+        total = fish;
+        for (int i = 0; i < species_count && i < MAX_SPECIES; i++)
+            if (species_table[i].trash && w[i]) { w[i] = w[i] * want / junk + 1; total += w[i]; }
     }
     if (!total) return depth >= 0 ? pick_species_at(g, y, must_accept, -1) : must_accept ? pick_species(g, y, 0) : 0;
     int r = (int)(rnd(g) % (unsigned)total);
@@ -556,6 +572,7 @@ static void start_fight(struct fish *g) {
     g->grace = 30;
     g->qte = QTE_NONE; g->qte_flash = 0; g->qte_result = 0;
     g->next_qte = range(g, 45, 70) + (sp->difficulty < 15 ? 45 : 0);
+    if (sp->trash) g->next_qte = 1000000;      /* trash just drags: no challenges */
     g->dip = 0;
     ripple(g, g->bob_x, g->bob_y, 1);
     fish_sfx(g, SFX_STRIKE);
@@ -583,6 +600,26 @@ static void land_catch(struct fish *g) {
     g->catch_species = si;
     g->catch_mm = sp->min_mm + (sp->max_mm - sp->min_mm) * t / 1000;
     struct record *rec = &g->rec[si];
+    if (sp->trash) {                            /* trash: pay to get rid of it (never below 0 coins) */
+        int fee = sp->value * (800 + 400 * t / 1000) / 1000;
+        if (fee < 1) fee = 1;
+        if ((unsigned)fee > g->coins) fee = (int)g->coins;
+        g->coins -= (unsigned)fee;
+        g->catch_coins = -fee;
+        g->catch_new = g->catch_record = 0;
+        g->bonus_species = -1;
+        if (rec->count < 65535) rec->count++;
+        g->dirty = 1;
+        g->sh[g->hooked].mode = SH_EMPTY;
+        g->hooked = -1;
+        if (g->spawn_t < 50) g->spawn_t = 50;
+        ripple(g, g->bob_x, g->bob_y, 1);
+        g->land_x = g->bob_x; g->land_y = g->bob_y;
+        unlock_due = 0;
+        fish_sfx(g, SFX_SPLASH);
+        set_state(g, ST_LANDING);
+        return;
+    }
     g->catch_new = rec->count == 0;
     g->catch_record = !g->catch_new && g->catch_mm > rec->best_mm;
     if (rec->count < 65535) rec->count++;
@@ -596,7 +633,7 @@ static void land_catch(struct fish *g) {
     g->bonus_species = -1;
     if (hook_table[g->fight_hook].multi && range(g, 0, 99) < 40) {   /* a second fish on the treble */
         int b = pick_species_at(g, g->bob_y, 0, g->hook_depth);
-        if (fish_size_class(b) <= SIZE_HEAVY && !species_table[b].legendary) {
+        if (fish_size_class(b) <= SIZE_HEAVY && !species_table[b].legendary && !species_table[b].trash) {
             const struct species_info *bs = &species_table[b];
             int bmm = bs->min_mm + (bs->max_mm - bs->min_mm) / 3, bc = bs->value + (g->rec[b].count ? 0 : bs->value);
             if (g->rec[b].count < 65535) g->rec[b].count++;
@@ -622,7 +659,7 @@ static void land_catch(struct fish *g) {
 }
 
 static void catch_card(struct fish *g) {
-    fish_sfx(g, species_table[g->catch_species].legendary ? SFX_MYTHIC : g->catch_new ? SFX_NEW
+    fish_sfx(g, species_table[g->catch_species].trash ? SFX_TRASH : species_table[g->catch_species].legendary ? SFX_MYTHIC : g->catch_new ? SFX_NEW
                 : g->catch_record ? SFX_RECORD : SFX_CATCH);
     if (g->bonus_species >= 0) fish_sfx(g, SFX_TREBLE);
     if (unlock_due) { fish_sfx(g, SFX_UNLOCK); unlock_due = 0; }
@@ -1172,7 +1209,7 @@ static void wheel(struct fish *g, int cw) {
             if ((steps = menu_step(g, cw))) g->dex_rsel = clampi(g->dex_rsel + steps, 0, DEX_REWARDS - 1);
             break;
         }
-        int n = species_count < MAX_SPECIES ? species_count : MAX_SPECIES;
+        int n = fish_dex_total();
         g->menu_acc += cw;
         while (g->menu_acc >= 20) { g->menu_acc -= 20; if (g->dex_sel < n - 1) g->dex_sel++; }
         while (g->menu_acc <= -20) { g->menu_acc += 20; if (g->dex_sel > 0) g->dex_sel--; }

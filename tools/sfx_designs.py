@@ -470,6 +470,20 @@ def error():
     return norm(b, 0.45)
 
 
+def trash():
+    """a dull clunk, then a deflating 'wah-wah' and two coins falling out"""
+    b = canvas(1.5)
+    place(b, dr_kick(0.9, SR, 95, 0.12), 0, 0.7)
+    place(b, click(0.03, 600, 2500), 0, 0.5)
+    for k, (f0, f1) in enumerate(((392, 370), (370, 330), (330, 262))):
+        n = secs(0.2 if k < 2 else 0.5)
+        f = sweep(f0, f1, n) * (1 + 0.015 * np.sin(2 * np.pi * 7 * T(n)))
+        y = lowpass(saw(f, n, SR) + 0.6 * pulse(f, n, SR, 0.3), 1200, SR) * env_adsr(n, SR, 0.02, 0.1, 0.8, 0.08)
+        place(b, y, 0.12 + k * 0.22, 0.45)
+    seq(inst_bell, [(0.95, "E6", 0.05, 0.7), (1.08, "B5", 0.05, 0.6)], 0, 0.35, b)
+    return norm(b, 0.6, (0.6, 0.15))
+
+
 def repair():
     b = canvas(1.0)
     for k in range(3):                      # three hammer taps on metal
@@ -646,7 +660,7 @@ EFFECTS = {
     "locked": locked, "pause": pause, "resume": resume, "page-turn": page_turn, "reward": reward,
     "option-toggle": option_toggle, "reset-warning": reset_warning, "reset": reset, "start": start,
     "legendary-near": legendary_near, "shadow-appears": shadow_appears, "fish-spooked": fish_spooked,
-    "location-unlocked": location_unlocked, "new-day": new_day,
+    "location-unlocked": location_unlocked, "new-day": new_day, "trash": trash,
 }
 
 

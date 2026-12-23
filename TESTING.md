@@ -41,8 +41,9 @@ Play normally first; these are the things we can't check without a Q2:
 6. **Sound.** With JINGLES: how long does the music pause for a catch, does it resume at the same spot, is the jingle late? With GAME MUSIC: does the music change with the screen (fishing, fights, shop, Fishpedia, map, night), is it too loud next to the effects, any stutter or click at a loop? With ALL EFFECTS: too loud or quiet, does each effect fit, does Play/Pause bring the music back? Does the music come back when you leave the game? Which output: jack, Bluetooth or USB DAC?
 7. **Daily challenges** (Pause → Daily Challenges). Do they change at your midnight?
 8. **Fishpedia rewards** (Centre in the Fishpedia). Do the banners and payouts come once each?
-9. **Effects.** Do the splashes, confetti, coins and screen shake look right on the Q2, and does the game stay smooth while they play (a legendary catch is the busiest moment)?
-10. **Anything odd**: freezes, wrong text, things drawn in the wrong place, progress lost after quitting.
+9. **Trash.** Does trash turn up about right (more than rare fish, not so much it's annoying), and do the fees feel fair?
+10. **Effects.** Do the splashes, confetti, coins and screen shake look right on the Q2, and does the game stay smooth while they play (a legendary catch is the busiest moment)?
+11. **Anything odd**: freezes, wrong text, things drawn in the wrong place, progress lost after quitting.
 
 ## Reporting
 

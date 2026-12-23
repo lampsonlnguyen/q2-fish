@@ -134,7 +134,11 @@ int main(int argc, char **argv) {
       g.state = ST_CAUGHT; g.state_t = 30; g.catch_species = moby; g.catch_mm = 11800; g.catch_new = 1; g.catch_coins = 12000; g.rod_broke = 1;
       shot(&g, "22-mythic-caught"); g.rod_broke = 0;
       /* and the roaming Magical Carp, here in the pond */
-      g.catch_species = 55; g.catch_mm = 610; g.catch_coins = 5000; shot(&g, "22b-legendary-carp"); g.state = ST_AIM; }
+      g.catch_species = 55; g.catch_mm = 610; g.catch_coins = 5000; shot(&g, "22b-legendary-carp");
+      /* and trash, which costs */
+      for (int i = 0; i < species_count; i++) if (!strcmp(species_table[i].id, "TRASHTIRE")) g.catch_species = i;
+      g.catch_new = 0; g.catch_mm = 640; g.catch_coins = -62; g.bonus_species = -1; g.rod_broke = 0; shot(&g, "22c-trash");
+      g.state = ST_AIM; }
     pause_to(&g, PAUSE_OPTIONS); shot(&g, "18-options");
     /* daily challenges: one done, one under way */
     fish_set_day(&g, 20434, 13 * 3600 + 28 * 60);

@@ -163,7 +163,7 @@ static void load(void) {
             for(int i=0;i<DAILY_COUNT;i++) {
                 const struct daily *d=&io.v8.daily[i];
                 ok&=d->kind>0&&d->kind<DAY_KINDS&&d->reward<=REWARD_REPAIR&&d->need>0&&d->have<=d->need;
-                ok&=d->kind!=DAY_SPECIES||d->param<species_count;
+                ok&=d->kind!=DAY_SPECIES||(d->param<species_count&&!species_table[d->param].trash);
                 ok&=d->reward!=REWARD_LURE||d->reward_item<LURE_KINDS;
                 ok&=d->reward!=REWARD_BALL||d->reward_item<BALL_KINDS;
             }

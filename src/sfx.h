@@ -74,7 +74,8 @@
     X(SHADOW, "shadow-appears")     /* a new shadow in the water */ \
     X(FLEE, "fish-spooked")         /* a fish darts away */ \
     X(UNLOCK, "location-unlocked")  /* enough species for a new place */ \
-    X(DAILY_NEW, "new-day")         /* a new day's challenges */
+    X(DAILY_NEW, "new-day")         /* a new day's challenges */ \
+    X(TRASH, "trash")               /* reeled in trash: it costs you */
 
 enum sfx {
     SFX_NONE,

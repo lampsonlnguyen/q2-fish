@@ -32,7 +32,7 @@ void fish_dex_progress(const struct fish *g, int k, int *have, int *need) {
     const struct dex_reward *r = &dex_rewards[k];
     int n = species_count < MAX_SPECIES ? species_count : MAX_SPECIES, h = 0, t = 0;
     for (int i = 0; i < n; i++) {
-        int counts = r->kind == DEXR_PAGE ? page_fish(i, r->param) : 1;
+        int counts = species_table[i].trash ? 0 : r->kind == DEXR_PAGE ? page_fish(i, r->param) : 1;
         t += counts;
         h += counts && g->rec[i].count > 0;
     }

@@ -377,17 +377,17 @@ SPECIES = [
          quip="A little sea salad.",
          look=dict(body="kelp", top="254c35", mid="4d8050", belly="93ad58",
                    fin="648c3d", pattern_color="355f3b")),
-    dict(id="trashboot", bait="plain worm dough", value=1, name="Old Boot", habitat="lake", rarity=1, weight=2,
+    dict(id="trashboot", bait="plain worm dough shrimp spinner jig biggame", value=25, name="Old Boot", habitat="lake", rarity=1, weight=10,
          size_cm=(15, 30), shadow=2, behavior="sinker", difficulty=5,
          quip="Not quite a trophy catch.",
          look=dict(body="trashboot", top="44372f", mid="795340", belly="a57a56",
                    fin="584338", pattern_color="302b28")),
-    dict(id="trashcan", bait="plain worm dough", value=1, name="Rusty Can", habitat="river", rarity=1, weight=2,
+    dict(id="trashcan", bait="plain worm dough shrimp spinner jig biggame", value=10, name="Rusty Can", habitat="river", rarity=1, weight=12,
          size_cm=(8, 15), shadow=1, behavior="sinker", difficulty=5,
          quip="At least the river is cleaner.",
          look=dict(body="trashcan", top="6a6c70", mid="9a9c9b", belly="c8c9be",
                    fin="b55e35", pattern_color="55585b")),
-    dict(id="trashbottle", bait="plain shrimp jig", value=1, name="Empty Bottle", habitat="sea", rarity=1, weight=3,
+    dict(id="trashbottle", bait="plain worm dough shrimp spinner jig biggame", value=15, name="Empty Bottle", habitat="sea", rarity=1, weight=12,
          size_cm=(12, 25), shadow=2, behavior="floater", difficulty=5,
          quip="Message not included.",
          look=dict(body="trashbottle", top="366f68", mid="78b8ab", belly="b8e3d3",
@@ -489,6 +489,23 @@ SPECIES = [
     dict(id="mantaray", name="Manta Ray", habitat="sea", rarity=4, weight=1, size_cm=(200, 650), shadow=9, behavior="floater", difficulty=91, value=2300, bait="biggame", quip="The ocean's flying giant.", look=dict(body="ray", top="253d53", mid="4f6a7d", belly="e9e9e3", fin="527489", pattern_color="1f344a", length=34, height=20, pattern="none", tail="fork")),
     dict(id="japanesegiantsalamander", name="Giant Salamander", habitat="river", rarity=4, weight=1, size_cm=(60, 150), shadow=5, behavior="sinker", difficulty=85, value=1200, bait="worm biggame", quip="A giant from the stream.", look=dict(body="newt", top="514537", mid="8a7358", belly="c5aa82", fin="6b5844", pattern_color="3b3026", length=35, height=12, pattern="none", tail="fork")),
     dict(id="sirensalamander", name="Greater Siren", habitat="swamp", rarity=3, weight=3, size_cm=(35, 90), shadow=4, behavior="sinker", difficulty=58, value=310, bait="worm shrimp", quip="A long, quiet salamander.", look=dict(body="axolotl", top="394536", mid="6f805e", belly="c0c8a1", fin="788e67", pattern_color="42523e", length=29, height=9, pattern="none", tail="fork")),
+    # Trash (TRASH below): append-only like everything else. Each costs its value to get rid of.
+    dict(id="trashbag", bait="plain worm dough shrimp spinner jig biggame", value=12, name="Plastic Bag", habitat="lake", rarity=1, weight=12,
+         size_cm=(25, 45), shadow=2, behavior="floater", difficulty=5, quip="It was floating like a jellyfish.", look=dict(body="trash")),
+    dict(id="trashtire", bait="plain worm dough shrimp spinner jig biggame", value=60, name="Old Tire", habitat="lake", rarity=1, weight=6,
+         size_cm=(55, 70), shadow=3, behavior="sinker", difficulty=12, quip="Somebody's car is missing this.", look=dict(body="trash")),
+    dict(id="trashumbrella", bait="plain worm dough shrimp spinner jig biggame", value=30, name="Broken Umbrella", habitat="lake", rarity=1, weight=6,
+         size_cm=(60, 90), shadow=3, behavior="floater", difficulty=8, quip="No good in the rain now.", look=dict(body="trash")),
+    dict(id="trashnet", bait="plain worm dough shrimp spinner jig biggame", value=45, name="Tangled Net", habitat="sea", rarity=1, weight=8,
+         size_cm=(60, 150), shadow=3, behavior="sinker", difficulty=10, quip="A ghost net. Glad it's out.", look=dict(body="trash")),
+    dict(id="trashcart", bait="plain worm dough shrimp spinner jig biggame", value=90, name="Shopping Cart", habitat="river", rarity=1, weight=4,
+         size_cm=(80, 100), shadow=3, behavior="sinker", difficulty=15, quip="How did this get here?!", look=dict(body="trash")),
+    dict(id="trashsock", bait="plain worm dough shrimp spinner jig biggame", value=8, name="Old Sock", habitat="river", rarity=1, weight=10,
+         size_cm=(20, 30), shadow=1, behavior="floater", difficulty=4, quip="Where's the other one?", look=dict(body="trash")),
+    dict(id="trashpaper", bait="plain worm dough shrimp spinner jig biggame", value=8, name="Soggy Newspaper", habitat="lake", rarity=1, weight=10,
+         size_cm=(30, 45), shadow=2, behavior="floater", difficulty=4, quip="Yesterday's news, today's trash.", look=dict(body="trash")),
+    dict(id="trashbucket", bait="plain worm dough shrimp spinner jig biggame", value=35, name="Rusty Bucket", habitat="swamp", rarity=1, weight=6,
+         size_cm=(25, 35), shadow=2, behavior="sinker", difficulty=6, quip="Full of mud. And a frog.", look=dict(body="trash")),
 ]
 
 EXTRA_HABITATS = {
@@ -537,7 +554,11 @@ EXTRA_HABITATS = {
     "snakehead": ("pond", "swamp"), "goby": ("pond", "swamp"),
     "loach": ("pond",), "gar": ("lake", "swamp"), "laketurtle": ("pond", "swamp"),
     "salmon": ("sea",), "kingsalmon": ("sea",), "sturgeon": ("sea",),
-    "trashboot": ("pond", "swamp"), "trashcan": ("pond", "swamp"),
+    "trashboot": ("river", "sea", "pond", "swamp"), "trashcan": ("lake", "sea", "pond", "swamp"),
+    "trashbottle": ("lake", "river", "pond"), "trashbag": ("river", "sea", "pond", "swamp"),
+    "trashtire": ("river", "sea", "swamp"), "trashumbrella": ("river", "pond"), "trashnet": ("river",),
+    "trashcart": ("lake",), "trashsock": ("lake", "pond", "swamp"), "trashpaper": ("pond", "swamp"),
+    "trashbucket": ("lake", "pond", "sea"),
     "mangrovesnapper": ("river", "sea"), "alligatorgar": ("river",),
     "watersnake": ("river", "pond"), "crayfish": ("river", "pond"),
     "mosquitofish": ("pond",), "bullfrog": ("pond",), "bowfin": ("lake", "river"),
@@ -609,6 +630,15 @@ for _species in SPECIES:
     _species["habitats"] = (_species["habitat"],) + EXTRA_HABITATS.get(_species["id"], ())
 
 RARITY_NAMES = ["", "Common", "Uncommon", "Rare", "Epic", "Legendary"]
+# Trash: bites on anything, costs its value to get rid of (never pays), isn't
+# in the Fishpedia, and the game scales its spawns so trash always turns up
+# more often than rare fish (src/game.c, pick_species_at); weight only sets
+# the mix between the trash items.
+TRASH = {"trashboot", "trashcan", "trashbottle", "trashbag", "trashtire", "trashumbrella", "trashnet",
+         "trashcart", "trashsock", "trashpaper", "trashbucket"}
+for _species in SPECIES:
+    _species["trash"] = _species["id"] in TRASH
+assert TRASH <= {_s["id"] for _s in SPECIES}
 # The six legendaries: one 5-star per location, and the Magical Carp (4 stars),
 # which can turn up anywhere. They come as special spawns (weight 0), shimmer,
 # and land with the legendary fanfare.

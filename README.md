@@ -55,9 +55,33 @@ Winning a challenge moves the catch gauge on (PERFECT moves it further); failing
 
 ![Challenges](docs/challenges.png)
 
+## Trash
+
+Not everything on the end of your line is a fish. **Trash costs you coins**: hauling it in means paying to get rid of it, from 8 coins for an Old Sock to 90 for a Shopping Cart (a little more for a bigger one; your coins never go below 0). Trash snags on any bait, drags in without any reeling challenges, uses up the hook and bait like a fish, and never counts for the Fishpedia, unlocking places, daily challenges or rewards.
+
+**There is always more trash about than rare fish.** The game sets trash's share of the spawns from the rare fish's share (1.25 times it, after every lure, bobber and bait-ball boost), so better gear finds more rare fish *and* more trash. With starter gear about 6 to 10% of shadows are trash; with the best gear, 13 to 26%. Its shadow looks like a fish's until it's reeled up.
+
+| Trash | Where | Costs |
+| --- | --- | ---: |
+| Old Sock | lake, river, pond, swamp | 8 |
+| Soggy Newspaper | lake, pond, swamp | 8 |
+| Rusty Can | everywhere | 10 |
+| Plastic Bag | everywhere | 12 |
+| Empty Bottle | lake, river, sea, pond | 15 |
+| Old Boot | everywhere | 25 |
+| Broken Umbrella | lake, river, pond | 30 |
+| Rusty Bucket | lake, sea, pond, swamp | 35 |
+| Tangled Net | river, sea | 45 |
+| Old Tire | lake, river, sea, swamp | 60 |
+| Shopping Cart | lake, river | 90 |
+
+Old Boot, Rusty Can and Empty Bottle used to be 1-coin Fishpedia entries; older saves keep their catch counts, but they no longer count as found.
+
+![Trash on the catch card](docs/screenshots/22c-trash.png)
+
 ## Locations
 
-Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 160 unique catches (156 creatures, kelp and three litter items), with capacity for 256. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. Creature sprites are committed editable PNGs; scene art can still be generated at build time. Saves from older versions carry over; any retired Yellowfin Tuna records merge into Tuna, leaving Nessy undiscovered.
+Five locations: Sunset Lake, Pine River, Coral Bay, Lily Pond and Cypress Swamp. Lily Pond is open immediately; Cypress Swamp unlocks at 25 unique catches. 157 Fishpedia entries (156 creatures and kelp), plus 11 kinds of trash, with capacity for 256. Shared catches have one Fishpedia record across eligible habitats. New catches include betta, guppy, molly, alligator, water snake, bullfrog, crayfish and mangrove snapper. Creature sprites are committed editable PNGs; scene art can still be generated at build time. Saves from older versions carry over; any retired Yellowfin Tuna records merge into Tuna, leaving Nessy undiscovered.
 
 Each location has its own painted scene and its own fish.
 
@@ -79,11 +103,11 @@ About 80 fish keep hours or seasons, loosely after the real animals: catfish, ee
 
 ![Fishpedia showing when a fish is about](docs/screenshots/30-fishpedia-when.png)
 
-## Catch catalogue (160 unique entries)
+## Catch catalogue (157 Fishpedia entries)
 
 Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifish, a fin means a shark or an Ocean Sunfish. Rarer fish favour deeper water (cast farther out). **Every fish only bites on certain baits** (last column): with no lure only common fish bite, and the Golden Lure works on everything. Caught fish show their baits in the Fishpedia.
 
-**Sunset Lake** (16)
+**Sunset Lake** (15)
 
 | Fish | Shadow | Size | Rarity | Value | Bites on | When |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -102,9 +126,8 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Giant Snakehead | Very large | 50–100 cm | Rare | 550 | spinner | dawn, dusk · spring, summer, autumn |
 | Magical Carp | Large | 35–65 cm | **Legendary** (4★, every location) | 2500 | worm dough shrimp | any time |
 | Pond Turtle | Medium | 15–35 cm | Uncommon | 130 | worm, dough | day · spring, summer, autumn |
-| Old Boot | Small | 15–30 cm | Common | 1 | no lure, worm, dough | any time |
 
-**Pine River** (19)
+**Pine River** (18)
 
 | Fish | Shadow | Size | Rarity | Value | Bites on | When |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -126,9 +149,8 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Sturgeon | Huge | 100–250 cm | Rare | 1000 | dough, big game | dawn, dusk, night |
 | Gar | Huge | 100–200 cm | Rare | 600 | spinner, big game | dawn, day, dusk |
 | Dorado | Very large | 50–100 cm | Epic | 1500 | spinner | day · summer |
-| Rusty Can | Tiny | 8–15 cm | Common | 1 | no lure, worm, dough | any time |
 
-**Coral Bay** (25)
+**Coral Bay** (24)
 
 | Fish | Shadow | Size | Rarity | Value | Bites on | When |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -156,9 +178,8 @@ Shadow size hints at the fish: a tiny shadow might be a Bitterling or a Killifis
 | Moon Jellyfish | Medium | 12–40 cm | Uncommon | 90 | no lure, shrimp | dusk, night · summer, autumn |
 | Starfish | Small | 8–24 cm | Common | 35 | no lure, shrimp | any time |
 | Kelp | Medium | 20–80 cm | Common | 4 | no lure, jig | any time |
-| Empty Bottle | Small | 12–25 cm | Common | 1 | no lure, shrimp, jig | any time |
 
-Kelp and occasional litter can also be hooked. Trash has a low spawn weight and minimal coin value, and is recorded in the Fishpedia like other catches.
+Kelp can be hooked too. Trash is no longer a catch: see [Trash](#trash).
 
 
 ### Additional aquatic animals (40 new entries)
@@ -270,7 +291,7 @@ Rarity tiers: Common ★, Uncommon ★★, Rare ★★★, Epic ★★★★, Le
 ![The six legendaries](docs/mythic-fish.png)
 ![Legendary shadow and catches](docs/mythic.png)
 
-Complete 160-entry sprite sheet (refresh with `make sprites`):
+Every sprite, the 157 Fishpedia entries and the 11 trash items (refresh with `make sprites`):
 
 ![Fish sprites](docs/fish-sheet.png)
 
@@ -295,7 +316,7 @@ Filling in the Fishpedia pays. Press **Centre** in the Fishpedia to see the rewa
 | Coral Bay page | every Coral Bay fish (60) | 6,000 coins, 2 Golden Lures, 2 Golden Balls |
 | 25 / 50 / 75 species | species found | 500 / 1,500 (+1 Golden Ball) / 3,000 (+1 Golden Lure, +1 Golden Ball) coins |
 | 100 / 125 / 150 species | species found | 6,000 / 10,000 / 20,000 coins, with Golden Lures and Balls |
-| Complete Fishpedia | all 160 entries, legendaries and Nessy included | 50,000 coins, 5 Golden Lures, 5 Golden Balls, and the Master Angler crown in the Fishpedia |
+| Complete Fishpedia | all 157 entries, legendaries and Nessy included | 50,000 coins, 5 Golden Lures, 5 Golden Balls, and the Master Angler crown in the Fishpedia |
 
 A location's page counts the fish listed under it in the Fishpedia, leaving out the legendaries and Nessy (they only arrive as special spawns); the complete Fishpedia needs them too.
 
@@ -435,7 +456,8 @@ Done
 - [x] Core fishing: shadows, nibbles, strike, wheel-reel catch meter, pull-up reveal
 - [x] Reeling challenges: jump, run, reel and tug-of-war QTEs
 - [x] Gear progression: fish values, tackle shop, five rod materials
-- [x] Catalogue: 160 catches, five locations with unlocks, Fishpedia
+- [x] Catalogue: 157 catches, five locations with unlocks, Fishpedia
+- [x] Trash: 11 kinds, more common than rare fish, each costs coins
 - [x] Rod durability and repair, one-use lures and bait balls, legendaries and Nessy
 - [x] Six legendaries: a five-star one per location and the roaming four-star Magical Carp; Epic and Legendary tiers
 - [x] Daily challenges with coin and item rewards, local-midnight reset

@@ -58,7 +58,7 @@ src/
   mixer.c / mixer.h   the worker's mixer: effect voices, jingle queue, music streaming, crossfade
   wav.c / wav.h       WAV reader (PCM 8/16/24/32, float, mono/stereo, any rate) + resampling
   sfx_crt.c           tiny crt for the dynamic worker (__start, no init_array)
-data/species.py       the 160 species: single source of truth (append-only, see section 6)
+data/species.py       the 168 species (157 Fishpedia entries + 11 trash): single source of truth (append-only, see section 6)
 art/fish/*.png        one sprite per species id: chunky pixel art the game uses (magicalcarp.png is Lam's)
 art/fish-16bit/*.png  the 16-bit redraw from the betas, kept aside, unused
 art/scene_*.png       the five location backgrounds
@@ -67,6 +67,7 @@ sound/music/*.wav     12 loops, 22.05 kHz mono    (replaceable, same names)
 tools/
   gen_assets.py       species.py + PNGs -> build/assets.c (sprites, thumbnails, tables)
   fish16.py, fish16_specs.py, fish16_critters.py   the 16-bit toolkit (writes art/fish-16bit/, unused)
+  trash_sprites.py    the trash sprites as pixel maps
   paint_scene.py      scene painter; icons.py, sprite_sheet.py, ppm2png.py, docs.py
   sound.py            writes the WAVs: soundlib.py (synth + sequencer), songs.py (12 tracks),
                       sfx_designs.py (effects)
@@ -243,6 +244,8 @@ A fish too big for the hook bends it (`ESC_BENT`). Running out falls back to the
 - The Magical Carp is rarity 4, flagged `legendary`, and roams every location.
 - They come only as special spawns (`pick_mythic`), one at a time, and have `weight=0` in normal spawning.
 - Rarity tiers: 1 Common, 2 Uncommon, 3 Rare, 4 **Epic**, 5 **Legendary**. The Magical Carp displays as LEGENDARY with 4 stars. Moby Dick is a 4-star Epic regular sea spawn.
+
+**Trash** (`species.py` `TRASH`, `species_info.trash`): 11 kinds (Old Boot, Rusty Can and Empty Bottle keep their old indexes 61-63; 8 more are appended at 160-167). Trash bites on any bait, has no reeling challenges, and on landing costs its value (scaled 0.8x to 1.2x by size, never taking coins below 0): `catch_coins` is negative, there's no first-catch bonus, and it skips daily challenges, the treble bonus and `g->total`. It isn't in the Fishpedia: `fish_dex_total()` (157), `fish_species_found`, `fish_habitat_found`, `fish_dex_order` and the dex rewards all skip it. In `pick_species_at`, trash weights are rescaled so trash's share is 1.25x the rare (rarity 3+) fishes' share after every boost (at least 1/16 of the fish): Lam asked that trash always show up more than rare fish, and a test checks it in every location with starter and best gear. Sound `trash.wav` (`SFX_TRASH`, not a jingle); effect: coins drop out of the counter. Sprites: `tools/trash_sprites.py` draws the 8 new ones as pixel maps.
 
 **Shop, tackle box, travel, Fishpedia, daily challenges, Fishpedia rewards.** Each is its own state and screen; see `game.c` and `render.c`. The shop and box use the scroll-row layout (`SHOP_TOP`, `SHOP_ROW`, `SHOP_VISIBLE`).
 

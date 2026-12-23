@@ -219,7 +219,8 @@ void fish_input(struct fish *, const char *msg);
 void fish_press(struct fish *);
 void fish_back(struct fish *);
 void fish_wheel(struct fish *, int clockwise_units);
-int fish_species_found(const struct fish *);
+int fish_species_found(const struct fish *);   /* Fishpedia entries caught */
+int fish_dex_total(void);                     /* Fishpedia entries (every species but trash) */
 /* v5/v6 migration: combine retired Yellowfin Tuna into the existing Tuna. */
 void fish_migrate_legacy_tuna(struct fish *);
 int fish_buy(struct fish *, int line);   /* 1 bought, 2 too poor, 3 maxed */

@@ -34,7 +34,7 @@ static int useful_lure(const struct fish *g, unsigned *seed) {
     for (int k = 0; k < LURE_GOLDEN; k++) {
         int b = lure_table[k].bait, any = 0;
         for (int i = 0; i < species_count && !any; i++)
-            any = species_table[i].rarity <= 2 && species_table[i].weight && ((species_table[i].bait >> b) & 1) && lives_in_open(g, &species_table[i]);
+            any = species_table[i].rarity <= 2 && !species_table[i].trash && species_table[i].weight && ((species_table[i].bait >> b) & 1) && lives_in_open(g, &species_table[i]);
         if (any) ok[n++] = k;
     }
     return n ? ok[pick(seed, 0, n - 1)] : 0;
@@ -50,7 +50,7 @@ static void make(struct fish *g, struct daily *c, int kind, unsigned *seed) {
     case DAY_SPECIES: {
         int cand[MAX_SPECIES], n = 0;
         for (int i = 0; i < species_count && i < MAX_SPECIES; i++)
-            if (species_table[i].rarity <= 2 && species_table[i].weight && lives_in_open(g, &species_table[i])) cand[n++] = i;
+            if (species_table[i].rarity <= 2 && !species_table[i].trash && species_table[i].weight && lives_in_open(g, &species_table[i])) cand[n++] = i;
         c->param = (unsigned short)(n ? cand[pick(seed, 0, n - 1)] : 0);
         c->need = species_table[c->param].rarity == 1 ? (unsigned short)pick(seed, 1, 2) : 1;
         hard = species_table[c->param].rarity + (c->need > 1);
@@ -61,7 +61,7 @@ static void make(struct fish *g, struct daily *c, int kind, unsigned *seed) {
         int seen[10] = {0}, cand[10], n = 0;
         for (int i = 0; i < species_count; i++) {
             const struct species_info *sp = &species_table[i];
-            if (sp->rarity <= 2 && sp->weight && sp->shadow <= 8 && lives_in_open(g, sp) && !seen[sp->shadow]++) cand[n++] = sp->shadow;
+            if (sp->rarity <= 2 && !sp->trash && sp->weight && sp->shadow <= 8 && lives_in_open(g, sp) && !seen[sp->shadow]++) cand[n++] = sp->shadow;
         }
         c->param = (unsigned short)(n ? cand[pick(seed, 0, n - 1)] : SHADOW_SMALL);
         c->need = 1; hard = c->param >= SHADOW_LARGE ? 2 : 1;
@@ -70,7 +70,7 @@ static void make(struct fish *g, struct daily *c, int kind, unsigned *seed) {
     case DAY_LONG: {
         int best = 0;   /* the biggest common catch around, so it is reachable */
         for (int i = 0; i < species_count; i++)
-            if (species_table[i].rarity <= 2 && species_table[i].weight && lives_in_open(g, &species_table[i]) && species_table[i].max_mm > best) best = species_table[i].max_mm;
+            if (species_table[i].rarity <= 2 && !species_table[i].trash && species_table[i].weight && lives_in_open(g, &species_table[i]) && species_table[i].max_mm > best) best = species_table[i].max_mm;
         int cm = best * pick(seed, 45, 70) / 1000;
         cm = cm < 10 ? 10 : cm - cm % 5;
         c->param = (unsigned short)cm; c->need = 1; hard = 2;
@@ -168,7 +168,7 @@ static void bump(struct fish *g, int k, int by) {
 }
 
 void fish_daily_catch(struct fish *g, int si, int mm, int coins) {
-    if (g->daily_day < 0) return;
+    if (g->daily_day < 0 || species_table[si].trash) return;   /* trash never counts */
     const struct species_info *sp = &species_table[si];
     int fresh = !((g->caught_today[si / 32] >> (si % 32)) & 1);
     g->caught_today[si / 32] |= 1u << (si % 32);

@@ -44,7 +44,7 @@ def shot(name):
 
 # locations
 sheet([Image.open(ROOT / f"art/scene_{h}.png").convert("RGB") for h in HABITATS],
-      [f"{n} ({sum(1 for s in SPECIES if s['habitat'] == h)} fish)" for h, n in zip(HABITATS, HABITAT_NAMES)],
+      [f"{n} ({sum(1 for s in SPECIES if s['habitat'] == h and not s['trash'])} fish)" for h, n in zip(HABITATS, HABITAT_NAMES)],
       3, OUT / "scenes.png")
 # rods, cropped to the rod and reel
 rods = ["Bamboo", "Fiberglass", "Graphite", "Carbon", "Legend"]
