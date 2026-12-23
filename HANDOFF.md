@@ -256,6 +256,7 @@ A fish too big for the hook bends it (`ESC_BENT`). Running out falls back to the
   4. The opaque pass (alpha bits).
 - World-layer particles (`fx_world`: drops, bubbles, sparks, splinters) are drawn inside the scene, before the rod.
 - Sprites are scaled with `sprite_fit` (caps width at 96 px, averages pixels when shrinking). Fishpedia grid thumbnails are pre-built (`thumb`).
+- Reels: `draw_reel(kind, seat, rod direction, scale, angle, colour)` draws each tier as its own kind (old round reel, spinning reels below the rod, baitcaster and big-game reel on top, placed further up the rod's curve so they clear the screen edge). The shop icon reuses it.
 - The UI anchor `fish_ui_anchor_x/y` (a global set by render) tells fx where the selected shop/box row's price is, for the coin pop.
 
 ### Visual effects (`fx.c`)

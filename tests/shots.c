@@ -23,7 +23,10 @@ static int play_qte(struct fish *g) {
 }
 static u32 fb[WIDTH * HEIGHT];
 static const char *dir;
-static void shot(const struct fish *g, const char *name) {
+static void shot(const struct fish *g0, const char *name) {
+    struct fish tmp = *g0;                       /* effects show only where a shot is about them (fx-*, catch cards) */
+    if (strncmp(name, "fx-", 3) && tmp.state != ST_CAUGHT) memset(&tmp.fx, 0, sizeof tmp.fx);
+    const struct fish *g = &tmp;
     fish_render(g, fb, HEIGHT);
     char path[256]; snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
     FILE *f = fopen(path, "wb");
@@ -169,6 +172,12 @@ int main(int argc, char **argv) {
         char name[16]; snprintf(name, sizeof name, "rod-%d", t);
         g.gear[GEAR_ROD] = (unsigned char)t; shot(&g, name);
     }
+    /* one frame per reel for docs/reels.png (each on the rod of the same tier) */
+    for (int t = 0; t < GEAR_TIERS; t++) {
+        char name[16]; snprintf(name, sizeof name, "reel-%d", t);
+        g.gear[GEAR_ROD] = g.gear[GEAR_REEL] = (unsigned char)t; g.reel_angle = 150; shot(&g, name);
+    }
+    g.gear[GEAR_REEL] = 0;
     /* effects, for docs/effects.png: a still from each */
     {
         struct fish base = g, q;

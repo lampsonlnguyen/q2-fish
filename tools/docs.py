@@ -50,6 +50,9 @@ sheet([Image.open(ROOT / f"art/scene_{h}.png").convert("RGB") for h in HABITATS]
 rods = ["Bamboo", "Fiberglass", "Graphite", "Carbon", "Legend"]
 sheet([Image.open(PPM / f"rod-{t}.ppm").convert("RGB").crop((0, 80, 160, 320)) for t in range(5)],
       [f"{n} Rod" for n in rods], 5, OUT / "rods.png", scale=2)
+reels = ["Old Reel", "Spin Reel", "Baitcaster", "Pro Reel", "Golden Reel"]
+sheet([Image.open(PPM / f"reel-{t}.ppm").convert("RGB").crop((0, 190, 120, 320)) for t in range(5)],
+      reels, 5, OUT / "reels.png", scale=3)
 # a round of fishing, start to finish
 sheet([shot(n) for n in ("03-aim", "04-nibble", "05-bite", "06-reel", "07-pullup", "09-caught")],
       ["1. Aim near a shadow", "2. Nibbles: wait...", "3. Bite! Press Centre", "4. Reel with the wheel",

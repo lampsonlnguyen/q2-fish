@@ -553,6 +553,146 @@ static void rod_grip(canvas c, int kind, float x0, float y0, float x1, float y1,
     if (kind == ROD_LEGEND) { thick(c, x1 - 1, y1 + 2, x1 + 1, y1 - 2, r + 0.5f, 0x6a4a10); thick(c, x1 - 1, y1 + 2, x1 + 1, y1 - 2, r - 0.5f, 0xf0c848); }
 }
 
+
+/* ---- reels: each tier its own kind, drawn along the rod ----
+ * (ux, uy) is the rod's direction towards the tip; +v is the side below the
+ * rod. A spinning reel hangs below it; a baitcaster and the big-game reel sit
+ * on top. `a` turns the handle (and the old reel's drum) with the wheel. */
+static void fill_rot(canvas c, float cx, float cy, float ux, float uy, float hu, float hv, int round, u32 col) {
+    float px = -uy, py = ux, ext = (hu > hv ? hu : hv) + 1;
+    for (int y = (int)(cy - ext); y <= (int)(cy + ext) + 1; y++)
+        for (int x = (int)(cx - ext); x <= (int)(cx + ext) + 1; x++) {
+            float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+            float lu = (dx * ux + dy * uy) / hu, lv = (dx * px + dy * py) / hv;
+            if (round ? lu * lu + lv * lv <= 1 : (lu <= 1 && lu >= -1 && lv <= 1 && lv >= -1)) put(c, x, y, col);
+        }
+}
+
+static void draw_reel(canvas c, int kind, float x0, float y0, float ux, float uy, float s, float a, u32 col) {
+    const float px = -uy, py = ux;
+#define RX(u, v) (x0 + ((u) * ux + (v) * px) * s)
+#define RY(u, v) (y0 + ((u) * uy + (v) * py) * s)
+    const u32 ink = 0x101418, steel = 0xb8c0c8, steel_d = 0x6a7480;
+    u32 lite = mixc(col, 0xffffff, 110), dark = mixc(col, 0x000000, 110);
+    float ca = fcos(a), sa = fsin(a);
+    if (kind == 0) {                                   /* OLD REEL: a vintage round reel, the drum turns */
+        thick(c, RX(-6, 0), RY(-6, 0), RX(6, 0), RY(6, 0), 1.6f * s, ink);
+        thick(c, RX(-5, 0), RY(-5, 0), RX(5, 0), RY(5, 0), 0.8f * s, steel);
+        thick(c, RX(0, 1), RY(0, 1), RX(0, 6), RY(0, 6), 1.6f * s, ink);
+        thick(c, RX(0, 1), RY(0, 1), RX(0, 6), RY(0, 6), 0.8f * s, steel_d);
+        float cx = RX(0, 16), cy = RY(0, 16), r = 11 * s;
+        ellipse(c, cx, cy, r + 1.4f, r + 1.4f, ink, 256);
+        ellipse(c, cx, cy, r, r, 0xd8c8a0, 256);          /* the line on the drum's rim */
+        ellipse(c, cx, cy, r - 1.6f * s, r - 1.6f * s, col, 256);
+        ellipse(c, cx - 1.5f * s, cy - 1.5f * s, r - 4 * s, r - 4 * s, lite, 256);
+        ring(c, cx, cy, r - 4.5f * s, r - 4.5f * s, dark, 256);
+        for (int k = 0; k < 3; k++) {                   /* holes in the drum */
+            float aa = a + k * 2.094f;
+            ellipse(c, cx + fcos(aa) * 6 * s, cy + fsin(aa) * 6 * s, 1.8f * s, 1.8f * s, 0x2a3038, 256);
+        }
+        ellipse(c, cx, cy, 2.6f * s, 2.6f * s, 0x6a4a10, 256);
+        ellipse(c, cx, cy, 1.8f * s, 1.8f * s, 0xe0b848, 256);
+        float kx = cx + ca * 8.5f * s, ky = cy + sa * 8.5f * s;   /* the wooden knob on the drum */
+        ellipse(c, kx, ky, 3.2f * s, 3.2f * s, 0x2a1810, 256);
+        ellipse(c, kx, ky, 2.4f * s, 2.4f * s, 0x9a5a2a, 256);
+        put(c, iround(kx - s), iround(ky - s), 0xd89a5a);
+        return;
+    }
+    if (kind == 2 || kind == 4) {                      /* on top of the rod */
+        int big = kind == 4;
+        float h = big ? 13.5f : 9.0f, cx = RX(0, -h), cy = RY(0, -h);
+        thick(c, RX(-8, -1), RY(-8, -1), RX(8, -1), RY(8, -1), 1.8f * s, ink);   /* the seat clamp */
+        thick(c, RX(-7, -1), RY(-7, -1), RX(7, -1), RY(7, -1), 1.0f * s, big ? 0xe0b040 : steel_d);
+        if (big) {                                     /* GOLDEN: a big-game reel with a lever drag */
+            for (int k = -1; k <= 1; k += 2) { thick(c, RX(5 * k, -1), RY(5 * k, -1), RX(5 * k, -5), RY(5 * k, -5), 1.6f * s, ink); }
+            float r = 12.5f * s;
+            ellipse(c, cx, cy, r + 1.4f, r + 1.4f, ink, 256);
+            ellipse(c, cx, cy, r, r, dark, 256);
+            ellipse(c, cx, cy, r - 1.8f * s, r - 1.8f * s, col, 256);
+            ellipse(c, cx - 2 * s, cy - 2 * s, r - 6 * s, r - 6 * s, mixc(col, 0xffffff, 150), 256);
+            ring(c, cx, cy, r - 4 * s, r - 4 * s, dark, 200);
+            for (int k = 0; k < 3; k++) {                /* frame posts */
+                float aa = 0.6f + k * 2.094f;
+                ellipse(c, cx + fcos(aa) * (r - 1.2f), cy + fsin(aa) * (r - 1.2f), 1.5f * s, 1.5f * s, ink, 256);
+            }
+            float lx = cx + (-ux * 0.3f - px * 0.95f) * 10 * s, ly = cy + (-uy * 0.3f - py * 0.95f) * 10 * s;
+            thick(c, cx, cy, lx, ly, 1.8f * s, ink);       /* the drag lever */
+            thick(c, cx, cy, lx, ly, 1.0f * s, steel);
+            ellipse(c, lx, ly, 2.6f * s, 2.6f * s, ink, 256);
+            ellipse(c, lx, ly, 1.8f * s, 1.8f * s, 0xd83a2a, 256);
+            float hx = cx + ca * 13 * s, hy = cy + sa * 13 * s;
+            thick(c, cx, cy, hx, hy, 2.0f * s, ink);
+            thick(c, cx, cy, hx, hy, 1.1f * s, col);
+            ellipse(c, cx, cy, 3 * s, 3 * s, ink, 256);
+            ellipse(c, cx, cy, 2 * s, 2 * s, 0xfff0a0, 256);
+            ellipse(c, hx, hy, 4.2f * s, 4.2f * s, ink, 256);
+            ellipse(c, hx, hy, 3.2f * s, 3.2f * s, 0x2a2a30, 256);
+            ellipse(c, hx - s, hy - s, 1.4f * s, 1.4f * s, col, 256);
+            return;
+        }
+        /* BAITCASTER: low profile, round side plate, star drag, two paddles */
+        fill_rot(c, cx, cy, ux, uy, 12.5f * s, 7.5f * s, 1, ink);
+        fill_rot(c, cx, cy, ux, uy, 11.2f * s, 6.3f * s, 1, col);
+        fill_rot(c, RX(1, -h - 2.5f), RY(1, -h - 2.5f), ux, uy, 7.5f * s, 2.2f * s, 1, lite);   /* light on its back */
+        thick(c, RX(9, -h - 3), RY(9, -h - 3), RX(12.5f, -h - 1), RY(12.5f, -h - 1), 1.4f * s, steel);   /* level wind */
+        float pcx = RX(-3, -h), pcy = RY(-3, -h);
+        ellipse(c, pcx, pcy, 6.6f * s, 6.6f * s, ink, 256);
+        ellipse(c, pcx, pcy, 5.6f * s, 5.6f * s, 0x5a5e68, 256);
+        for (int k = 0; k < 5; k++) {                  /* star drag */
+            float aa = k * 1.2566f - a * 0.25f;
+            thick(c, pcx, pcy, pcx + fcos(aa) * 3.4f * s, pcy + fsin(aa) * 3.4f * s, 0.9f * s, steel);
+        }
+        for (int k = -1; k <= 1; k += 2) {             /* the double paddle handle */
+            float hx = pcx + ca * 9 * s * k, hy = pcy + sa * 9 * s * k;
+            thick(c, pcx, pcy, hx, hy, 1.6f * s, ink);
+            thick(c, pcx, pcy, hx, hy, 0.8f * s, steel);
+            ellipse(c, hx, hy, 3.2f * s, 3.2f * s, ink, 256);
+            ellipse(c, hx, hy, 2.3f * s, 2.3f * s, 0x8a9098, 256);
+            put(c, iround(hx - s * 0.7f), iround(hy - s * 0.7f), 0xe0e6ec);
+        }
+        ellipse(c, pcx, pcy, 1.6f * s, 1.6f * s, 0xe0e6ec, 256);
+        return;
+    }
+    /* SPIN REEL / PRO REEL: a spinning reel hanging below */
+    int pro = kind == 3;
+    thick(c, RX(-6, 0), RY(-6, 0), RX(6, 0), RY(6, 0), 1.6f * s, ink);            /* foot */
+    thick(c, RX(-5, 0), RY(-5, 0), RX(5, 0), RY(5, 0), 0.8f * s, steel_d);
+    thick(c, RX(0, 1), RY(0, 1), RX(-1, 11), RY(-1, 11), 2.0f * s, ink);          /* stem */
+    thick(c, RX(0, 1), RY(0, 1), RX(-1, 11), RY(-1, 11), 1.1f * s, pro ? dark : steel_d);
+    float sx = RX(9, 17), sy = RY(9, 17);                                         /* the spool, line wound on */
+    fill_rot(c, sx, sy, ux, uy, 5.6f * s, 7.2f * s, 0, ink);
+    fill_rot(c, sx, sy, ux, uy, 4.6f * s, 6.2f * s, 0, 0xe8ecf0);
+    for (int k = 0; k < 4; k++) {
+        float u = 6 + k * 2.2f;
+        line(c, iround(RX(u, 11.5f)), iround(RY(u, 11.5f)), iround(RX(u + 0.8f, 22.5f)), iround(RY(u + 0.8f, 22.5f)), 0xa8b4c0, 256);
+    }
+    fill_rot(c, RX(14.6f, 17), RY(14.6f, 17), ux, uy, 1.3f * s, 7.8f * s, 0, pro ? 0xe0b848 : steel);   /* spool lip */
+    if (pro) for (int k = 0; k < 3; k++) ellipse(c, RX(14.6f, 13 + k * 4), RY(14.6f, 13 + k * 4), 0.9f * s, 0.9f * s, 0x4a3a10, 256);
+    float bx_ = RX(-2, 17), by_ = RY(-2, 17);                                     /* the body */
+    fill_rot(c, bx_, by_, ux, uy, 8.4f * s, 8.0f * s, 1, ink);
+    fill_rot(c, bx_, by_, ux, uy, 7.2f * s, 6.8f * s, 1, col);
+    fill_rot(c, RX(-3.5f, 13.5f), RY(-3.5f, 13.5f), ux, uy, 3.6f * s, 2.4f * s, 1, lite);
+    if (pro) ring(c, bx_, by_, 5 * s, 5 * s, 0xe0b848, 230);
+    float pxv = 0, pyv = 0;                                                       /* the bail: a wire arc round the spool */
+    for (int k = 0; k <= 10; k++) {
+        float t = k / 10.0f, u = 15.5f + 4.5f * sin_0pi(PI * t), v = 9 + 16 * t;
+        float xx = RX(u, v), yy = RY(u, v);
+        if (k) line(c, iround(pxv), iround(pyv), iround(xx), iround(yy), steel, 256);
+        pxv = xx; pyv = yy;
+    }
+    ellipse(c, RX(15.5f, 9), RY(15.5f, 9), 1.6f * s, 1.6f * s, steel_d, 256);
+    float hx = bx_ + ca * 11 * s, hy = by_ + sa * 11 * s;                         /* the crank */
+    thick(c, bx_, by_, hx, hy, 1.9f * s, ink);
+    thick(c, bx_, by_, hx, hy, 1.0f * s, pro ? 0x3a3e46 : steel);
+    ellipse(c, bx_, by_, 2.6f * s, 2.6f * s, ink, 256);
+    ellipse(c, bx_, by_, 1.8f * s, 1.8f * s, pro ? 0xe0b848 : steel, 256);
+    fill_rot(c, hx, hy, ca, sa, 2.4f * s, 3.6f * s, 1, ink);                       /* a T knob across the arm */
+    fill_rot(c, hx, hy, ca, sa, 1.6f * s, 2.8f * s, 1, pro ? 0x2a2a30 : 0xe8e0c8);
+    if (pro) put(c, iround(hx), iround(hy), 0xd83a2a);
+#undef RX
+#undef RY
+}
+
 static void draw_rod(canvas c, const struct fish *g, float tx, float ty) {
     const float bx = ROD_BASE_X, by = ROD_BASE_Y;
     int kind = g->gear[GEAR_ROD] < GEAR_TIERS ? g->gear[GEAR_ROD] : 0;
@@ -568,26 +708,22 @@ static void draw_rod(canvas c, const struct fish *g, float tx, float ty) {
             ellipse(c, x, y, 2.8f, 2.8f, k ? 0xc8c8c0 : 0xe8e8e0, 256);
         }
     }
-    /* reel seat */
-    thick(c, bx + 24, by - 44, bx + 30, by - 55, 4.4f, 0x14100c);
-    thick(c, bx + 24, by - 44, bx + 30, by - 55, 3.4f, rod_styles[kind].seat);
-    line(c, iround(bx + 22), iround(by - 46), iround(bx + 27), iround(by - 43), kind == ROD_BAMBOO ? 0xc8c8c0 : kind == ROD_LEGEND ? 0xfff0a0 : 0x9aa0a8, 256);
-    /* reel */
-    int rx = 42, ry = 284;
-    ellipse(c, rx, ry, 17, 17, 0x1c2430, 256);
-    ellipse(c, rx, ry, 15, 15, reelc, 256);
-    ellipse(c, rx - 2, ry - 2, 11, 11, mixc(reelc, 0xffffff, 80), 256);
-    ellipse(c, rx, ry, 5, 5, 0x5a6470, 256);
-    float a = g->reel_angle * (2 * PI / 1024);
-    for (int k = 0; k < 3; k++) {
-        float aa = a + k * 2.094f;
-        line(c, rx, ry, iround(rx + fcos(aa) * 13), iround(ry + fsin(aa) * 13), 0x6a7480, 256);
+    /* the reel seat and reel: a spinning reel hangs below the grip; a reel that
+     * sits on top (baitcaster, big-game) goes further up the rod, clear of the
+     * screen's edge and its rounded corner */
+    int rk = g->gear[GEAR_REEL] < GEAR_TIERS ? g->gear[GEAR_REEL] : 0, on_top = rk == 2 || rk == 4;
+    float gx = 14, gy = -26, sx = bx + 27, sy = by - 49.5f;
+    if (on_top) {                                      /* a point on the rod's curve, and its direction there */
+        const float t = 0.25f, u = 1 - t;
+        sx = u * u * bx + 2 * u * t * mx + t * t * tx; sy = u * u * by + 2 * u * t * my + t * t * ty;
+        gx = 2 * u * (mx - bx) + 2 * t * (tx - mx); gy = 2 * u * (my - by) + 2 * t * (ty - my);
     }
-    float hx = rx + fcos(a) * 15, hy = ry + fsin(a) * 15;
-    thick(c, rx, ry, hx, hy, 2, 0x2a3038);
-    thick(c, rx, ry, hx, hy, 1.2f, 0xe0e6ec);
-    ellipse(c, hx, hy, 4, 4, 0x2a1810, 256);
-    ellipse(c, hx, hy, 3, 3, 0xd87a2a, 256);
+    float gl = fsqrt(gx * gx + gy * gy), ux = gx / gl, uy = gy / gl;
+    thick(c, sx - 5.5f * ux, sy - 5.5f * uy, sx + 5.5f * ux, sy + 5.5f * uy, 4.4f, 0x14100c);
+    thick(c, sx - 5.5f * ux, sy - 5.5f * uy, sx + 5.5f * ux, sy + 5.5f * uy, 3.4f, rod_styles[kind].seat);
+    line(c, iround(sx - 7 * ux + 2), iround(sy - 7 * uy + 1), iround(sx - 7 * ux - 2), iround(sy - 7 * uy - 2),
+         kind == ROD_BAMBOO ? 0xc8c8c0 : kind == ROD_LEGEND ? 0xfff0a0 : 0x9aa0a8, 256);
+    draw_reel(c, rk, sx, sy, ux, uy, 1.15f, g->reel_angle * (2 * PI / 1024), reelc);
 }
 
 static void draw_line(canvas c, float tx, float ty, float x, float y, int taut) {
@@ -861,14 +997,14 @@ static void gear_icon(canvas c, int ln, int tier, int x, int y) {
         rod_grip(c, tier, x + 3, y + 27, x + 7, y + 21, 1.4f);
         (void)col;
         break;
-    case GEAR_REEL:
-        ellipse(c, x + 13, y + 14, 11, 11, dark, 256);
-        ellipse(c, x + 13, y + 14, 9.5f, 9.5f, col, 256);
-        ellipse(c, x + 12, y + 13, 6, 6, mixc(col, 0xffffff, 90), 256);
-        ellipse(c, x + 13, y + 14, 2.5f, 2.5f, dark, 256);
-        thick(c, x + 13, y + 14, x + 24, y + 6, 1.4f, dark);
-        ellipse(c, x + 24, y + 6, 3, 3, 0xd87a2a, 256);
+    case GEAR_REEL: {    /* the same reel as on the rod, on a stub of rod */
+        int top = tier == 2 || tier == 4;
+        float ry_ = top ? y + 24.0f : y + 5.0f, s = tier == 4 ? 0.62f : top ? 0.75f : 0.72f;
+        thick(c, x + 1, ry_, x + 27, ry_, 1.3f, dark);
+        thick(c, x + 1, ry_, x + 27, ry_, 0.6f, 0x9a8a6a);
+        draw_reel(c, tier, x + (top ? 14.0f : 11.0f), ry_, 1, 0, s, 0.9f, col);
         break;
+    }
     case GEAR_HOOK:      /* the LINE line: a spool */
         rect(c, x + 5, y + 5, 18, 3, dark); rect(c, x + 5, y + 20, 18, 3, dark);
         rect(c, x + 8, y + 8, 12, 12, dark);

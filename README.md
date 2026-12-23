@@ -307,6 +307,10 @@ A location's page counts the fish listed under it in the Fishpedia, leaving out 
 
 ![The five rods](docs/rods.png)
 
+Each reel is its own kind and turns with the wheel: the Old Reel is a vintage round reel whose drum spins, the Spin and Pro reels are spinning reels hanging under the rod (bail, line on the spool, crank), the Baitcaster sits on top with a star drag and two paddles, and the Golden Reel is a big-game reel on top with a lever drag.
+
+![The five reels](docs/reels.png)
+
 | Gear | Upgrade effect | Tiers (price) |
 | --- | --- | --- |
 | Rod | Bigger green catch bar (300 → 480) | Bamboo, Fiberglass (120), Graphite (450), Carbon (1400), Legend (4000) |
@@ -488,7 +492,7 @@ make               # dist/q2-fish.zip (game + sound worker when a Q2 sysroot is 
                    # releases: set VERSION (0.9.0-beta.2, 1.0.0...) on main; CI tags and publishes it
 make sounds        # remake every WAV in sound/ (python3 tools/sound.py NAME... for just those; needs numpy, scipy)
 make screenshots   # docs/screenshots/*.png from the host renderer
-make docs          # README sheets: docs/gameplay.png, challenges.png, daily.png, items.png, mythic*.png, scenes.png, locations.png, menus.png, rods.png, fish-sheet.png
+make docs          # README sheets: docs/gameplay.png, challenges.png, daily.png, items.png, mythic*.png, scenes.png, locations.png, menus.png, rods.png, reels.png, fish-sheet.png
 ```
 
 The sound worker links the Q2's glibc and alsa-lib, so it needs a sysroot made from the firmware's rootfs at `~/.cache/q2/sysroot` (override with `SYSROOT=`). CI builds one from the pinned V1.36 firmware with q2-rockbox's `tools/shanlingq2/mksysroot.sh`; see `.github/workflows/build.yml`. Without it `make` packages the game alone, which then keeps the music.
